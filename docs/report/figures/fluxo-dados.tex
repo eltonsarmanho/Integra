@@ -1,0 +1,31 @@
+% Redesenho em TikZ do bloco Mermaid de docs/privacy/DATA_INVENTORY.md §8. mermaid-sha: 2b3a3745121a
+\begin{figure}[H]\centering
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.78\textheight}
+\begin{tikzpicture}
+\node[externo] (emp)    at (0,0)      {Empresa:\\lista de telefones};
+\node[interno] (adm)    at (5,0)      {Admin};
+\node[restrito](vault)  at (9.8,0)    {identity:\\cifrado + HMAC};
+\node[interno] (col)    at (0,-2.4)   {Colaborador};
+\node[externo] (wa)     at (5,-2.4)   {WhatsApp / Meta};
+\node[externo] (bot)    at (9.8,-2.4) {Bot (2º dev)};
+\node[sistema] (api)    at (16,-2.4)  {API};
+\node[externo] (bk)     at (21.2,-2.4){Destino externo};
+\node[interno] (priv)   at (9.8,-4.9) {privacy:\\consent\_event};
+\node[interno] (health) at (16,-4.9)  {assessment / checkin /\\experiment:\\pseudonimizados};
+\node[restrito](saf)    at (21.2,-4.9){safety};
+\node[interno] (job)    at (16,-7.4)  {Job de agregados};
+\node[interno] (pub)    at (11,-7.4)  {insights.published};
+\node[interno] (empv)   at (6,-7.4)   {Painel Empresa};
+\node[interno] (assist) at (21.2,-7.4){Profissional\\assistencial\\(com grant)};
+\draw[seta] (emp) -- node[rotulo,above]{canal seguro} (adm);
+\draw[seta] (adm) -- (vault);
+\draw[seta] (col) -- (wa); \draw[seta] (wa) -- (bot);
+\draw[seta] (bot) -- node[rotulo,above]{participant\_ref +\\respostas estruturadas} (api);
+\draw[retorno] (api) -- node[rotulo,above]{backup age} (bk);
+\draw[seta] (api) -- (priv); \draw[seta] (api) -- (health);
+\draw[seta] (health) -- (job); \draw[seta] (job) -- (pub); \draw[seta] (pub) -- (empv);
+\draw[seta] (health) -- (saf); \draw[seta] (saf) -- (assist);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Fluxo resumido dos dados pessoais (vermelho indica acesso restrito e tracejado indica componente externo)}\label{fig:fluxo-dados}
+\end{figure}

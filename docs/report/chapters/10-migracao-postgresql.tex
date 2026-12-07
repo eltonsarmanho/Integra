@@ -1,0 +1,20 @@
+\chapter{Migração MySQL → PostgreSQL}\label{cap:migracao}
+
+Existe uma proposta anterior em MySQL, com 25 tabelas, 8 triggers, 2 procedures e uma carga inicial de 38 perguntas. Ela \textbf{não é convertida automaticamente}, porque uma tradução literal levaria os mesmos problemas para o banco novo. A auditoria (\caminho{docs/audit/SQL_DER_REVIEW.md}) encontrou quatro falhas críticas, tratadas assim no redesenho:
+\begin{description}
+\item[SQL-C01] O CPF e o telefone saem do questionário e passam para o cofre de identidade.
+\item[SQL-C02] O hash simples do CPF dá lugar a um HMAC com chave versionada. No MVP, o CPF nem chega a ser coletado.
+\item[SQL-C03] O consentimento deixa de ser uma pergunta e vira um registro que só aceita acréscimos e que precisa existir antes de qualquer coleta.
+\item[SQL-C04] Os itens da Epworth passam a ter opções fechadas de 0 a 3, o escore só é calculado quando os 8 itens são respondidos e a licença fica marcada como pendente (PENDING).
+\end{description}
+Como não há dados de produção, \enquote{migrar} aqui significa reconstruir o modelo. A carga inicial é idempotente (pode ser executada várias vezes sem duplicar nada) e inclui apenas o catálogo aprovado e dados sintéticos para testes.
+
+\section*{Plano de migrations, seeds, verificação, backup e ambiente (gerado de TDD-001 §17)}
+\addcontentsline{toc}{section}{Plano de migrations e verificação}
+{\footnotesize\input{generated/tdd001-migracao}}
+
+\begin{landscape}
+\section*{Mapeamento detalhado (gerado de \caminho{docs/database/MYSQL_TO_POSTGRESQL_MAPPING.md})}
+\addcontentsline{toc}{section}{Mapeamento detalhado MySQL → PostgreSQL}
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/mysql-pg-mapping}}
+\end{landscape}

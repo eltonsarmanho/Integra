@@ -1,0 +1,1318 @@
+% GERADO de ../../docs/database/MYSQL_TO_POSTGRESQL_MAPPING.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{Conversões de tipo e construção (regras
+gerais)}\label{md-1-conversuxf5es-de-tipo-e-construuxe7uxe3o-regras-gerais}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2653}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4889}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2458}}@{}}
+\toprule\noalign{}
+\bfseries MySQL &\bfseries PostgreSQL &\bfseries Regra /\allowbreak{} achado \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{CHAR(36) DEFAULT (UUID())} &
+\caminho{uuid} sem DEFAULT, gerado na aplicação (v4
+exposto, v7 interno) & \mbox{SQL-B01} (UUID v1 vaza MAC/\allowbreak{}tempo) \\
+\addlinespace[3pt]
+\caminho{DATETIME(3)} "em UTC" &
+\caminho{timestamptz} (servidor
+\caminho{timezone=UTC}) & precisão µs, fuso explícito \\
+\addlinespace[3pt]
+\caminho{DATE} & \caminho{date} & --- \\
+\addlinespace[3pt]
+\caminho{TIME} & \caminho{time} (horário
+de parede) + fuso IANA do participante/\allowbreak{}campanha & \mbox{SQL-M10} \\
+\addlinespace[3pt]
+\caminho{TINYINT(1)} & \caminho{boolean}
+& --- \\
+\addlinespace[3pt]
+\caminho{TINYINT/SMALLINT/INT UNSIGNED} &
+\caminho{smallint}/\allowbreak{}\caminho{integer} +
+\caminho{CHECK (col >= 0)} ou faixa & PG não tem
+UNSIGNED \\
+\addlinespace[3pt]
+\caminho{DECIMAL(p,s)} &
+\caminho{numeric(p,s)} & --- \\
+\addlinespace[3pt]
+\caminho{VARCHAR(n)} & \caminho{text} +
+\caminho{CHECK (char_length(col) <= n)} (regras de
+negócio) ou \caminho{varchar(n)} (códigos) & --- \\
+\addlinespace[3pt]
+\caminho{TEXT} & \caminho{text} & --- \\
+\addlinespace[3pt]
+\caminho{VARBINARY(255)} (cifrado) &
+\caminho{bytea} (nonce‖ciphertext‖tag) & \mbox{ADR-0006} \\
+\addlinespace[3pt]
+\caminho{CHAR(64)} hex de hash &
+\caminho{bytea} de 32 bytes & metade do espaço,
+comparação binária \\
+\addlinespace[3pt]
+\caminho{ENUM(...)} &
+\caminho{text + CHECK IN (...)} (estado/\allowbreak{}semântica)
+\textbf{ou} tabela lookup + FK (lista editável), nunca
+\caminho{ENUM} nativo & \mbox{TDD-001} §5.7 \\
+\addlinespace[3pt]
+\caminho{CHECK (col REGEXP '...')} &
+\texttt{CHECK (col \textbackslash{}\textasciitilde{} '.\allowbreak{}.\allowbreak{}.\allowbreak{}')} (POSIX),
+\texttt{\textbackslash{}\textbackslash{}\textbackslash{}\textbackslash{}+} →\allowbreak{} \texttt{\textbackslash{}\textbackslash{}+}, e
+\caminho{[[:space:]]} é aceito & regex de e-mail/\allowbreak{}site
+reduzidas a sanidade (\mbox{SQL-B03}) \\
+\addlinespace[3pt]
+\caminho{ON UPDATE CURRENT_TIMESTAMP(3)} & trigger
+\caminho{app.touch_updated_at()} BEFORE UPDATE (+ ORM
+\caminho{onupdate}) & defesa contra SQL fora do ORM \\
+\addlinespace[3pt]
+coluna gerada
+\caminho{IF(vigencia_fim IS NULL, codigo, NULL)} +
+UNIQUE & índice único \textbf{parcial}
+\caminho{WHERE status = 'PUBLISHED'} & l. 266--270 \\
+\addlinespace[3pt]
+\caminho{UNIQUE (a, b)} com
+\caminho{NULL} &
+\caminho{UNIQUE ... NULLS NOT DISTINCT} quando nulo deve
+colidir (PG15+) & --- \\
+\addlinespace[3pt]
+\caminho{ON DELETE CASCADE} &
+\caminho{ON DELETE RESTRICT} (salvo
+\caminho{iam.session}) & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+\caminho{ON DELETE SET NULL} com FK composta &
+\caminho{RESTRICT} (setor arquivado, não removido) &
+evitaria anular \caminho{tenant_id} \\
+\addlinespace[3pt]
+\caminho{ENGINE=InnoDB … COLLATE utf8mb4_0900_ai_ci}
+& banco UTF8, com collation ICU \caminho{app.ci_ai} só
+onde unicidade deve ignorar caixa/\allowbreak{}acento & \mbox{SQL-B02} \\
+\addlinespace[3pt]
+\caminho{SIGNAL SQLSTATE '45000'} &
+\caminho{RAISE EXCEPTION … USING ERRCODE = 'P0001'}
+(quando trigger é mantido) & --- \\
+\addlinespace[3pt]
+\caminho{SET time_zone='+00:00'} &
+\caminho{ALTER DATABASE integra SET timezone = 'UTC'} &
+--- \\
+\addlinespace[3pt]
+\caminho{COMMENT '...'} &
+\caminho{COMMENT ON COLUMN} (gerado pela migration) &
+--- \\
+\addlinespace[3pt]
+\caminho{SELECT} de verificação no DDL (§11) & script
+\caminho{verify_schema} separado & \mbox{SQL-B05} \\
+\end{longtable}
+}
+
+\section{Tabela a tabela, coluna a
+coluna}\label{md-2-tabela-a-tabela-coluna-a-coluna}
+
+Legenda da coluna "Achado": ID resolvido em
+\caminho{SQL_DER_REVIEW.md} ou CONF/OQ relacionada.
+"---" = conversão mecânica.
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{empresa} (l. 14--41) →
+\texttt{org.\allowbreak{}company} (+ \texttt{org.\allowbreak{}pilot\_\allowbreak{}context},
+lookups)}{empresa (l. 14--41) → org.company (+ org.pilot\_context, lookups)}}\label{md-21-empresa-l-1441--orgcompany--orgpilot_context-lookups}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1079}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1952}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2193}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2123}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2653}}@{}}
+\toprule\noalign{}
+\bfseries Coluna MySQL &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}empresa & CHAR(36) & org.company.id & uuid v7 & \mbox{SQL-B01} \\
+\addlinespace[3pt]
+cnpj & CHAR(14) + REGEXP & cnpj & char(14)
+\texttt{\textbackslash{}\textasciitilde{} '\textasciicircum{}[0-9]\{14\}\$'} & DV na aplicação \\
+\addlinespace[3pt]
+razao\_\allowbreak{}social & VARCHAR(200) & legal\_\allowbreak{}name & text ≤200 & --- \\
+\addlinespace[3pt]
+nome\_\allowbreak{}fantasia & VARCHAR(200) & trade\_\allowbreak{}name & text ≤200 & --- \\
+\addlinespace[3pt]
+cnae\_\allowbreak{}principal & VARCHAR(10) & cnae\_\allowbreak{}code & char(7)
+\texttt{\textasciicircum{}[0-9]\{7\}\$} & normalizado (sem pontuação) \\
+\addlinespace[3pt]
+setor & VARCHAR(120) & activity\_\allowbreak{}sector\_\allowbreak{}code & FK
+\caminho{org.activity_sector} & lookup (protótipo: 10
+valores) \\
+\addlinespace[3pt]
+porte & ENUM & size\_\allowbreak{}code & FK
+\caminho{org.company_size} & ENUM →\allowbreak{} lookup \\
+\addlinespace[3pt]
+site & VARCHAR(255) + REGEXP & website\_\allowbreak{}url & text
+\texttt{\textbackslash{}\textasciitilde{} '\textasciicircum{}https?:/\allowbreak{}/\allowbreak{}'} & \mbox{SQL-B03} \\
+\addlinespace[3pt]
+telefone\_\allowbreak{}e164 & VARCHAR(20) + REGEXP & phone\_\allowbreak{}e164 &
+\caminho{app.e164} & telefone corporativo \\
+\addlinespace[3pt]
+endereco & VARCHAR(400) & postal\_\allowbreak{}code, street, street\_\allowbreak{}number,
+address\_\allowbreak{}complement, district, municipality\_\allowbreak{}ibge, state\_\allowbreak{}uf &
+estruturado & PROTOTYPES\_\allowbreak{}REVIEW §4.1 \\
+\addlinespace[3pt]
+total\_\allowbreak{}colaboradores & INT UNSIGNED, CHECK ≥1 & total\_\allowbreak{}employees &
+integer \caminho{> 0} & --- \\
+\addlinespace[3pt]
+inicio\_\allowbreak{}previsto & DATE & org.pilot\_\allowbreak{}context.planned\_\allowbreak{}start\_\allowbreak{}date & date
+& data real fica em
+\caminho{campaign.campaign.start_date} \\
+\addlinespace[3pt]
+duracao\_\allowbreak{}dias & SMALLINT UNSIGNED DEFAULT 90 &
+org.pilot\_\allowbreak{}context.planned\_\allowbreak{}duration\_\allowbreak{}days & smallint & \mbox{SQL-M09} /\allowbreak{}
+\mbox{CONF-03} (default 30 na campanha) \\
+\addlinespace[3pt]
+status & ENUM minúsculo & status & text CHECK
+(\caminho{PROSPECT}\ldots{}\caminho{CLOSED})
+& maiúsculas padronizadas \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em /\allowbreak{} atualizado\_\allowbreak{}em & DATETIME(3), ON UPDATE & created\_\allowbreak{}at /\allowbreak{}
+updated\_\allowbreak{}at & timestamptz + trigger & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & timezone, row\_\allowbreak{}version &
+\caminho{app.iana_tz}, integer & \mbox{SQL-M10}, lock
+otimista \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{logo\_\allowbreak{}empresa} (l. 43--61) →
+\texttt{org.\allowbreak{}company\_\allowbreak{}logo}}{logo\_empresa (l. 43--61) → org.company\_logo}}\label{md-22-logo_empresa-l-4361--orgcompany_logo}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1391}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2845}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1002}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3756}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}logo\_\allowbreak{}empresa & CHAR(36) & id & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & CHAR(36) UNIQUE, CASCADE & tenant\_\allowbreak{}id & uuid FK RESTRICT,
+unique parcial \caminho{WHERE is_current} & \mbox{SQL-A07},
+histórico preservado \\
+\addlinespace[3pt]
+storage\_\allowbreak{}path & VARCHAR(500) & object\_\allowbreak{}key & text ≤300 & chave opaca \\
+\addlinespace[3pt]
+mime\_\allowbreak{}type & DEFAULT \textquotesingle image/\allowbreak{}png\textquotesingle, CHECK &
+mime\_\allowbreak{}type & text CHECK sanidade & \mbox{SQL-B04} (regra no serviço) \\
+\addlinespace[3pt]
+largura\_\allowbreak{}px /\allowbreak{} altura\_\allowbreak{}px & SMALLINT UNSIGNED, CHECK quadrada ≥512 &
+width\_\allowbreak{}px /\allowbreak{} height\_\allowbreak{}px & integer \caminho{> 0} &
+\mbox{SQL-B04}: 1:1 e ≥512 validados no upload (\mbox{RS-11}) \\
+\addlinespace[3pt]
+sha256 & CHAR(64) REGEXP & sha256 & bytea 32 & --- \\
+\addlinespace[3pt]
+validada & TINYINT(1) & --- (removida) & --- & só se persiste logo
+validado \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at & timestamptz & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & size\_\allowbreak{}bytes, is\_\allowbreak{}current, uploaded\_\allowbreak{}by\_\allowbreak{}user\_\allowbreak{}id &
+--- & auditoria \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{setor\_\allowbreak{}empresa} (l. 63--75) →
+\texttt{org.\allowbreak{}department}}{setor\_empresa (l. 63--75) → org.department}}\label{md-23-setor_empresa-l-6375--orgdepartment}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1647}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1299}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0786}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.5262}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}setor\_\allowbreak{}empresa & CHAR(36) & id & uuid v7 +
+\caminho{UNIQUE (id, tenant_id)} & \mbox{SQL-A05} \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & FK CASCADE & tenant\_\allowbreak{}id & uuid FK RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+nome & VARCHAR(120), UNIQUE (empresa, nome) ai\_\allowbreak{}ci & name & text COLLATE
+\caminho{app.ci_ai}, unique parcial
+\caminho{WHERE archived_at IS NULL} & \mbox{SQL-B02} \\
+\addlinespace[3pt]
+qtd\_\allowbreak{}colaboradores & INT UNSIGNED & headcount & integer
+\caminho{>= 0} & soma: caso de uso (\mbox{SQL-M08},
+\mbox{OQ-DB-06}) \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at (+ updated\_\allowbreak{}at, archived\_\allowbreak{}at,
+row\_\allowbreak{}version) & timestamptz & --- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{contato\_\allowbreak{}empresa} (l. 77--94) →
+\texttt{org.\allowbreak{}company\_\allowbreak{}contact}}{contato\_empresa (l. 77--94) → org.company\_contact}}\label{md-24-contato_empresa-l-7794--orgcompany_contact}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1854}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1082}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4686}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}contato\_\allowbreak{}empresa & CHAR(36) & id & uuid v7 +
+\caminho{UNIQUE (id, tenant_id)} & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & FK CASCADE & tenant\_\allowbreak{}id & FK RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+papel & ENUM & role\_\allowbreak{}code & text CHECK
+(\caminho{PILOT_OWNER},\caminho{DPO}) &
+--- \\
+\addlinespace[3pt]
+nome, cargo & VARCHAR & full\_\allowbreak{}name, job\_\allowbreak{}title & text & dado pessoal
+(base legal: \mbox{OQ-LGPD-01}) \\
+\addlinespace[3pt]
+email & VARCHAR(255) + REGEXP & email & text CHECK sanidade & \mbox{SQL-B03} \\
+\addlinespace[3pt]
+telefone\_\allowbreak{}e164 & VARCHAR(20) & phone\_\allowbreak{}e164 &
+\caminho{app.e164} & --- \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at, updated\_\allowbreak{}at & timestamptz &
+--- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{aceite\_\allowbreak{}lgpd} (l. 96--110) →
+\texttt{org.\allowbreak{}contract\_\allowbreak{}acceptance} +
+\texttt{org.\allowbreak{}contract\_\allowbreak{}term\_\allowbreak{}version}, e tipos do titular →
+\texttt{privacy.\allowbreak{}consent\_\allowbreak{}event}}{aceite\_lgpd (l. 96--110) → org.contract\_acceptance + org.contract\_term\_version, e tipos do titular → privacy.consent\_event}}\label{md-25-aceite_lgpd-l-96110--orgcontract_acceptance--orgcontract_term_version-e-tipos-do-titular--privacyconsent_event}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1803}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4796}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1243}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}aceite\_\allowbreak{}lgpd & CHAR(36) & org.contract\_\allowbreak{}acceptance.id & uuid v7 &
+--- \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & FK CASCADE & tenant\_\allowbreak{}id & FK RESTRICT, append-only &
+\mbox{SQL-A07} \\
+\addlinespace[3pt]
+tipo \caminho{TRATAMENTO_DADOS},
+\caminho{USO_MARCA},
+\caminho{COMUNICACAO_COLABORADORES} & ENUM &
+contract\_\allowbreak{}term\_\allowbreak{}version.term\_\allowbreak{}code
+(\caminho{DATA_PROCESSING_AGREEMENT},
+\caminho{BRAND_USE},
+\caminho{EMPLOYEE_COMMUNICATION}) & text CHECK &
+\mbox{SQL-M12} \\
+\addlinespace[3pt]
+tipo \caminho{TERMO_PARTICIPACAO},
+\caminho{CONTATO_WHATSAPP} & ENUM & \textbf{removidos}
+da empresa →\allowbreak{} \caminho{privacy.consent_event} do titular
+& --- & \mbox{CONF-13}, \mbox{SQL-M12} \\
+\addlinespace[3pt]
+versao\_\allowbreak{}termo & VARCHAR(30) & term\_\allowbreak{}version\_\allowbreak{}id →\allowbreak{}
+contract\_\allowbreak{}term\_\allowbreak{}version(version\_\allowbreak{}label, body\_\allowbreak{}sha256) & uuid FK & texto
+aceito comprovável \\
+\addlinespace[3pt]
+aceito\_\allowbreak{}em & DATETIME(3) & accepted\_\allowbreak{}at & timestamptz & --- \\
+\addlinespace[3pt]
+ip\_\allowbreak{}origem, user\_\allowbreak{}agent & VARCHAR & \textbf{removidos} & --- &
+\mbox{OQ-LGPD-06} (não guardar por padrão) \\
+\addlinespace[3pt]
+--- (novo) & --- & accepted\_\allowbreak{}by\_\allowbreak{}user\_\allowbreak{}id, on\_\allowbreak{}behalf\_\allowbreak{}contact\_\allowbreak{}id &
+uuid & quem aceitou \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{config\_\allowbreak{}piloto} (l. 112--126) →
+\texttt{org.\allowbreak{}pilot\_\allowbreak{}context}}{config\_piloto (l. 112--126) → org.pilot\_context}}\label{md-26-config_piloto-l-112126--orgpilot_context}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3036}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2948}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1857}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}empresa (PK, CASCADE) & CHAR(36) & tenant\_\allowbreak{}id (PK) & uuid FK
+RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+tem\_\allowbreak{}programa\_\allowbreak{}bemestar & TINYINT(1) & has\_\allowbreak{}wellbeing\_\allowbreak{}program & boolean
+& --- \\
+\addlinespace[3pt]
+programa\_\allowbreak{}bemestar\_\allowbreak{}nome & VARCHAR(200) & wellbeing\_\allowbreak{}program\_\allowbreak{}name &
+text, com CHECK condicional mantido & --- \\
+\addlinespace[3pt]
+restricao\_\allowbreak{}whatsapp & TINYINT(1) & whatsapp\_\allowbreak{}restricted & boolean &
+--- \\
+\addlinespace[3pt]
+restricao\_\allowbreak{}whatsapp\_\allowbreak{}desc & VARCHAR(500) & whatsapp\_\allowbreak{}restriction\_\allowbreak{}desc &
+text, com CHECK condicional mantido & --- \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at, updated\_\allowbreak{}at & timestamptz &
+--- \\
+\addlinespace[3pt]
+--- (novo) & --- & other\_\allowbreak{}channel\_\allowbreak{}desc, planned\_\allowbreak{}start\_\allowbreak{}date,
+planned\_\allowbreak{}duration\_\allowbreak{}days & --- & protótipo 1 \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{config\_\allowbreak{}piloto\_\allowbreak{}canal} (l.
+128--134) → \texttt{org.\allowbreak{}pilot\_\allowbreak{}channel} +
+\texttt{org.\allowbreak{}communication\_\allowbreak{}channel}}{config\_piloto\_canal (l. 128--134) → org.pilot\_channel + org.communication\_channel}}\label{md-27-config_piloto_canal-l-128134--orgpilot_channel--orgcommunication_channel}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0859}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0712}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.6272}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1224}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}empresa (CASCADE) & CHAR(36) & tenant\_\allowbreak{}id & FK →\allowbreak{} pilot\_\allowbreak{}context,
+RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+canal & ENUM & channel\_\allowbreak{}code & FK lookup
+\caminho{org.communication_channel} &
+\caminho{WHATSAPP} →\allowbreak{}
+\caminho{WHATSAPP_GROUP} (grupos internos) \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{ciclo\_\allowbreak{}piloto} (l. 139--156) →
+\texttt{campaign.\allowbreak{}campaign} (+
+\texttt{campaign.\allowbreak{}campaign\_\allowbreak{}instrument})}{ciclo\_piloto (l. 139--156) → campaign.campaign (+ campaign.campaign\_instrument)}}\label{md-28-ciclo_piloto-l-139156--campaigncampaign--campaigncampaign_instrument}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0958}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2779}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2772}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2339}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}ciclo\_\allowbreak{}piloto & CHAR(36) & id & uuid v7 +
+\caminho{UNIQUE (id, tenant_id)} & mantém padrão
+positivo \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & FK CASCADE & tenant\_\allowbreak{}id & FK RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+codigo & VARCHAR(40) UNIQUE (empresa) & code & varchar(40) & --- \\
+\addlinespace[3pt]
+fase & VARCHAR(40) DEFAULT \textquotesingle SONO\textquotesingle{} &
+program\_\allowbreak{}phase & text CHECK (\caminho{SONO}) & --- \\
+\addlinespace[3pt]
+inicio & DATE & start\_\allowbreak{}date & date & --- \\
+\addlinespace[3pt]
+duracao\_\allowbreak{}dias & DEFAULT 90 & duration\_\allowbreak{}days & smallint DEFAULT 30,
+1--365 & \mbox{SQL-M09}, \mbox{CONF-03} \\
+\addlinespace[3pt]
+--- & --- & end\_\allowbreak{}date & date gerada
+(\caminho{start_date + duration_days}) & --- \\
+\addlinespace[3pt]
+status & ENUM & status & text CHECK & --- \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at, updated\_\allowbreak{}at, activated\_\allowbreak{}at,
+closed\_\allowbreak{}at & timestamptz & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & timezone, k\_\allowbreak{}threshold, checkin\_\allowbreak{}catalog\_\allowbreak{}version\_\allowbreak{}id
+& --- & \mbox{SQL-M10}, \mbox{SQL-A08}, \mbox{SQL-M05} \\
+\addlinespace[3pt]
+--- (novo) & --- & campaign.campaign\_\allowbreak{}instrument & tabela & \mbox{SQL-M02}
+(versão por timepoint) \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{colaborador} (l. 161--178) →
+\texttt{participant.\allowbreak{}participant} + \texttt{identity.\allowbreak{}contact\_\allowbreak{}lookup} +
+\texttt{identity.\allowbreak{}participant\_\allowbreak{}identity} +
+\texttt{integration.\allowbreak{}participant\_\allowbreak{}ref}}{colaborador (l. 161--178) → participant.participant + identity.contact\_lookup + identity.participant\_identity + integration.participant\_ref}}\label{md-29-colaborador-l-161178--participantparticipant--identitycontact_lookup--identityparticipant_identity--integrationparticipant_ref}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1768}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3914}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1538}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1847}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}colaborador & CHAR(36) & participant.participant.id & uuid
+\textbf{v4} & \mbox{ADR-0006} \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa & FK RESTRICT & tenant\_\allowbreak{}id & FK RESTRICT +
+\caminho{UNIQUE (id, tenant_id)} & --- \\
+\addlinespace[3pt]
+cpf\_\allowbreak{}hash & CHAR(64), UNIQUE global & identity.contact\_\allowbreak{}lookup (kind
+\caminho{CPF}, hmac, hmac\_\allowbreak{}key\_\allowbreak{}version), \textbf{só se
+\mbox{OQ-LGPD-03}} & bytea 32, unique \textbf{por tenant} & \mbox{SQL-C02}, \mbox{SQL-A01},
+\mbox{CONF-04} \\
+\addlinespace[3pt]
+telefone\_\allowbreak{}e164 & VARCHAR(20), UNIQUE global, em claro &
+identity.participant\_\allowbreak{}identity.phone\_\allowbreak{}ct + contact\_\allowbreak{}lookup (kind
+\caminho{PHONE}) & bytea cifrado + HMAC & \mbox{SQL-A02},
+\mbox{SQL-A01} \\
+\addlinespace[3pt]
+status & ENUM (ativo, afastado, desligado, anonimizado) &
+participant.status
+(\caminho{ACTIVE},\caminho{PAUSED},\caminho{WITHDRAWN},\caminho{ANONYMIZED})
++ campaign.enrollment.status/\allowbreak{}end\_\allowbreak{}reason & text CHECK & vínculo
+empregatício (afastado/\allowbreak{}desligado) →\allowbreak{}
+\caminho{enrollment.end_reason}. A pausa é do
+participante (\mbox{RF-02}) \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at, updated\_\allowbreak{}at & timestamptz &
+--- \\
+\addlinespace[3pt]
+--- (novo) & --- & timezone, locale, adult\_\allowbreak{}attested\_\allowbreak{}at, row\_\allowbreak{}version &
+--- & \mbox{SQL-M10}, \mbox{RS-17} \\
+\addlinespace[3pt]
+--- (novo) & --- & integration.participant\_\allowbreak{}ref.ref & uuid v4 & \mbox{ADR-0006}
+(bot não vê id interno) \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{colaborador\_\allowbreak{}horario\_\allowbreak{}pref} (l.
+180--186) → \texttt{participant.\allowbreak{}contact\_\allowbreak{}window} (+ \texttt{preference},
+\texttt{reminder\_\allowbreak{}setting})}{colaborador\_horario\_pref (l. 180--186) → participant.contact\_window (+ preference, reminder\_setting)}}\label{md-210-colaborador_horario_pref-l-180186--participantcontact_window--preference-reminder_setting}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4062}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2281}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1498}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}colaborador (CASCADE) & CHAR(36) & participant\_\allowbreak{}id + tenant\_\allowbreak{}id & FK
+composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+horario & ENUM MANHA/\allowbreak{}TARDE/\allowbreak{}NOITE/\allowbreak{}INDIFERENTE & weekdays\_\allowbreak{}mask,
+start\_\allowbreak{}local, end\_\allowbreak{}local & smallint, time, time & \mbox{CONF-10}, \mbox{SQL-M14} (Q09
+sai do catálogo) \\
+\addlinespace[3pt]
+--- (novo) & --- & participant.preference, participant.reminder\_\allowbreak{}setting
+& tabelas & US1.2 (\mbox{SQL-A09}) \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{identificacao\_\allowbreak{}pii} (l.
+188--200) →
+\texttt{identity.\allowbreak{}participant\_\allowbreak{}identity}}{identificacao\_pii (l. 188--200) → identity.participant\_identity}}\label{md-211-identificacao_pii-l-188200--identityparticipant_identity}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1979}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1744}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3395}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1730}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}colaborador (PK, CASCADE) & CHAR(36) & participant\_\allowbreak{}id (PK) +
+tenant\_\allowbreak{}id & FK composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+nome\_\allowbreak{}exibicao & VARCHAR(200) \textbf{em claro} & display\_\allowbreak{}name\_\allowbreak{}ct &
+bytea cifrado & \mbox{ADR-0006} \\
+\addlinespace[3pt]
+cpf\_\allowbreak{}cifrado & VARBINARY NOT NULL & cpf\_\allowbreak{}ct & bytea \textbf{NULL} &
+\mbox{OQ-LGPD-03} \\
+\addlinespace[3pt]
+telefone\_\allowbreak{}cifrado & VARBINARY & phone\_\allowbreak{}ct & bytea & --- \\
+\addlinespace[3pt]
+email\_\allowbreak{}cifrado & VARBINARY & email\_\allowbreak{}ct & bytea & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & wrapped\_\allowbreak{}dek, kek\_\allowbreak{}version & bytea, smallint &
+envelope encryption \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em /\allowbreak{} atualizado\_\allowbreak{}em & DATETIME(3) ON UPDATE & created\_\allowbreak{}at /\allowbreak{}
+updated\_\allowbreak{}at & timestamptz + trigger & --- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{consentimento} (l. 202--218) →
+\texttt{privacy.\allowbreak{}consent\_\allowbreak{}event} (+ \texttt{purpose}, \texttt{notice},
+\texttt{notice\_\allowbreak{}version}, \texttt{notice\_\allowbreak{}version\_\allowbreak{}purpose}, view
+\texttt{v\_\allowbreak{}consent\_\allowbreak{}current})}{consentimento (l. 202--218) → privacy.consent\_event (+ purpose, notice, notice\_version, notice\_version\_purpose, view v\_consent\_current)}}\label{md-212-consentimento-l-202218--privacyconsent_event--purpose-notice-notice_version-notice_version_purpose-view-v_consent_current}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2277}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4338}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1299}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}consentimento & CHAR(36) & id & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}colaborador (CASCADE) & CHAR(36) & participant\_\allowbreak{}id + tenant\_\allowbreak{}id & FK
+composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+termo & ENUM & purpose\_\allowbreak{}code (+ notice\_\allowbreak{}version\_\allowbreak{}id) & FK lookup /\allowbreak{} FK &
+\mbox{ADR-0010} \\
+\addlinespace[3pt]
+versao\_\allowbreak{}termo & VARCHAR(30) & notice\_\allowbreak{}version\_\allowbreak{}id →\allowbreak{} texto +
+\caminho{body_sha256} & uuid FK & prova do texto
+exibido \\
+\addlinespace[3pt]
+concedido & TINYINT(1) & decision
+\caminho{GRANTED}/\allowbreak{}\caminho{DENIED} &
+text CHECK & --- \\
+\addlinespace[3pt]
+registrado\_\allowbreak{}em & DATETIME(3) & recorded\_\allowbreak{}at (+ client\_\allowbreak{}occurred\_\allowbreak{}at) &
+timestamptz & --- \\
+\addlinespace[3pt]
+revogado\_\allowbreak{}em (UPDATE) & DATETIME(3) & \textbf{novo evento}
+\caminho{decision = 'REVOKED'} & --- & \mbox{SQL-A06}
+(append-only, reconsentimento) \\
+\addlinespace[3pt]
+UNIQUE (colab, termo, versão) & --- & removido & --- & permite
+histórico \\
+\addlinespace[3pt]
+--- (novo) & --- & channel, source, evidence\_\allowbreak{}ref, service\_\allowbreak{}client\_\allowbreak{}id,
+recorded\_\allowbreak{}by\_\allowbreak{}user\_\allowbreak{}id & --- & \mbox{ADR-0010} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{colaborador\_\allowbreak{}ciclo} (l.
+220--243) →
+\texttt{campaign.\allowbreak{}enrollment}}{colaborador\_ciclo (l. 220--243) → campaign.enrollment}}\label{md-213-colaborador_ciclo-l-220243--campaignenrollment}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1580}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2229}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2303}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2835}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1053}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}colaborador\_\allowbreak{}ciclo & CHAR(36) & id & uuid v7 + uniques
+\caminho{(id, tenant_id)} e
+\caminho{(id, tenant_id, participant_id, campaign_id)}
+& alvo de FKs de runtime \\
+\addlinespace[3pt]
+id\_\allowbreak{}colaborador, id\_\allowbreak{}empresa & FK composta CASCADE & participant\_\allowbreak{}id,
+tenant\_\allowbreak{}id & FK composta RESTRICT & \mbox{SQL-A07} (padrão composto mantido) \\
+\addlinespace[3pt]
+id\_\allowbreak{}ciclo\_\allowbreak{}piloto & FK composta CASCADE & campaign\_\allowbreak{}id & FK composta
+RESTRICT & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}setor\_\allowbreak{}empresa & FK \textbf{simples}, SET NULL & department\_\allowbreak{}id & FK
+\textbf{composta} \caminho{(department_id, tenant_id)}
+RESTRICT & \mbox{SQL-A05} \\
+\addlinespace[3pt]
+matriculado\_\allowbreak{}em & DATE & enrolled\_\allowbreak{}at & timestamptz & --- \\
+\addlinespace[3pt]
+desligado\_\allowbreak{}em & DATE & ended\_\allowbreak{}at + end\_\allowbreak{}reason & timestamptz + text
+CHECK & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & status, activated\_\allowbreak{}at & --- & --- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{pergunta} (l. 248--277) →
+\texttt{assessment.\allowbreak{}instrument}, \texttt{instrument\_\allowbreak{}version},
+\texttt{module}, \texttt{item},
+\texttt{display\_\allowbreak{}rule}}{pergunta (l. 248--277) → assessment.instrument, instrument\_version, module, item, display\_rule}}\label{md-214-pergunta-l-248277--assessmentinstrument-instrument_version-module-item-display_rule}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1921}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3058}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1577}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2218}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}pergunta & CHAR(36) & item.id & uuid v7 & --- \\
+\addlinespace[3pt]
+instrumento & VARCHAR(20) DEFAULT \textquotesingle T0\textquotesingle{}
+& instrument.code + instrument\_\allowbreak{}version & tabelas & \mbox{SQL-M02} (T0/\allowbreak{}T1 =
+timepoint, não instrumento) \\
+\addlinespace[3pt]
+codigo & VARCHAR(15) & item.code (+ canônico
+\caminho{<instr>.<versão>.<código>}) e concept\_\allowbreak{}code &
+varchar(30), varchar(60) & \mbox{CONF-14} \\
+\addlinespace[3pt]
+etapa & TINYINT 1--10 & module (ordinal) & tabela & \mbox{SQL-M11} \\
+\addlinespace[3pt]
+secao & VARCHAR(60) & module.title (ou módulo próprio) & text & DER
+desatualizado (§2 da auditoria) \\
+\addlinespace[3pt]
+ordem & SMALLINT & item.ordinal (por módulo) & smallint & --- \\
+\addlinespace[3pt]
+texto, ajuda, nota & VARCHAR(500) & text, help\_\allowbreak{}text, note & text ≤500 &
+ESS: texto só após \mbox{OQ-SCI-01} (\mbox{SQL-C04}) \\
+\addlinespace[3pt]
+tipo & ENUM 8 valores & response\_\allowbreak{}type & text CHECK (INTEGER, DECIMAL,
+TIME, TIME\_\allowbreak{}RANGE, TEXT, BOOLEAN, SINGLE\_\allowbreak{}CHOICE, MULTI\_\allowbreak{}CHOICE) &
+NUMERO→\allowbreak{}INTEGER/\allowbreak{}DECIMAL, HORA→\allowbreak{}TIME, HORA2→\allowbreak{}TIME\_\allowbreak{}RANGE,
+RADIO/\allowbreak{}LISTA→\allowbreak{}SINGLE\_\allowbreak{}CHOICE, MULTI→\allowbreak{}MULTI\_\allowbreak{}CHOICE \\
+\addlinespace[3pt]
+obrigatoria & DEFAULT 1 (forçado) & required (sem default) & boolean &
+\mbox{SQL-M03} \\
+\addlinespace[3pt]
+condicional\_\allowbreak{}de, condicional\_\allowbreak{}valor & VARCHAR texto &
+assessment.display\_\allowbreak{}rule (FK item/\allowbreak{}opção) & tabela & \mbox{SQL-M03} \\
+\addlinespace[3pt]
+ativo, vigencia\_\allowbreak{}inicio, vigencia\_\allowbreak{}fim & TINYINT, DATE &
+instrument\_\allowbreak{}version.status/\allowbreak{}published\_\allowbreak{}at/\allowbreak{}retired\_\allowbreak{}at & text CHECK,
+timestamptz & \mbox{SQL-M04} \\
+\addlinespace[3pt]
+codigo\_\allowbreak{}vigente (gerada) + UNIQUE & --- &
+\caminho{uq_instrument_version_published … WHERE status='PUBLISHED'}
+& índice parcial & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & dimension\_\allowbreak{}code, allows\_\allowbreak{}decline, min/\allowbreak{}max\_\allowbreak{}value,
+max\_\allowbreak{}selections, max\_\allowbreak{}text\_\allowbreak{}length & --- & \mbox{CONF-07}, \mbox{RNF-03} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{opcao\_\allowbreak{}resposta} (l. 279--292)
+→
+\texttt{assessment.\allowbreak{}item\_\allowbreak{}option}}{opcao\_resposta (l. 279--292) → assessment.item\_option}}\label{md-215-opcao_resposta-l-279292--assessmentitem_option}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1679}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1606}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4484}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}opcao\_\allowbreak{}resposta & CHAR(36) & id +
+\caminho{UNIQUE (id, item_id)} & uuid v7 & padrão
+composto mantido \\
+\addlinespace[3pt]
+id\_\allowbreak{}pergunta (CASCADE) & CHAR(36) & item\_\allowbreak{}id + instrument\_\allowbreak{}version\_\allowbreak{}id &
+FK composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+rotulo & VARCHAR(200) & label & text & rótulo não é chave (\mbox{CONF-14}) \\
+\addlinespace[3pt]
+--- (novo) & --- & code & varchar(30) estável & \mbox{CONF-14} \\
+\addlinespace[3pt]
+valor\_\allowbreak{}numerico & DECIMAL(6,2) & numeric\_\allowbreak{}value & numeric(6,2) & ESS
+0--3 (\mbox{SQL-C04}) \\
+\addlinespace[3pt]
+ordem & SMALLINT & ordinal & smallint & --- \\
+\addlinespace[3pt]
+exclusiva & TINYINT(1) & exclusive & boolean & aplicada por constraint
+trigger \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{avaliacao} (l. 297--325) →
+\texttt{assessment.\allowbreak{}assessment} + \texttt{assessment\_\allowbreak{}part} +
+\texttt{module\_\allowbreak{}progress} +
+\texttt{score}}{avaliacao (l. 297--325) → assessment.assessment + assessment\_part + module\_progress + score}}\label{md-216-avaliacao-l-297325--assessmentassessment--assessment_part--module_progress--score}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1848}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.5024}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1043}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}avaliacao & CHAR(36) & assessment.id & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}colaborador, id\_\allowbreak{}ciclo\_\allowbreak{}piloto, id\_\allowbreak{}empresa & FKs compostas CASCADE
+& enrollment\_\allowbreak{}id (+ participant\_\allowbreak{}id, campaign\_\allowbreak{}id, tenant\_\allowbreak{}id) & FK
+composta de 4 colunas RESTRICT & \mbox{SQL-A07}, \mbox{SQL-M13} (via matrícula) \\
+\addlinespace[3pt]
+tipo & ENUM T0/\allowbreak{}T1/\allowbreak{}T2 & timepoint & text CHECK & --- \\
+\addlinespace[3pt]
+status & ENUM & status
+(\caminho{IN_PROGRESS},\caminho{COMPLETED},\caminho{ABANDONED},\caminho{EXPIRED})
+& text CHECK & --- \\
+\addlinespace[3pt]
+iniciada\_\allowbreak{}em, concluida\_\allowbreak{}em & DATETIME(3) & started\_\allowbreak{}at, completed\_\allowbreak{}at
+(+ last\_\allowbreak{}activity\_\allowbreak{}at, expires\_\allowbreak{}at) & timestamptz & --- \\
+\addlinespace[3pt]
+epworth\_\allowbreak{}total & TINYINT 0--24 & assessment.score
+(\caminho{ESS_TOTAL}, status, items\_\allowbreak{}valid) & tabela
+append-only & \mbox{SQL-C04} \\
+\addlinespace[3pt]
+modulos\_\allowbreak{}concluidos & TINYINT 0--5 & assessment.module\_\allowbreak{}progress &
+tabela & \mbox{SQL-M11} \\
+\addlinespace[3pt]
+--- (novo) & --- & assessment\_\allowbreak{}part (instrument\_\allowbreak{}version\_\allowbreak{}id), channel &
+--- & \mbox{SQL-M02}, \mbox{CONF-01} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{resposta} (l. 327--351) →
+\texttt{assessment.\allowbreak{}answer}}{resposta (l. 327--351) → assessment.answer}}\label{md-217-resposta-l-327351--assessmentanswer}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1920}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1299}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3663}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1759}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1358}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}resposta & CHAR(36) & id + uniques
+\caminho{(id, item_id)},
+\caminho{(id, tenant_id)} & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}avaliacao (CASCADE) & CHAR(36) & assessment\_\allowbreak{}part\_\allowbreak{}id +
+instrument\_\allowbreak{}version\_\allowbreak{}id + tenant\_\allowbreak{}id & FK composta RESTRICT & \mbox{SQL-A07},
+\mbox{SQL-M02} \\
+\addlinespace[3pt]
+id\_\allowbreak{}pergunta (RESTRICT) & CHAR(36) & item\_\allowbreak{}id + response\_\allowbreak{}type & FK
+composta
+\caminho{(item_id, instrument_version_id, response_type)}
+& \mbox{SQL-M02} \\
+\addlinespace[3pt]
+valor\_\allowbreak{}numero & DECIMAL(8,2) & value\_\allowbreak{}numeric & numeric(8,2) & --- \\
+\addlinespace[3pt]
+valor\_\allowbreak{}hora /\allowbreak{} valor\_\allowbreak{}hora2 & TIME & value\_\allowbreak{}time /\allowbreak{} value\_\allowbreak{}time\_\allowbreak{}end &
+time, CHECK par completo & \mbox{SQL-M07} \\
+\addlinespace[3pt]
+valor\_\allowbreak{}texto & VARCHAR(1000) & value\_\allowbreak{}text & text ≤1000 &
+\textbf{CPF/\allowbreak{}telefone nunca aqui} (\mbox{SQL-C01}), \mbox{OQ-DB-10} \\
+\addlinespace[3pt]
+valor\_\allowbreak{}booleano & TINYINT(1) & value\_\allowbreak{}boolean & boolean & --- \\
+\addlinespace[3pt]
+respondido\_\allowbreak{}em & DATETIME(3) & answered\_\allowbreak{}at (+ created\_\allowbreak{}at, updated\_\allowbreak{}at,
+revision) & timestamptz & --- \\
+\addlinespace[3pt]
+CHECK "valor único ≤1" & --- &
+\caminho{ck_answer_empty_unless_answered} +
+\caminho{ck_answer_type_columns} & CHECK & \mbox{SQL-M01}
+(linha sem valor só com estado ≠ ANSWERED) \\
+\addlinespace[3pt]
+--- (novo) & --- & answer\_\allowbreak{}state, source\_\allowbreak{}channel, tenant\_\allowbreak{}id & text
+CHECK & \mbox{SQL-M01}, \mbox{RNF-03} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{resposta\_\allowbreak{}opcao} (l. 353--363)
+→
+\texttt{assessment.\allowbreak{}answer\_\allowbreak{}option}}{resposta\_opcao (l. 353--363) → assessment.answer\_option}}\label{md-218-resposta_opcao-l-353363--assessmentanswer_option}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1241}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0859}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0712}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.5725}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1462}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}resposta & CHAR(36) & answer\_\allowbreak{}id & FK
+\caminho{(answer_id, item_id)} →\allowbreak{} answer, RESTRICT &
+\mbox{SQL-A07} (era CASCADE) \\
+\addlinespace[3pt]
+id\_\allowbreak{}opcao\_\allowbreak{}resposta & CHAR(36) & option\_\allowbreak{}id & FK
+\caminho{(option_id, item_id)} →\allowbreak{} item\_\allowbreak{}option & padrão
+mantido \\
+\addlinespace[3pt]
+id\_\allowbreak{}pergunta & CHAR(36) & item\_\allowbreak{}id & uuid & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & tenant\_\allowbreak{}id & uuid (RLS) & \mbox{RS-04} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{item\_\allowbreak{}checkin} (l. 368--389) →
+\texttt{checkin.\allowbreak{}catalog\_\allowbreak{}version} + \texttt{checkin.\allowbreak{}item} +
+\texttt{checkin.\allowbreak{}display\_\allowbreak{}rule}}{item\_checkin (l. 368--389) → checkin.catalog\_version + checkin.item + checkin.display\_rule}}\label{md-219-item_checkin-l-368389--checkincatalog_version--checkinitem--checkindisplay_rule}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.5646}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1263}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}item\_\allowbreak{}checkin & CHAR(36) & item.id & uuid v7 & --- \\
+\addlinespace[3pt]
+codigo & VARCHAR(30) UNIQUE global & code, UNIQUE por versão,
+concept\_\allowbreak{}code & varchar & \mbox{SQL-M05} \\
+\addlinespace[3pt]
+texto & VARCHAR(500) & text & text ≤500 & --- \\
+\addlinespace[3pt]
+tipo & ENUM & response\_\allowbreak{}type & text CHECK & mesmo mapeamento de §2.14 \\
+\addlinespace[3pt]
+cadencia & ENUM DIARIO\_\allowbreak{}FIXO/\allowbreak{}ROTATIVO\_\allowbreak{}DIA\_\allowbreak{}SEMANA/\allowbreak{}SEMANAL/\allowbreak{}MENSAL & kind
+(\caminho{MORNING},\caminho{DAYTIME},\caminho{EVENING},\caminho{WEEKLY},\caminho{MONTHLY})
+& text CHECK & PRD US3.1--3.3 \\
+\addlinespace[3pt]
+dia\_\allowbreak{}semana & TINYINT 0--6 & weekday & smallint 0--6, só
+\caminho{DAYTIME} & --- \\
+\addlinespace[3pt]
+ordem & SMALLINT & ordinal & smallint & --- \\
+\addlinespace[3pt]
+obrigatorio & TINYINT(1) & required & boolean & --- \\
+\addlinespace[3pt]
+ativo & TINYINT(1) & catalog\_\allowbreak{}version.status & text CHECK & \mbox{SQL-M05} \\
+\addlinespace[3pt]
+id\_\allowbreak{}pergunta (SET NULL) & CHAR(36) & source\_\allowbreak{}assessment\_\allowbreak{}item\_\allowbreak{}id & FK
+RESTRICT (catálogo imutável) & --- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{opcao\_\allowbreak{}checkin} (l. 391--402) →
+\texttt{checkin.\allowbreak{}item\_\allowbreak{}option}}{opcao\_checkin (l. 391--402) → checkin.item\_option}}\label{md-220-opcao_checkin-l-391402--checkinitem_option}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1939}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3817}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2012}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}opcao\_\allowbreak{}checkin & CHAR(36) & id +
+\caminho{UNIQUE (id, item_id)} & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}item\_\allowbreak{}checkin (CASCADE) & CHAR(36) & item\_\allowbreak{}id + catalog\_\allowbreak{}version\_\allowbreak{}id
+& FK composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+rotulo & VARCHAR(200) & label + \textbf{code} & text, varchar(30) &
+\mbox{CONF-14}, \mbox{CONF-08} \\
+\addlinespace[3pt]
+valor\_\allowbreak{}numerico & SMALLINT & numeric\_\allowbreak{}value & numeric(6,2) & --- \\
+\addlinespace[3pt]
+ordem & SMALLINT & ordinal & smallint & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & exclusive & boolean & uniformidade \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{checkin} (l. 404--431) →
+\texttt{checkin.\allowbreak{}checkin}}{checkin (l. 404--431) → checkin.checkin}}\label{md-221-checkin-l-404431--checkincheckin}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2254}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1153}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4234}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1427}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}checkin & CHAR(36) & id + uniques
+\caminho{(id, tenant_id)},
+\caminho{(id, tenant_id, catalog_version_id)} & uuid
+v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}colaborador, id\_\allowbreak{}ciclo\_\allowbreak{}piloto, id\_\allowbreak{}empresa & FKs compostas CASCADE
+& enrollment\_\allowbreak{}id (+ participant\_\allowbreak{}id, campaign\_\allowbreak{}id, tenant\_\allowbreak{}id) & FK
+composta 4 colunas RESTRICT & \mbox{SQL-M13}, \mbox{SQL-A07} \\
+\addlinespace[3pt]
+data\_\allowbreak{}referencia & DATE & reference\_\allowbreak{}date + timezone\_\allowbreak{}snapshot & date +
+\caminho{app.iana_tz} & \mbox{RNF-04}, \mbox{SQL-M10} \\
+\addlinespace[3pt]
+tipo & ENUM DIARIO/\allowbreak{}ROTATIVO/\allowbreak{}SEMANAL/\allowbreak{}MENSAL & kind & text CHECK &
+alinhado a \caminho{checkin.item.kind} \\
+\addlinespace[3pt]
+enviado\_\allowbreak{}em, respondido\_\allowbreak{}em & DATETIME(3) & sent\_\allowbreak{}at, answered\_\allowbreak{}at (+
+scheduled\_\allowbreak{}for, expires\_\allowbreak{}at) & timestamptz & CHECK de janela mantido \\
+\addlinespace[3pt]
+status & ENUM & status
+(\caminho{PENDING},\caminho{ANSWERED},\caminho{PARTIAL},\caminho{SKIPPED},\caminho{EXPIRED})
+& text CHECK & --- \\
+\addlinespace[3pt]
+UNIQUE (colab, data, tipo) & --- &
+\caminho{uq_checkin_daily (enrollment_id, reference_date, kind)}
+& --- & por matrícula \\
+\addlinespace[3pt]
+--- (novo) & --- & catalog\_\allowbreak{}version\_\allowbreak{}id, channel & --- & \mbox{SQL-M05} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{resposta\_\allowbreak{}checkin} (l.
+433--457) → \texttt{checkin.\allowbreak{}answer} +
+\texttt{checkin.\allowbreak{}answer\_\allowbreak{}option}}{resposta\_checkin (l. 433--457) → checkin.answer + checkin.answer\_option}}\label{md-222-resposta_checkin-l-433457--checkinanswer--checkinanswer_option}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1980}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0859}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4303}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1852}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}resposta\_\allowbreak{}checkin & CHAR(36) & id & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}checkin (CASCADE) & CHAR(36) & checkin\_\allowbreak{}id + catalog\_\allowbreak{}version\_\allowbreak{}id +
+tenant\_\allowbreak{}id & FK composta RESTRICT & \mbox{SQL-A07} \\
+\addlinespace[3pt]
+id\_\allowbreak{}item\_\allowbreak{}checkin & CHAR(36) & item\_\allowbreak{}id + response\_\allowbreak{}type & FK composta &
+--- \\
+\addlinespace[3pt]
+valor\_\allowbreak{}numero, valor\_\allowbreak{}hora, valor\_\allowbreak{}hora2, valor\_\allowbreak{}texto & --- &
+value\_\allowbreak{}numeric, value\_\allowbreak{}time, value\_\allowbreak{}time\_\allowbreak{}end, value\_\allowbreak{}text & numeric,
+time, time, text & \mbox{SQL-M07} \\
+\addlinespace[3pt]
+--- (ausente) & --- & value\_\allowbreak{}boolean & boolean & \mbox{SQL-M06} \\
+\addlinespace[3pt]
+id\_\allowbreak{}opcao\_\allowbreak{}checkin & CHAR(36) & checkin.answer\_\allowbreak{}option & tabela
+associativa & uniformidade com avaliação (multi-opção) \\
+\addlinespace[3pt]
+--- (novo) & --- & answer\_\allowbreak{}state, answered\_\allowbreak{}at, source\_\allowbreak{}channel,
+revision & --- & \mbox{SQL-M01} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{alerta\_\allowbreak{}seguranca} (l.
+462--487) → \texttt{safety.\allowbreak{}safety\_\allowbreak{}event} (+ \texttt{safety.\allowbreak{}rule},
+\texttt{safety.\allowbreak{}referral},
+\texttt{safety.\allowbreak{}care\_\allowbreak{}access\_\allowbreak{}grant})}{alerta\_seguranca (l. 462--487) → safety.safety\_event (+ safety.rule, safety.referral, safety.care\_access\_grant)}}\label{md-223-alerta_seguranca-l-462487--safetysafety_event--safetyrule-safetyreferral-safetycare_access_grant}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1753}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4712}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1376}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}alerta\_\allowbreak{}seguranca & CHAR(36) & id +
+\caminho{UNIQUE (id, tenant_id)} & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}colaborador, id\_\allowbreak{}ciclo\_\allowbreak{}piloto & FKs \textbf{simples} CASCADE &
+enrollment\_\allowbreak{}id + participant\_\allowbreak{}id + campaign\_\allowbreak{}id + \textbf{tenant\_\allowbreak{}id} &
+FK composta 4 colunas RESTRICT & \mbox{SQL-A03}, \mbox{SQL-A07} \\
+\addlinespace[3pt]
+origem & ENUM T0/\allowbreak{}CHECKIN & source
+(\caminho{ASSESSMENT},\caminho{CHECKIN},\caminho{BOT_REPORTED})
+& text CHECK & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}resposta /\allowbreak{} id\_\allowbreak{}resposta\_\allowbreak{}checkin (CASCADE) & CHAR(36) &
+assessment\_\allowbreak{}answer\_\allowbreak{}id /\allowbreak{} checkin\_\allowbreak{}answer\_\allowbreak{}id & FK
+\caminho{(x, tenant_id)} RESTRICT & \mbox{SQL-A03}, \mbox{SQL-A07} \\
+\addlinespace[3pt]
+item\_\allowbreak{}gatilho & VARCHAR(30) & rule\_\allowbreak{}id →\allowbreak{}
+\caminho{safety.rule} (versionada, aprovada) & uuid FK &
+\mbox{CONF-15}, \mbox{OQ-SCI-04} \\
+\addlinespace[3pt]
+gravidade & ENUM & severity & text CHECK & --- \\
+\addlinespace[3pt]
+encaminhamento & VARCHAR(500) livre & safety.referral
+(orientation\_\allowbreak{}code, reason\_\allowbreak{}code, status) & tabela & \mbox{CA-8}.1.3 \\
+\addlinespace[3pt]
+acionado\_\allowbreak{}em & DATETIME(3) & detected\_\allowbreak{}at (+ guidance\_\allowbreak{}sent\_\allowbreak{}at,
+closed\_\allowbreak{}at, status) & timestamptz & --- \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{microconteudo} (l. 489--499) →
+\texttt{content.\allowbreak{}content\_\allowbreak{}item} + \texttt{content.\allowbreak{}content\_\allowbreak{}version} (+
+\texttt{theme}, \texttt{personalization\_\allowbreak{}rule},
+\texttt{delivery})}{microconteudo (l. 489--499) → content.content\_item + content.content\_version (+ theme, personalization\_rule, delivery)}}\label{md-224-microconteudo-l-489499--contentcontent_item--contentcontent_version--theme-personalization_rule-delivery}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1079}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1226}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.5756}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0933}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}microconteudo & CHAR(36) & content\_\allowbreak{}version.id (identidade em
+content\_\allowbreak{}item.id) & uuid v7 & --- \\
+\addlinespace[3pt]
+tema & VARCHAR(120) & content\_\allowbreak{}item.theme\_\allowbreak{}code & FK lookup
+\caminho{content.theme} & --- \\
+\addlinespace[3pt]
+faixa\_\allowbreak{}gatilho & VARCHAR(60) & content.personalization\_\allowbreak{}rule.condition &
+jsonb (DSL) & \mbox{RF-10} \\
+\addlinespace[3pt]
+texto & TEXT & content\_\allowbreak{}version.body (+ title, body\_\allowbreak{}sha256) & text &
+--- \\
+\addlinespace[3pt]
+versao & SMALLINT & content\_\allowbreak{}version.version & smallint & --- \\
+\addlinespace[3pt]
+vigente & TINYINT(1) & content\_\allowbreak{}version.status & text CHECK & --- \\
+\addlinespace[3pt]
+criado\_\allowbreak{}em & DATETIME(3) & created\_\allowbreak{}at & timestamptz & --- \\
+\addlinespace[3pt]
+--- (novo) & --- & evidence\_\allowbreak{}level, scientific\_\allowbreak{}owner\_\allowbreak{}user\_\allowbreak{}id,
+approved\_\allowbreak{}by\_\allowbreak{}user\_\allowbreak{}id, approved\_\allowbreak{}at, published\_\allowbreak{}at, references\_\allowbreak{}text &
+--- & \mbox{SQL-A10}, \mbox{OQ-DB-05} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{\texorpdfstring{\texttt{indicador\_\allowbreak{}agregado} (l.
+504--523) → \texttt{insights.\allowbreak{}aggregate\_\allowbreak{}indicator} (+
+\texttt{indicator\_\allowbreak{}definition}, \texttt{computation\_\allowbreak{}run}, view
+\texttt{v\_\allowbreak{}company\_\allowbreak{}indicator})}{indicador\_agregado (l. 504--523) → insights.aggregate\_indicator (+ indicator\_definition, computation\_run, view v\_company\_indicator)}}\label{md-225-indicador_agregado-l-504523--insightsaggregate_indicator--indicator_definition-computation_run-view-v_company_indicator}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1418}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1802}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3104}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2384}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1292}}@{}}
+\toprule\noalign{}
+\bfseries Coluna &\bfseries Tipo &\bfseries Destino &\bfseries Tipo PG &\bfseries Achado /\allowbreak{} nota \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+id\_\allowbreak{}indicador\_\allowbreak{}agregado & CHAR(36) & id & uuid v7 & --- \\
+\addlinespace[3pt]
+id\_\allowbreak{}empresa, id\_\allowbreak{}ciclo\_\allowbreak{}piloto & FKs independentes CASCADE & tenant\_\allowbreak{}id,
+campaign\_\allowbreak{}id & FK composta
+\caminho{(campaign_id, tenant_id)} RESTRICT & \mbox{SQL-A04},
+\mbox{SQL-A07} \\
+\addlinespace[3pt]
+periodo & ENUM DIA/\allowbreak{}SEMANA/\allowbreak{}MES/\allowbreak{}CICLO & period\_\allowbreak{}type
+(\caminho{WEEK},\caminho{CYCLE}) & text
+CHECK & \mbox{ADR-0009} (períodos fixos) \\
+\addlinespace[3pt]
+referencia & DATE & period\_\allowbreak{}start, period\_\allowbreak{}end & date & --- \\
+\addlinespace[3pt]
+metrica & VARCHAR(80) & indicator\_\allowbreak{}code & FK
+\caminho{insights.indicator_definition} & \mbox{CA-7}.1.1 \\
+\addlinespace[3pt]
+valor & DECIMAL(12,4) NOT NULL & value & numeric(12,4) NULL (suprimido)
+& \mbox{SQL-A08} \\
+\addlinespace[3pt]
+n\_\allowbreak{}respondentes ≥5 & INT UNSIGNED & n\_\allowbreak{}exact (sem grant p/\allowbreak{} empresa) +
+n\_\allowbreak{}reported (base 5) & integer & \mbox{SQL-A08}, \mbox{OQ-DB-09} \\
+\addlinespace[3pt]
+CHECK n ≥ 5 & --- & k\_\allowbreak{}applied ≥5 configurável + suppression
+(\caminho{NONE}/\allowbreak{}\caminho{PRIMARY}/\allowbreak{}\caminho{COMPLEMENTARY})
+& --- & \mbox{SQL-A08}, \mbox{CONF-12} \\
+\addlinespace[3pt]
+calculado\_\allowbreak{}em & DATETIME(3) & computed\_\allowbreak{}at + computation\_\allowbreak{}run\_\allowbreak{}id &
+timestamptz & rastreabilidade \\
+\addlinespace[3pt]
+--- (novo) & --- & segment\_\allowbreak{}type, department\_\allowbreak{}id (FK composta) & --- &
+recorte por setor só com k \\
+\end{longtable}
+}
+
+\section{Triggers e procedures}\label{md-3-triggers-e-procedures}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1485}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2091}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1943}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4481}}@{}}
+\toprule\noalign{}
+\bfseries Objeto (l.) &\bfseries Comportamento MySQL &\bfseries Problema &\bfseries Substituto PostgreSQL \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{tg_pergunta_bi} (531--545) & impede vigência
+sobreposta no INSERT de \caminho{pergunta} & lógica de
+vigência por datas, mensagem genérica & \textbf{Removido.} Versão
+explícita:
+\caminho{uq_instrument_version_published … WHERE status='PUBLISHED'}
++
+\caminho{uq_item_code (instrument_version_id, code)},
+com imutabilidade por
+\caminho{app.forbid_mutation_if_published()} \\
+\addlinespace[3pt]
+\caminho{tg_pergunta_bu} (547--562) & idem no UPDATE &
+idem & idem (UPDATE em item publicado é proibido) \\
+\addlinespace[3pt]
+\caminho{tg_setor_empresa_bi} (565--578) & soma dos
+setores ≤ total no INSERT & condição de corrida (\mbox{SQL-M08}), regra (= ou
+≤) indefinida & \textbf{Removido.} Caso de uso
+\caminho{UpsertDepartments}:
+\texttt{SELECT … FROM org.\allowbreak{}company WHERE id = \$1 FOR UPDATE},
+valida Σ, grava setores na mesma transação (\mbox{OQ-DB-06}). Teste de
+concorrência \\
+\addlinespace[3pt]
+\caminho{tg_setor_empresa_bu} (580--595) & idem no
+UPDATE & idem & idem \\
+\addlinespace[3pt]
+\caminho{tg_empresa_bu} (597--609) & total ≥ soma dos
+setores no UPDATE de \caminho{empresa} & idem & idem
+(mesmo caso de uso trava a empresa) \\
+\addlinespace[3pt]
+\caminho{sp_recalcula_epworth} (612--622) & soma
+\caminho{valor_numero} de
+\texttt{ESS-\%} e grava em
+\caminho{avaliacao} & soma parcial, aceita valores fora
+de 0--3, texto não validado (\mbox{SQL-C04}) & \textbf{Removido.} Caso de uso
+\caminho{ComputeScore} (domínio, testado
+\mbox{UNIT-ESS-01}..05): exige 8 itens \caminho{ANSWERED} com
+opção de \caminho{numeric_value} 0--3 (senão,
+\caminho{INCOMPLETE}) e grava linha append-only em
+\caminho{assessment.score}. Bloqueado por
+\caminho{ESS_ENABLED} até \mbox{OQ-SCI-01} \\
+\addlinespace[3pt]
+\caminho{tg_resposta_ai/au/ad} (624--640) & chamam a
+procedure a cada INSERT/\allowbreak{}UPDATE/\allowbreak{}DELETE de
+\caminho{resposta} & N recálculos por avaliação, efeito
+colateral oculto & \textbf{Removidos.} Cálculo ao concluir a parte
+(\caminho{assessment_part.status → COMPLETED}) e em
+correção explícita \\
+\addlinespace[3pt]
+\caminho{sp_seed_pergunta} (643--685) & carga do T0
+com \caminho{CURRENT_DATE}, opções por string `a & b &
+*c`, apaga-se ao fim (l. 835) \\
+\addlinespace[3pt]
+Novos triggers & --- & --- &
+\caminho{app.touch_updated_at} (tabelas
+\caminho{[ts]}),
+\caminho{app.forbid_mutation} (append-only),
+\caminho{app.forbid_mutation_if_published} (filhos de
+catálogo), trigger de publicação que exige licença, constraint triggers
+diferidos de opções (\caminho{answer_option}) \\
+\addlinespace[3pt]
+Novas funções SECURITY DEFINER & --- & --- &
+\caminho{identity.resolve_contact},
+\caminho{integration.resolve_participant_ref},
+\caminho{campaign.resolve_invitation} (bootstrap de
+tenant, \caminho{search_path} fixo) \\
+\end{longtable}
+}
+
+\section{Seed T0 (l. 694--833): destino de cada
+pergunta}\label{md-4-seed-t0-l-694833-destino-de-cada-pergunta}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1431}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6139}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2430}}@{}}
+\toprule\noalign{}
+\bfseries Código SQL &\bfseries Destino &\bfseries Achado \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Q01 Gênero & fora do seed até decisão & \mbox{SQL-A11}, \mbox{CONF-05}, \mbox{OQ-SCI-03} \\
+\addlinespace[3pt]
+Q02 Faixa etária & item do Scan \textbf{sem} opção "Menos de 18 anos",
+com elegibilidade em
+\caminho{participant.adult_attested_at} & \mbox{SQL-A12},
+\mbox{CONF-11}, \mbox{OQ-LGPD-05} \\
+\addlinespace[3pt]
+Q03 CPF & \textbf{removido do catálogo} →\allowbreak{} cofre (só se \mbox{OQ-LGPD-03}) &
+\mbox{SQL-C01}, \mbox{CONF-04} \\
+\addlinespace[3pt]
+Q04 Telefone & \textbf{removido do catálogo} →\allowbreak{} cofre (telefone vem do
+convite/\allowbreak{}bot) & \mbox{SQL-C01} \\
+\addlinespace[3pt]
+Q05, Q05\_\allowbreak{}DIAG Diagnóstico & fora do seed até decisão & \mbox{SQL-A11},
+\mbox{CONF-05} \\
+\addlinespace[3pt]
+Q06 Turno & item do Scan (\caminho{MULTI_CHOICE}) &
+\mbox{CONF-07} \\
+\addlinespace[3pt]
+Q07, Q08 Aceites & \textbf{removidos} →\allowbreak{}
+\caminho{privacy.consent_event} antes de qualquer
+pergunta & \mbox{SQL-C03}, \mbox{CONF-02} \\
+\addlinespace[3pt]
+Q09 Horário preferido & \textbf{removido} →\allowbreak{}
+\caminho{participant.contact_window} & \mbox{SQL-M14} \\
+\addlinespace[3pt]
+Q10, Q11 & \caminho{TIME_RANGE} & \mbox{SQL-M07} \\
+\addlinespace[3pt]
+Q12--Q24, Q26--Q28 & itens do Scan com \caminho{code} de
+opção estável & \mbox{CONF-14}. Q27/\allowbreak{}Q28 são candidatos a
+\caminho{safety.rule} (\mbox{OQ-SCI-04}) \\
+\addlinespace[3pt]
+Q25 Condições & item do Scan sem opção "Faço uso de Medicações" até
+decisão, com "Nenhuma" \caminho{exclusive} & \mbox{SQL-A11} \\
+\addlinespace[3pt]
+Q25\_\allowbreak{}OUTROS & \caminho{TEXT} condicional via
+\caminho{display_rule} & \mbox{OQ-DB-10} \\
+\addlinespace[3pt]
+\mbox{ESS-01}..08 & instrumento \caminho{ESS} separado,
+\caminho{license_status = PENDING}. Itens
+\caminho{SINGLE_CHOICE} com opções 0--3 somente após
+aprovação do texto/\allowbreak{}licença & \mbox{SQL-C04}, \mbox{CONF-06}, \mbox{OQ-SCI-01} \\
+\end{longtable}
+}
+
+\section{Cobertura dos achados}\label{md-5-cobertura-dos-achados}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.0909}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.9091}}@{}}
+\toprule\noalign{}
+\bfseries Achado &\bfseries Resolvido em \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\mbox{SQL-C01} & §2.17, §4 (Q03/\allowbreak{}Q04 fora do catálogo, cofre) \\
+\addlinespace[3pt]
+\mbox{SQL-C02} & §2.9 (HMAC com chave versionada) \\
+\addlinespace[3pt]
+\mbox{SQL-C03} & §2.5, §2.12, §4 (consent\_\allowbreak{}event + gate) \\
+\addlinespace[3pt]
+\mbox{SQL-C04} & §2.16, §3 (\caminho{assessment.score}, ESS
+bloqueada) \\
+\addlinespace[3pt]
+\mbox{SQL-A01} & §2.9 (unicidade por tenant) \\
+\addlinespace[3pt]
+\mbox{SQL-A02} & §2.9, §2.11 \\
+\addlinespace[3pt]
+\mbox{SQL-A03} & §2.23 \\
+\addlinespace[3pt]
+\mbox{SQL-A04} & §2.25 \\
+\addlinespace[3pt]
+\mbox{SQL-A05} & §2.13 \\
+\addlinespace[3pt]
+\mbox{SQL-A06} & §2.12 \\
+\addlinespace[3pt]
+\mbox{SQL-A07} & §1 e todas as tabelas (RESTRICT) \\
+\addlinespace[3pt]
+\mbox{SQL-A08} & §2.25 + \mbox{ADR-0009} (lógica no job) \\
+\addlinespace[3pt]
+\mbox{SQL-A09} & \mbox{TDD-001} §5.13 (novas tabelas) \\
+\addlinespace[3pt]
+\mbox{SQL-A10} & §2.24 \\
+\addlinespace[3pt]
+\mbox{SQL-A11}, \mbox{SQL-A12} & §4 (pendentes de decisão \mbox{OQ-SCI-03}, \mbox{OQ-LGPD-05}) \\
+\addlinespace[3pt]
+\mbox{SQL-M01} & §2.17, §2.22 (\caminho{answer_state}) \\
+\addlinespace[3pt]
+\mbox{SQL-M02} & §2.14, §2.16, §2.17 \\
+\addlinespace[3pt]
+\mbox{SQL-M03} & §2.14 (\caminho{display_rule},
+\caminho{required} explícito) \\
+\addlinespace[3pt]
+\mbox{SQL-M04} & §3 (seed idempotente) \\
+\addlinespace[3pt]
+\mbox{SQL-M05} & §2.19 \\
+\addlinespace[3pt]
+\mbox{SQL-M06} & §2.22 \\
+\addlinespace[3pt]
+\mbox{SQL-M07} & §2.17 \\
+\addlinespace[3pt]
+\mbox{SQL-M08} & §3 \\
+\addlinespace[3pt]
+\mbox{SQL-M09} & §2.1, §2.8 (\mbox{CONF-03} pendente) \\
+\addlinespace[3pt]
+\mbox{SQL-M10} & §2.1, §2.8, §2.21 \\
+\addlinespace[3pt]
+\mbox{SQL-M11} & §2.16 \\
+\addlinespace[3pt]
+\mbox{SQL-M12} & §2.5 \\
+\addlinespace[3pt]
+\mbox{SQL-M13} & §2.21 \\
+\addlinespace[3pt]
+\mbox{SQL-M14} & §2.10, §4 \\
+\addlinespace[3pt]
+\mbox{SQL-B01} & §1 \\
+\addlinespace[3pt]
+\mbox{SQL-B02} & §2.3 \\
+\addlinespace[3pt]
+\mbox{SQL-B03} & §2.1, §2.4 \\
+\addlinespace[3pt]
+\mbox{SQL-B04} & §2.2 \\
+\addlinespace[3pt]
+\mbox{SQL-B05} & §1 (verify\_\allowbreak{}schema) \\
+\end{longtable}
+}
+

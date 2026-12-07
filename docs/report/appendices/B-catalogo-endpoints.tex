@@ -1,0 +1,43 @@
+\chapter{Catálogo de Endpoints}\label{ap:endpoints}
+Gerado automaticamente de \caminho{docs/api/openapi.yaml} (OpenAPI 3.1.0, versão 0.1.0, status DRAFT). Prefixo \texttt{…/wa} = \caminho{/api/v1/integrations/whatsapp}. Idem.\ = exige \texttt{Idempotency-Key}. Detalhes de schemas, exemplos e descrições estão no próprio OpenAPI.
+
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{xltabular}{\linewidth}{@{}L{1.5cm}YL{3.1cm}L{0.9cm}L{2.9cm}@{}}
+\caption{Operações da Integration API v1}\label{tab:endpoints}\\
+\toprule \textbf{Método} & \textbf{Caminho} & \textbf{Scope} & \textbf{Idem.} & \textbf{Respostas} \\ \midrule\endfirsthead
+\toprule \textbf{Método} & \textbf{Caminho} & \textbf{Scope} & \textbf{Idem.} & \textbf{Respostas} \\ \midrule\endhead
+\bottomrule\endlastfoot
+\texttt{POST} & \caminho{/api/v1/oauth/token}\newline{\scriptsize Emitir access token (client credentials)} & \caminho{---} & --- & 200, 400, 401, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/resolve}\newline{\scriptsize Resolver telefone em participant\_ref} & \caminho{wa.participants.resolve} & sim & 200, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/journey}\newline{\scriptsize Obter jornada e próximo passo permitido} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/preferences}\newline{\scriptsize Obter preferências de mensagens} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{PATCH} & \caminho{…/wa/participants/{participant_ref}/preferences}\newline{\scriptsize Atualizar preferências} & \caminho{wa.preferences.write} & --- & 200, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/consents/status}\newline{\scriptsize Obter status de consentimento e aviso vigente} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/consents}\newline{\scriptsize Registrar manifestação de consentimento} & \caminho{wa.consents.write} & sim & 201, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/pause}\newline{\scriptsize Pausar participação imediatamente} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/resume}\newline{\scriptsize Retomar participação} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/withdraw}\newline{\scriptsize Sair do programa (revogação)} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/assessments/active}\newline{\scriptsize Obter avaliação ativa e ponto de retomada} & \caminho{wa.participants.read} & --- & 200, 204, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/assessments}\newline{\scriptsize Iniciar avaliação autorizada (T0/T1)} & \caminho{wa.assessments.write} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{PUT} & \caminho{…/wa/assessments/{assessment_ref}/answers/{question_code}}\newline{\scriptsize Registrar/atualizar resposta} & \caminho{wa.assessments.write} & sim & 200, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/assessments/{assessment_ref}/complete}\newline{\scriptsize Concluir módulo ou avaliação} & \caminho{wa.assessments.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/checkins/next}\newline{\scriptsize Obter próximo check-in permitido} & \caminho{wa.participants.read} & --- & 200, 204, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/checkins}\newline{\scriptsize Responder check-in} & \caminho{wa.checkins.write} & sim & 201, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/checkins/{checkin_ref}/skip}\newline{\scriptsize Registrar check-in pulado (sem penalidade)} & \caminho{wa.checkins.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/recommendations}\newline{\scriptsize Obter recomendações aprovadas com explicação} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/content/{content_ref}}\newline{\scriptsize Obter conteúdo aprovado vigente} & \caminho{wa.content.read} & --- & 200, 400, 401, 403, 404, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/content/{content_ref}/viewed}\newline{\scriptsize Registrar visualização de conteúdo} & \caminho{wa.interactions.write} & sim & 204, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/experiments/available}\newline{\scriptsize Listar experimentos disponíveis} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/experiments}\newline{\scriptsize Iniciar experimento de 7 dias} & \caminho{wa.experiments.write} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/experiments/{experiment_ref}/logs}\newline{\scriptsize Registrar dia do experimento} & \caminho{wa.experiments.write} & sim & 200, 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/experiments/{experiment_ref}/finish}\newline{\scriptsize Finalizar experimento com avaliação} & \caminho{wa.experiments.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/safety-events}\newline{\scriptsize Registrar sinal de segurança relatado na conversa} & \caminho{wa.safety.write} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/interactions}\newline{\scriptsize Registrar interação mínima da IA} & \caminho{wa.interactions.write} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/insights/weekly}\newline{\scriptsize Obter panorama semanal individual} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/events}\newline{\scriptsize Consumir eventos de domínio (outbox) por cursor} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/data-requests}\newline{\scriptsize Registrar requisição de titular (LGPD art. 18)} & \caminho{wa.dsr.write} & sim & 200, 201, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/health/live}\newline{\scriptsize Liveness do processo} & \caminho{---} & --- & 200, 429 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/health/ready}\newline{\scriptsize Readiness (inclui banco)} & \caminho{---} & --- & 200, 503, 429 \\\addlinespace[2pt]
+\end{xltabular}}
+

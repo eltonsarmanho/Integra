@@ -1,0 +1,51 @@
+\chapter{Plano de Testes de Aceite}\label{ap:testes}
+Cada critério de aceite (CA) do catálogo de requisitos vira pelo menos um teste automatizado, escrito antes da implementação. Os resultados de execução ficam nos relatórios de CI, referenciados por ID.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{2.4cm}YL{2.4cm}L{2.4cm}@{}}
+\caption{Cenários de aceite prioritários}\label{tab:aceite}\\
+\toprule \textbf{ID} & \textbf{Cenário (Dado/Quando/Então)} & \textbf{Requisito} & \textbf{Tipo} \\ \midrule\endfirsthead
+\toprule \textbf{ID} & \textbf{Cenário (Dado/Quando/Então)} & \textbf{Requisito} & \textbf{Tipo} \\ \midrule\endhead
+\bottomrule\endlastfoot
+API-CONS-NEG-01 & Dado participante sem consentimento, quando o bot envia resposta, então 403 \texttt{consent\_required} e nada é gravado & CA-1.1.3, RS-01 & API \\
+\addlinespace[3pt]
+CT-WA-004 & Dado consentimento concedido, quando revogado, então novas coletas devolvem 403 e o histórico de eventos mantém concessão e revogação & CA-1.1.2, RS-02 & Contrato \\
+\addlinespace[3pt]
+CT-WA-012 & Quando \texttt{pause}, então \texttt{checkins/next} não retorna itens e nenhum evento \texttt{checkin.due} é emitido & CA-1.2.4 & Contrato \\
+\addlinespace[3pt]
+UNIT-PREF-01 & Dado trabalhador noturno com janela 08:00--15:00, então nenhum lembrete cai na janela & CA-1.2.3 & Unitário \\
+\addlinespace[3pt]
+INT-ASM-RESUME-01 & Dado scan interrompido no bloco 3, quando retomado, então a próxima pergunta é a primeira não respondida do bloco 3 & CA-2.1.2 & Integração \\
+\addlinespace[3pt]
+UNIT-ESS-01 & Dado 7 de 8 itens respondidos, então o escore é nulo e o estado é \enquote{incompleto} & CA-2.2.2 & Unitário \\
+\addlinespace[3pt]
+UNIT-ESS-02 & Valores fora de 0--3 são rejeitados com 422 & CA-2.2.2 & Unitário \\
+\addlinespace[3pt]
+UNIT-CHK-DATAREF-01 & Dada resposta às 10:30 do dia D+1 sobre a noite D, então \texttt{data\_referencia}=D no fuso do participante & CA-3.1.4 & Unitário \\
+\addlinespace[3pt]
+CT-WA-035 & Check-in pulado é registrado sem penalidade e não conta como negativo & PRD §3, RNF-03 & Contrato \\
+\addlinespace[3pt]
+UNIT-RULE-03 & Cafeína após 18h em 3 de 5 noites gera recomendação \enquote{ajuste de horário} com \texttt{reason} que nega diagnóstico & CA-4.2.1/2 & Unitário \\
+\addlinespace[3pt]
+CT-WA-052 & Registro diário Sim/Parcialmente/Não, em que a ausência não gera \enquote{sequência perdida} & CA-5.2.1/2 & Contrato \\
+\addlinespace[3pt]
+API-AGG-NEG-01 & Célula com $n<k$ é suprimida, e a supressão complementar impede dedução pelo total & CA-7.1.2, RS-05 & API \\
+\addlinespace[3pt]
+API-AGG-NEG-04 & O papel Empresa recebe 403 em qualquer rota de participante, resposta ou alerta & CA-7.1.3 & API \\
+\addlinespace[3pt]
+API-BOLA-01 & Usuário da Empresa A recebe 404 ao acessar campanha da Empresa B por ID & RS-04 & API \\
+\addlinespace[3pt]
+API-SAFE-NEG-01 & Acesso assistencial sem justificativa: 403 e evento de auditoria & RS-16 & API \\
+\addlinespace[3pt]
+CT-WA-IDEMP-02 & Mesma \texttt{Idempotency-Key} com corpo diferente: 409 & RS-07 & Contrato \\
+\addlinespace[3pt]
+SEC-UPLOAD-02 & Arquivo \texttt{.png} com conteúdo SVG/HTML é rejeitado & RS-11 & Segurança \\
+\addlinespace[3pt]
+SEC-LOG-01 & Logs da suíte não contêm telefone, CPF ou texto livre & RS-08 & Segurança \\
+\addlinespace[3pt]
+E2E-ORG-01 & Admin conclui o wizard de empresa com setores e logo, e recarregar não expõe dados no \texttt{localStorage} & RF-ORG & E2E \\
+\addlinespace[3pt]
+MIG-01 & Banco vazio → head e head → downgrade (quando reversível) sem erros, com as constraints verificadas & TDD-001 & Migration \\
+\addlinespace[3pt]
+BKP-01 & Restore do último backup em container descartável confere contagens e checksums & RS-14 & Operação \\
+\end{xltabular}}

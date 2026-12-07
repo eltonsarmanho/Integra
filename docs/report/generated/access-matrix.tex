@@ -1,0 +1,208 @@
+% GERADO de ../../docs/security/ACCESS_CONTROL_MATRIX.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{Papéis}\label{md-1-papuxe9is}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2302}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3139}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3339}}@{}}
+\toprule\noalign{}
+\bfseries Código &\bfseries Papel &\bfseries Autenticação &\bfseries Escopo \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+COL & Colaborador (titular) & Posse do número WhatsApp, \textbf{sempre
+mediado} pelo SVC\_\allowbreak{}WA & Somente os próprios dados
+(\caminho{participant_ref}) \\
+\addlinespace[3pt]
+ADMIN & Administrador INTEGRA & Senha + TOTP & Tenants atribuídos \\
+\addlinespace[3pt]
+CIENT & Responsável científico & Senha + TOTP & Catálogo global, com
+microdados só mediante grant \\
+\addlinespace[3pt]
+ASSIST & Profissional assistencial autorizado & Senha + TOTP + registro
+profissional & Casos atribuídos /\allowbreak{} grants temporários \\
+\addlinespace[3pt]
+EMPRESA & Empresa contratante (gestor) & Senha + TOTP (\mbox{OQ-SEC-01}) &
+Exatamente 1 tenant \\
+\addlinespace[3pt]
+SVC\_\allowbreak{}WA & Serviço WhatsApp (bot) & OAuth2 client credentials + scopes &
+Participante resolvido na requisição \\
+\addlinespace[3pt]
+OPS & Operação/\allowbreak{}infra & SSH por chave + acesso a secrets/\allowbreak{}backup por
+runbook & Infra, \textbf{sem} acesso de aplicação a dados pessoais \\
+\end{longtable}
+}
+
+Função de \textbf{Encarregado/DPO}: atribuída como permissão adicional
+(\caminho{privacy.dsr.manage},
+\caminho{privacy.blocked.read}, leitura de auditoria) a
+um usuário ADMIN designado. Não é um papel separado no MVP
+{[}PROPOSTA{]}.
+
+\section{Legenda}\label{md-2-legenda}
+
+\textbf{P} = permitir · \textbf{N} = negar · \textbf{C\#} = condicional
+(ver §4) · Ações: L (listar), R (ler), C (criar), U (alterar), D
+(excluir/desativar), X (ação específica).
+
+\begin{landscape}
+\section{Matriz}\label{md-3-matriz}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1721}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1021}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1411}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1097}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1172}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.0882}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1414}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1281}}@{}}
+\toprule\noalign{}
+\bfseries Recurso &\bfseries COL (via bot) &\bfseries ADMIN &\bfseries CIENT &\bfseries ASSIST &\bfseries EMPRESA &\bfseries SVC\_\allowbreak{}WA &\bfseries OPS \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Empresa (cadastro, setores, contatos, logo) & N & P L/\allowbreak{}R/\allowbreak{}C/\allowbreak{}U (C1), D =
+desativar & R (nome/\allowbreak{}setores) & N & R/\allowbreak{}U próprio (C2) & N & N \\
+\addlinespace[3pt]
+Campanha/\allowbreak{}ciclo (config., k, datas) & N & P L/\allowbreak{}R/\allowbreak{}C/\allowbreak{}U (C1), alterar k: C3 &
+R & N & R próprio, sem config. de k (C2) & R mínimo (estado/\allowbreak{}agenda do
+participante) & N \\
+\addlinespace[3pt]
+Identidade do participante (telefone, apelido) & R/\allowbreak{}U próprio (C4) &
+Importar convites: C (C1, escrita sem leitura). R decifrado: N (exceção
+C5) & N & R telefone: C6 & N & Resolver por telefone: X (C7). R
+decifrado: N & N \\
+\addlinespace[3pt]
+Consentimento (eventos) & C/\allowbreak{}R próprio (C4) & R metadados agregados/\allowbreak{}por
+participante sem saúde (C1) & R versões de aviso & R estado do
+participante do caso (C6) & N & C/\allowbreak{}R (C7) & N \\
+\addlinespace[3pt]
+Avisos/\allowbreak{}termos (versões) & R & C/\allowbreak{}U rascunho, publicar: C8 & C/\allowbreak{}U texto
+científico & R & R & R & N \\
+\addlinespace[3pt]
+Respostas (Scan, Epworth) & C/\allowbreak{}R próprio (C4, C9) & \textbf{N} (exceção:
+C5) & R microdados: C10 & R itens do gatilho (C6) & N & C/\allowbreak{}U própria
+sessão (C7, C9) & N \\
+\addlinespace[3pt]
+Check-ins e experimentos & C/\allowbreak{}R próprio (C4, C9) & \textbf{N} & R
+microdados: C10 & R itens do gatilho (C6) & N & C (C7, C9) & N \\
+\addlinespace[3pt]
+Insights individuais & R próprio (C4) & N & R (C10) & N & N & R (C7) &
+N \\
+\addlinespace[3pt]
+Alertas de segurança /\allowbreak{} encaminhamentos & R orientação recebida & R
+contagens agregadas & R regras + agregados, caso: C10 & R/\allowbreak{}U caso (C6) &
+N & C evento + R mensagem aprovada (C7) & N \\
+\addlinespace[3pt]
+Conteúdo (estratégias) & R (via bot) & C/\allowbreak{}U rascunho, publicar: C8 &
+C/\allowbreak{}U/\allowbreak{}aprovar & R & N & R aprovados & N \\
+\addlinespace[3pt]
+Catálogo (instrumentos, check-ins, regras de personalização/\allowbreak{}safety) & N
+& R, C/\allowbreak{}U rascunho & C/\allowbreak{}U/\allowbreak{}aprovar (C8) & R regras de safety & N & R versão
+vigente & N \\
+\addlinespace[3pt]
+Agregados (indicadores) & N & R, publicar/\allowbreak{}republicar: X (C3) & R & N & R
+snapshots publicados do próprio tenant (C2, C11) & N & N \\
+\addlinespace[3pt]
+Trilha de auditoria & N & R (função DPO/\allowbreak{}auditor, C12) & N & N & N & N &
+R integridade (verificação de cadeia), sem conteúdo \\
+\addlinespace[3pt]
+Usuários do painel & N & L/\allowbreak{}R/\allowbreak{}C/\allowbreak{}U/\allowbreak{}D (C3) & N & N & N & N & N \\
+\addlinespace[3pt]
+Clientes de serviço (bot) & N & L/\allowbreak{}R/\allowbreak{}C/\allowbreak{}revogar/\allowbreak{}rotacionar (C3) & N & N &
+N & R próprio token & N \\
+\addlinespace[3pt]
+Backups & N & R status & N & N & N & N & X executar/\allowbreak{}restaurar (C13) \\
+\addlinespace[3pt]
+Pedidos de titular (DSR) & C/\allowbreak{}R próprio (C4) & R/\allowbreak{}U fila sem saúde (função
+DPO, C12) & N & N & N & C (C7, scope
+\caminho{wa.dsr.write}) & N \\
+\addlinespace[3pt]
+Segredos/\allowbreak{}chaves & N & N & N & N & N & N & X rotação/\allowbreak{}custódia (C13) \\
+\addlinespace[3pt]
+Telemetria/\allowbreak{}logs técnicos & N & R métricas operacionais & N & N & N & N &
+R (sem payload pessoal) \\
+\end{longtable}
+}
+\end{landscape}
+
+\section{Condições}\label{md-4-condiuxe7uxf5es}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.0633}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.9367}}@{}}
+\toprule\noalign{}
+\bfseries ID &\bfseries Condição \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+C1 & Somente tenants presentes no escopo do usuário, com filtro na
+consulta + RLS \\
+\addlinespace[3pt]
+C2 & \caminho{tenant_id} fixo da conta, e IDs de outro
+tenant →\allowbreak{} 404 \\
+\addlinespace[3pt]
+C3 & Step-up MFA (≤ 5 min) + auditoria. k ≥ 5 obrigatório (default
+10) \\
+\addlinespace[3pt]
+C4 & Somente o próprio titular, identificado pelo
+\caminho{participant_ref} resolvido do número que envia
+a mensagem \\
+\addlinespace[3pt]
+C5 & \textbf{Exceção excepcional} (ex.: correção solicitada pelo titular
+via DSR): grant temporário (≤ 1 h), justificativa, step-up, alerta ao
+DPO, campo a campo auditado \\
+\addlinespace[3pt]
+C6 & Grant ativo para caso de safety do mesmo tenant (default 24 h, máx.
+72 h) \textbf{ou} quebra de vidro (1 h, justificativa, step-up, alerta
+imediato, revisão ≤ 72 h). Telefone só com
+\caminho{assist.contact} concedido, sem listagem/\allowbreak{}busca
+livre \\
+\addlinespace[3pt]
+C7 & Scope OAuth correspondente (\caminho{wa.*}),
+\caminho{participant_ref} com matrícula ativa e
+consentimento válido para a finalidade (exceto
+\caminho{resolve}, consentimento e DSR) \\
+\addlinespace[3pt]
+C8 & Fluxo de aprovação de duas pessoas: autor ≠ aprovador. CIENT aprova
+conteúdo científico \\
+\addlinespace[3pt]
+C9 & Gate \caminho{require_consent(health.data)},
+participante não pausado/\allowbreak{}saído \\
+\addlinespace[3pt]
+C10 & Necessidade documentada + autorização (DPO + Gestão) + ambiente
+controlado. Preferir extração pseudonimizada/\allowbreak{}agregada, com acesso
+temporário e auditado \\
+\addlinespace[3pt]
+C11 & Apenas snapshots imutáveis com supressão (k, complementar,
+dominância), sem filtros livres, um eixo de recorte \\
+\addlinespace[3pt]
+C12 & Usuário ADMIN com função DPO/\allowbreak{}auditor designada, sem conteúdo de
+saúde \\
+\addlinespace[3pt]
+C13 & Runbook, chave de restore sob custódia dupla, operação
+registrada \\
+\end{longtable}
+}
+
+\section{Regras transversais}\label{md-5-regras-transversais}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  ADMIN \textbf{não} lê respostas de saúde, check-ins, experimentos nem
+  identidade decifrada por padrão.
+\item
+  EMPRESA nunca acessa: participantes, convites individuais, adesão por
+  pessoa, respostas, alertas, DSR, contagens por parâmetro livre.
+\item
+  SVC\_WA nunca lista participantes nem recebe
+  \caminho{participant_id} interno.
+\item
+  OPS não usa credenciais de aplicação para consultar dados. O acesso
+  direto ao DB ocorre só por incidente/runbook e é registrado.
+\item
+  Toda negação por política gera evento de auditoria (detecção de BOLA).
+\item
+  Revisão trimestral de usuários e grants, com remoção em ≤ 24 h após
+  desligamento.
+\item
+  Mudanças nesta matriz exigem PR com atualização dos testes de
+  autorização (TDD-003 §9).
+\end{enumerate}
+

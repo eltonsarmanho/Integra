@@ -1,0 +1,645 @@
+% GERADO de ../../docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{Schemas}\label{md-52-schemas}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1448}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1915}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4139}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2499}}@{}}
+\toprule\noalign{}
+\bfseries Schema &\bfseries Módulo (\mbox{TDD-000} §4.3) &\bfseries Conteúdo &\bfseries Isolamento \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{app} & utilitário & funções
+\caminho{current_tenant()},
+\caminho{actor_scope()},
+\caminho{touch_updated_at()},
+\caminho{forbid_mutation()}, collation
+\caminho{ci_ai}, domínios & sem tabelas \\
+\addlinespace[3pt]
+\caminho{iam} & Identity \& Access & usuários admin,
+MFA, papéis, atribuições, sessões, clients de serviço & plataforma (sem
+RLS), grants restritos \\
+\addlinespace[3pt]
+\caminho{org} & Organizations & empresa (raiz do
+tenant), setores, contatos, logo, contexto do piloto, aceites
+contratuais & RLS \\
+\addlinespace[3pt]
+\caminho{campaign} & Campaigns & campanhas/\allowbreak{}ciclos,
+instrumentos por timepoint, matrículas, convites & RLS \\
+\addlinespace[3pt]
+\caminho{participant} & Participants & participante
+pseudônimo, preferências, janelas, lembretes, histórico de estado &
+RLS \\
+\addlinespace[3pt]
+\caminho{identity} & Participants/\allowbreak{}Identity (cofre) &
+identificadores cifrados, HMAC de busca & RLS + \textbf{somente}
+\caminho{integra_identity} \\
+\addlinespace[3pt]
+\caminho{privacy} & Privacy \& Consent & finalidades,
+avisos versionados, \caminho{consent_event}, DSR & RLS
+(eventos), catálogo global \\
+\addlinespace[3pt]
+\caminho{assessment} & Assessments & catálogo
+versionado, avaliações, respostas, escores & RLS (runtime), catálogo
+global \\
+\addlinespace[3pt]
+\caminho{checkin} & Check-ins & catálogo versionado,
+check-ins, respostas & RLS (runtime), catálogo global \\
+\addlinespace[3pt]
+\caminho{content} & Content & temas, conteúdos
+versionados com evidência, regras de personalização, entregas & RLS
+(entregas), catálogo global \\
+\addlinespace[3pt]
+\caminho{experiment} & Experiments & modelos,
+experimentos de 7 dias, registros diários & RLS \\
+\addlinespace[3pt]
+\caminho{safety} & Safety \& Referrals & regras
+aprovadas, eventos, encaminhamentos, concessões de acesso & RLS +
+\textbf{somente} \caminho{integra_safety} \\
+\addlinespace[3pt]
+\caminho{insights} & Insights & definições de
+indicadores, execuções, indicadores agregados, view para empresa & RLS,
+com view para \caminho{integra_readonly_agg} \\
+\addlinespace[3pt]
+\caminho{integration} & Integration API &
+\caminho{participant_ref}, idempotência, outbox,
+cursores, log mínimo de IA & RLS (exceto idempotência/\allowbreak{}cursores) \\
+\addlinespace[3pt]
+\caminho{audit} & Audit \& Observability &
+\caminho{audit_event},
+\caminho{analytics_event} & append-only, RLS com escopo
+plataforma \\
+\end{longtable}
+}
+
+\textbf{FKs entre schemas} são permitidas (integridade referencial), mas
+o código de um módulo não lê tabelas de outro (ADR-0001, verificado por
+import-linter). Leituras cruzadas passam por ports.
+
+\section{Papéis de banco}\label{md-53-papuxe9is-de-banco}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2115}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1121}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2644}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1880}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2240}}@{}}
+\toprule\noalign{}
+\bfseries Papel &\bfseries LOGIN &\bfseries Atributos &\bfseries Uso &\bfseries Grants \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{integra_owner} & sim & NOSUPERUSER,
+NOBYPASSRLS, NOCREATEROLE & Alembic, dono de todos os objetos & DDL nos
+schemas \\
+\addlinespace[3pt]
+\caminho{integra_app} & sim & NOSUPERUSER,
+\textbf{NOBYPASSRLS}, NOINHERIT & API e jobs & DML por tabela conforme
+matriz, \textbf{sem} grants em \caminho{identity} e
+\caminho{safety} e sem UPDATE/\allowbreak{}DELETE em tabelas
+append-only \\
+\addlinespace[3pt]
+\caminho{integra_readonly_agg} & sim & NOBYPASSRLS &
+leitura do painel da empresa & SELECT apenas em
+\caminho{insights.v_company_indicator} \\
+\addlinespace[3pt]
+\caminho{integra_identity} (novo, \mbox{OQ-DB-01}) & sim &
+NOBYPASSRLS & pool exclusivo do adaptador do cofre & DML em
+\caminho{identity.*} e EXECUTE nas funções de
+resolução \\
+\addlinespace[3pt]
+\caminho{integra_safety} (novo, \mbox{OQ-DB-01}) & sim &
+NOBYPASSRLS & pool exclusivo do módulo Safety & DML em
+\caminho{safety.*} runtime e SELECT em
+\caminho{safety.rule} \\
+\addlinespace[3pt]
+\caminho{integra_backup} (novo, \mbox{OQ-DB-01}) & sim &
+\textbf{BYPASSRLS}, membro de
+\caminho{pg_read_all_data}, sem escrita &
+\caminho{pg_dump} & leitura total \\
+\end{longtable}
+}
+
+Justificativa de \caminho{integra_backup}: com
+\caminho{FORCE ROW LEVEL SECURITY},
+\caminho{pg_dump} falha (ele usa
+\caminho{row_security=off}) sem BYPASSRLS. Dar
+BYPASSRLS ao owner ou ao app ampliaria a superfície. Senhas via Docker
+secrets,
+\caminho{REVOKE ALL ON SCHEMA public FROM PUBLIC} e
+\caminho{ALTER DEFAULT PRIVILEGES} por schema.
+Parâmetros por papel: \caminho{integra_app} com
+\caminho{statement_timeout=5s},
+\caminho{idle_in_transaction_session_timeout=15s},
+\caminho{lock_timeout=2s}.
+
+\section{RLS (defesa em
+profundidade)}\label{md-54-rls-defesa-em-profundidade}
+
+\begin{itemize}
+\tightlist
+\item
+  Toda tabela com \caminho{tenant_id}:
+  \caminho{ENABLE} +
+  \caminho{FORCE ROW LEVEL SECURITY}.
+\item
+  Contexto por transação: a camada de persistência executa
+  \caminho{SET LOCAL app.tenant_id = '<uuid>'} (via
+  \caminho{set_config(..., true)}) no início de cada
+  unidade de trabalho, a partir do tenant já autorizado pela aplicação.
+  \caminho{SET LOCAL} evita vazamento de contexto entre
+  requisições no pool.
+\item
+  \caminho{app.current_tenant()} =
+  \caminho{NULLIF(current_setting('app.tenant_id', true), '')::uuid}.
+  Sem contexto → \caminho{NULL} → \textbf{nenhuma linha}
+  (fail-closed).
+\item
+  Políticas (modelos):
+\end{itemize}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1485}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5737}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2777}}@{}}
+\toprule\noalign{}
+\bfseries Modelo &\bfseries USING /\allowbreak{} WITH CHECK &\bfseries Tabelas \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{P_TENANT} &
+\caminho{tenant_id = app.current_tenant()} & todas as
+tabelas tenant (padrão) \\
+\addlinespace[3pt]
+\caminho{P_TENANT_OR_PLATFORM_READ} & SELECT:
+\caminho{tenant_id = app.current_tenant() OR app.actor_scope() = 'platform'}.
+Escrita: \caminho{P_TENANT} &
+\caminho{org.company} (coluna
+\caminho{id}),
+\caminho{campaign.campaign},
+\caminho{integration.outbox_event},
+\caminho{audit.audit_event} \\
+\addlinespace[3pt]
+\caminho{P_INSERT_ONLY} & INSERT com
+\caminho{P_TENANT} ou
+\caminho{tenant_id IS NULL AND actor_scope='platform'},
+com SELECT conforme acima & \caminho{audit.*} \\
+\end{longtable}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  \caminho{app.actor_scope}
+  (\caminho{tenant} padrão \textbar{}
+  \caminho{platform}) só é definido pela aplicação para
+  papéis plataforma (Admin INTEGRA) e jobs, em casos de uso enumerados
+  (OQ-DB-04).
+\item
+  \textbf{Bootstrap de tenant} sem contexto prévio (bot só conhece
+  telefone ou \caminho{participant_ref}): funções
+  \caminho{SECURITY DEFINER} com
+  \caminho{search_path} fixo, de saída mínima:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    \caminho{identity.resolve_contact(kind, hmac, key_version) → (tenant_id, participant_id)}:
+    só retorna se houver exatamente 1 matrícula ativa (OQ-DB-02).
+    EXECUTE só para \caminho{integra_identity}.
+  \item
+    \caminho{integration.resolve_participant_ref(ref) → (tenant_id, participant_id)}:
+    EXECUTE para \caminho{integra_app}.
+  \item
+    \caminho{campaign.resolve_invitation(token_hmac) → (tenant_id, enrollment_id)}:
+    EXECUTE para \caminho{integra_app} (link web,
+    OQ-PROD-02).
+  \end{itemize}
+\item
+  Views com \caminho{security_invoker = true} (RLS do
+  chamador se aplica).
+\item
+  RLS \textbf{não} substitui a autorização da aplicação (RS-04): testes
+  BOLA/IDOR continuam obrigatórios, e a RLS é a segunda barreira.
+\end{itemize}
+
+\section{Estratégia de UUID}\label{md-55-estratuxe9gia-de-uuid}
+
+\textbf{Decisão:} UUIDs gerados na \textbf{aplicação} (testável,
+independente do banco, permite idempotência antes do INSERT), tipo
+nativo \caminho{uuid}, sem
+\caminho{DEFAULT} no banco (exceto tabelas preenchidas
+por SQL puro, que usam \caminho{uuidv7()} nativo do
+PG18).
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2568}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1765}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2361}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3306}}@{}}
+\toprule\noalign{}
+\bfseries Classe &\bfseries Versão &\bfseries Tabelas &\bfseries Justificativa \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Identificadores \textbf{expostos} ou ligados à identidade & \textbf{v4}
+(122 bits aleatórios) &
+\caminho{participant.participant.id},
+\caminho{integration.participant_ref.ref},
+\caminho{campaign.invitation.id},
+\caminho{iam.session.id} & Não vazam instante de criação
+nem ordem e não são correlacionáveis (\mbox{ADR-0006}, \mbox{TDD-000} §4.6) \\
+\addlinespace[3pt]
+Demais PKs (internas, alto volume, append-only) & \textbf{v7} (48 bits
+de tempo + 74 aleatórios) & respostas, check-ins, eventos, auditoria,
+outbox, catálogos & Localidade de índice B-tree (inserção no fim), menos
+page splits e WAL. Ordenação aproximada útil para depuração \\
+\end{longtable}
+}
+
+Vazamento de tempo do v7 é aceitável onde o ID nunca sai da API
+administrativa autenticada. O ponto está registrado em OQ-DB-03 por
+divergir parcialmente do "UUID aleatório" do TDD-000. Resolve SQL-B01.
+
+\section{Tempo e timezone}\label{md-56-tempo-e-timezone}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3112}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1842}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5046}}@{}}
+\toprule\noalign{}
+\bfseries Dado &\bfseries Tipo &\bfseries Regra \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Instantes (criação, envio, resposta, consentimento) &
+\caminho{timestamptz} & servidor em UTC
+(\caminho{timezone = 'UTC'}), nunca
+\caminho{timestamp} sem fuso \\
+\addlinespace[3pt]
+Data civil da noite avaliada (\caminho{reference_date})
+& \caminho{date} & calculada na aplicação no fuso do
+participante, com o fuso usado gravado junto
+(\caminho{timezone_snapshot}), conforme \mbox{RNF-04} \\
+\addlinespace[3pt]
+Horários de rotina (janela de sono, lembretes) &
+\caminho{time} (sem fuso) & horário de parede local,
+interpretado com o fuso IANA do participante (fallback: campanha →\allowbreak{}
+empresa). Janela que cruza meia-noite:
+\caminho{start > end} é válido e
+\caminho{start = end} é proibido \\
+\addlinespace[3pt]
+Fuso & \caminho{text} via domínio
+\caminho{app.iana_tz} & CHECK de formato
+(\texttt{\textasciicircum{}[A-Za-z\_\allowbreak{}]+(/\allowbreak{}[A-Za-z0-9\_\allowbreak{}+-]+)*\$} ou
+\caminho{UTC}), com validação real
+(\caminho{zoneinfo}) na aplicação \\
+\addlinespace[3pt]
+Duração/\allowbreak{}vigência & \caminho{smallint} dias,
+\caminho{date} &
+\caminho{campaign.duration_days} default 30 (\mbox{CONF-03},
+hipótese \mbox{OQ-PROD-03}) \\
+\end{longtable}
+}
+
+Resolve SQL-M10.
+
+\section{Enums: lookup table ×
+CHECK}\label{md-57-enums-lookup-table--check}
+
+\textbf{Regra:} tipos \caminho{ENUM} nativos do
+PostgreSQL \textbf{não} são usados (não removem valores,
+\caminho{ALTER TYPE ... ADD VALUE} tem restrições
+transacionais, atrito com Alembic). Escolha por caso:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6847}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3153}}@{}}
+\toprule\noalign{}
+\bfseries Critério &\bfseries Estratégia \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Máquina de estados ou semântica codificada na aplicação (mudar = mudar
+código) & \caminho{text} +
+\caminho{CHECK (col IN (...))} \\
+\addlinespace[3pt]
+Lista de negócio editável, com rótulo exibido, ordenação, ou
+referenciada por regras/\allowbreak{}catálogo & tabela lookup
+(\caminho{code text PK},
+\caminho{label}, \caminho{ordinal},
+\caminho{active}) + FK \\
+\end{longtable}
+}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4495}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1743}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3763}}@{}}
+\toprule\noalign{}
+\bfseries Caso &\bfseries Estratégia &\bfseries Motivo \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{status} de empresa, campanha, matrícula,
+participante, avaliação, check-in, experimento, safety, DSR, outbox &
+CHECK & transições validadas no domínio \\
+\addlinespace[3pt]
+\caminho{answer_state},
+\caminho{decision} do consentimento,
+\caminho{adherence},
+\caminho{suppression} & CHECK & semântica fixa do
+modelo \\
+\addlinespace[3pt]
+\caminho{response_type} de itens & CHECK & determina
+colunas de valor (CHECKs por tipo) \\
+\addlinespace[3pt]
+\caminho{evidence_level} & CHECK & conjunto definido
+pelo PRD (\mbox{OQ-DB-05}) \\
+\addlinespace[3pt]
+porte da empresa, setor de atuação, canais de comunicação & lookup
+(\caminho{org.*}) & rótulos de UI, podem mudar sem
+deploy \\
+\addlinespace[3pt]
+finalidades de consentimento & lookup
+\caminho{privacy.purpose} & referenciadas por avisos e
+por \caminho{require_consent(purpose)}, definidas pelo
+jurídico \\
+\addlinespace[3pt]
+papéis IAM & lookup \caminho{iam.role} & referenciados
+por atribuições, com matriz em \mbox{TDD-003} \\
+\addlinespace[3pt]
+temas de conteúdo, definições de indicador & lookup & catálogo
+editorial/\allowbreak{}científico \\
+\addlinespace[3pt]
+\caminho{period_type} de agregados & CHECK
+(\caminho{WEEK}, \caminho{CYCLE}) &
+\mbox{ADR-0009} (períodos fixos), remove
+\caminho{DIA}/\allowbreak{}\caminho{MES} \\
+\end{longtable}
+}
+
+\section{Catálogo versionado imutável (CONF-14, SQL-M02, M03,
+M05)}\label{md-58-catuxe1logo-versionado-imutuxe1vel-conf-14-sql-m02-m03-m05}
+
+\begin{lstlisting}
+instrument (code estável: SCAN_T0, SCAN_T1, ESS)
+  └─ instrument_version (version_label, status DRAFT→APPROVED→PUBLISHED→RETIRED, content_sha256)
+       ├─ module (code, ordinal)                       -- substitui etapa/secao
+       ├─ item (code estável, concept_code, response_type, required, dimension_code)
+       │    └─ item_option (code estável, label, numeric_value, exclusive)
+       └─ display_rule (item alvo ← item origem + opção)  -- substitui condicional_de
+\end{lstlisting}
+
+\begin{itemize}
+\tightlist
+\item
+  Código canônico exposto:
+  \caminho{<instrument.code>.<version_label>.<item.code>},
+  e opções com \caminho{code} independente do rótulo.
+  Rótulos nunca são chave.
+\item
+  \caminho{concept_code} liga itens equivalentes entre
+  versões/instrumentos (T0×T1, check-in × scan) para comparação
+  longitudinal.
+\item
+  \textbf{Imutabilidade:} trigger
+  \caminho{app.forbid_mutation_if_published} em
+  \caminho{module}, \caminho{item},
+  \caminho{item_option},
+  \caminho{display_rule} bloqueia UPDATE/DELETE quando
+  a versão pai não está em \caminho{DRAFT}. A
+  \caminho{instrument_version} só permite transições de
+  status e \caminho{retired_at}. Correção = nova
+  versão.
+\item
+  Licença: \caminho{instrument.license_status}
+  (\caminho{NOT_REQUIRED|PENDING|APPROVED|DENIED}). A
+  publicação de versão de instrumento com
+  \caminho{license_status <> APPROVED/NOT_REQUIRED} é
+  bloqueada por CHECK via trigger. Epworth inicia
+  \caminho{PENDING} (OQ-SCI-01), e nenhum texto de item
+  é presumido.
+\item
+  Campanha fixa as versões por timepoint
+  (\caminho{campaign.campaign_instrument}), e a
+  avaliação só aceita respostas de itens dessas versões (FK composta).
+\item
+  Mesmo desenho para check-ins
+  (\caminho{checkin.catalog_version} →
+  \caminho{item} →
+  \caminho{item_option},
+  \caminho{display_rule}), cobrindo CA-3.1.3 (pergunta
+  extra condicional).
+\end{itemize}
+
+\section{\texorpdfstring{\texttt{answer\_\allowbreak{}state} (RNF-03,
+SQL-M01)}{answer\_state (RNF-03, SQL-M01)}}\label{md-59-answer_state-rnf-03-sql-m01}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1765}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6919}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1316}}@{}}
+\toprule\noalign{}
+\bfseries Estado &\bfseries Significado &\bfseries Valores \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{ANSWERED} & apresentado e respondido (inclui
+respostas "negativas", ex.: opção \caminho{NAO}) &
+exatamente um grupo de valor coerente com
+\caminho{response_type} (ou ≥1 linha em
+\caminho{answer_option}) \\
+\addlinespace[3pt]
+\caminho{SKIPPED} & apresentado, mas o participante
+avançou sem responder (item opcional) & todos nulos \\
+\addlinespace[3pt]
+\caminho{DECLINED} & escolha explícita "prefiro não
+responder" & todos nulos \\
+\addlinespace[3pt]
+\caminho{NOT_APPLICABLE} & não apresentado porque regra
+de exibição o tornou inaplicável & todos nulos \\
+\addlinespace[3pt]
+\caminho{NOT_ASKED} & não apresentado por outro motivo
+(abandono, feature flag desligada, fluxo encerrado) & todos nulos \\
+\end{longtable}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  Durante \caminho{IN_PROGRESS}, ausência de linha =
+  pendente. Ao concluir/expirar, a aplicação \textbf{materializa}
+  \caminho{NOT_APPLICABLE}/\caminho{NOT_ASKED}
+  para todos os itens sem linha, de modo que análises distingam
+  "ausente" de "não aplicável".
+\item
+  Coerência tipo × coluna no banco: \caminho{answer}
+  carrega \caminho{response_type} com FK composta
+  \caminho{(item_id, instrument_version_id, response_type) → item(id, instrument_version_id, response_type)}.
+  Há CHECKs por tipo (ex.: \caminho{TIME_RANGE} exige
+  \caminho{value_time} e
+  \caminho{value_time_end} ambos não nulos, SQL-M07).
+\item
+  Multi-opção: tabela associativa
+  \caminho{answer_option} com FK composta
+  \caminho{(answer_id, item_id) → answer} e
+  \caminho{(option_id, item_id) → item_option} (a
+  opção pertence ao item). Opção \caminho{exclusive} e
+  \caminho{max_selections} verificados por constraint
+  trigger \caminho{DEFERRABLE INITIALLY DEFERRED}.
+\item
+  \caminho{SINGLE_CHOICE} também usa
+  \caminho{answer_option} (uniformidade), com unicidade
+  garantida pelo trigger.
+\end{itemize}
+
+\section{FKs compostas de tenant e
+deleção}\label{md-510-fks-compostas-de-tenant-e-deleuxe7uxe3o}
+
+\begin{itemize}
+\tightlist
+\item
+  Toda tabela-pai referenciada por tabela tenant expõe
+  \caminho{UNIQUE (id, tenant_id)}, e toda FK de tabela
+  tenant para outra tabela tenant é
+  \caminho{(x_id, tenant_id) → parent(id, tenant_id)},
+  inclusive \caminho{safety.*} (SQL-A03),
+  \caminho{insights.aggregate_indicator} (SQL-A04),
+  \caminho{campaign.enrollment.department_id}
+  (SQL-A05).
+\item
+  FKs para catálogos globais são simples (catálogo não tem tenant).
+\item
+  \textbf{Sem \caminho{ON DELETE CASCADE}} em nenhuma
+  tabela de evidência ou dado de participante (SQL-A07). Padrão:
+  \caminho{ON DELETE RESTRICT}.
+  \caminho{CASCADE} só em filhos puramente estruturais e
+  efêmeros (\caminho{iam.session} de usuário).
+  Eliminação/anonimização = caso de uso explícito (OQ-LGPD-07),
+  auditado.
+\item
+  Anonimização: apaga \caminho{identity.*} do
+  participante e \caminho{integration.participant_ref},
+  mantém dados pseudônimos conforme decisão jurídica e define
+  \caminho{participant.status = ANONYMIZED}.
+\end{itemize}
+
+\section{Append-only}\label{md-511-append-only}
+
+\caminho{privacy.consent_event},
+\caminho{org.contract_acceptance},
+\caminho{participant.status_history},
+\caminho{audit.audit_event},
+\caminho{audit.analytics_event},
+\caminho{assessment.score} (recálculo = nova linha,
+vigente = a mais recente): (a)
+\caminho{REVOKE UPDATE, DELETE} de
+\caminho{integra_app}, (b) trigger
+\caminho{app.forbid_mutation()} BEFORE UPDATE/DELETE e
+(c) estado atual derivado por view
+(\caminho{privacy.v_consent_current} com
+\caminho{DISTINCT ON (participant_id, purpose_code) ORDER BY recorded_at DESC, id DESC}).
+Expurgo por retenção roda como \caminho{integra_owner}
+em job de manutenção com trigger desabilitado na sessão, auditado.
+
+\section{Cofre de identidade
+(ADR-0006)}\label{md-512-cofre-de-identidade-adr-0006}
+
+\begin{itemize}
+\tightlist
+\item
+  \caminho{identity.participant_identity}:
+  \caminho{wrapped_dek} (DEK AES-256 cifrada pela KEK),
+  \caminho{kek_version}, e campos
+  \caminho{*_ct bytea} (nonce‖ciphertext‖tag), AAD =
+  \caminho{participant_id || nome_do_campo}.
+\item
+  \caminho{identity.contact_lookup}:
+  \caminho{kind}
+  (\caminho{PHONE|EMAIL|CPF}),
+  \caminho{hmac bytea} (32 bytes),
+  \caminho{hmac_key_version}. Há
+  \caminho{UNIQUE (tenant_id, kind, hmac_key_version, hmac) WHERE retired_at IS NULL}
+  (unicidade \textbf{por tenant}, SQL-A01) e índice não único
+  \caminho{(kind, hmac_key_version, hmac)} para a
+  função de resolução cross-tenant.
+\item
+  Rotação de HMAC: nova linha por versão, e a resolução tenta versões
+  ativas.
+\item
+  CPF: colunas existem desabilitadas por feature flag, sem nenhuma
+  coleta enquanto OQ-LGPD-03 não decidir (CONF-04).
+\item
+  Telefone \textbf{nunca} em claro fora do cofre (SQL-A02).
+\end{itemize}
+
+\section{Novas entidades (SQL-A09,
+A10)}\label{md-513-novas-entidades-sql-a09-a10}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2482}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7518}}@{}}
+\toprule\noalign{}
+\bfseries Necessidade (PRD/\allowbreak{}ADR) &\bfseries Tabelas \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Preferências US1.2 & \caminho{participant.preference},
+\caminho{participant.contact_window},
+\caminho{participant.reminder_setting},
+\caminho{participant.status_history} \\
+\addlinespace[3pt]
+Experimentos US5.1/\allowbreak{}5.2 & \caminho{experiment.template},
+\caminho{experiment.experiment},
+\caminho{experiment.daily_log} \\
+\addlinespace[3pt]
+Conteúdo com evidência/\allowbreak{}aprovação US4.1/\allowbreak{}4.2 &
+\caminho{content.theme},
+\caminho{content.content_item},
+\caminho{content.content_version},
+\caminho{content.personalization_rule},
+\caminho{content.delivery} \\
+\addlinespace[3pt]
+Safety US8.1 /\allowbreak{} \mbox{RS-16} & \caminho{safety.rule},
+\caminho{safety.safety_event},
+\caminho{safety.referral},
+\caminho{safety.care_access_grant} \\
+\addlinespace[3pt]
+Log mínimo de IA US8.2 &
+\caminho{integration.ai_interaction} (tipo, contexto,
+regra, resultado, \textbf{sem conteúdo}) \\
+\addlinespace[3pt]
+Outbox \mbox{ADR-0005} & \caminho{integration.outbox_event},
+\caminho{integration.consumer_cursor} \\
+\addlinespace[3pt]
+Idempotência \mbox{ADR-0004} &
+\caminho{integration.idempotency_key} \\
+\addlinespace[3pt]
+Service clients \mbox{ADR-0004} &
+\caminho{iam.service_client} \\
+\addlinespace[3pt]
+IAM US7.2 & \caminho{iam.user_account},
+\caminho{iam.mfa_totp},
+\caminho{iam.role},
+\caminho{iam.role_assignment},
+\caminho{iam.session} \\
+\addlinespace[3pt]
+Auditoria \mbox{RS-13} & \caminho{audit.audit_event} \\
+\addlinespace[3pt]
+Analytics \mbox{RNF-07} & \caminho{audit.analytics_event} \\
+\addlinespace[3pt]
+Consentimento \mbox{ADR-0010} & \caminho{privacy.purpose},
+\caminho{privacy.notice},
+\caminho{privacy.notice_version},
+\caminho{privacy.notice_version_purpose},
+\caminho{privacy.consent_event},
+\caminho{privacy.data_subject_request} \\
+\end{longtable}
+}
+
+\section{Outbox e cursor}\label{md-514-outbox-e-cursor}
+
+\caminho{integration.outbox_event} tem
+\caminho{seq bigint GENERATED ALWAYS AS IDENTITY} para
+cursor do polling. Como a sequência não segue a ordem de commit, a
+leitura só entrega eventos com \caminho{seq} abaixo do
+menor xid em andamento: grava-se
+\caminho{txid xid8 DEFAULT pg_current_xact_id()} e o
+consumidor filtra
+\caminho{txid < pg_snapshot_xmin(pg_current_snapshot())}.
+Payload \caminho{jsonb} validado por schema allowlist
+(apenas \caminho{participant_ref}, códigos e
+timestamps, nunca respostas, telefone ou texto livre).
+

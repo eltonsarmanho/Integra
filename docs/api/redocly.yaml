@@ -1,0 +1,4 @@
+# Configuração do lint do contrato (Redocly CLI v2). Regra: ruleset "recommended" sem desativações.
+# Qualquer regra desativada no futuro exige comentário com justificativa nesta linha.
+extends:
+  - recommended

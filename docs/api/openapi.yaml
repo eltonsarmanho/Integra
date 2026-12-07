@@ -1,0 +1,4427 @@
+# INTEGRA Sono — Integration API v1 (WhatsApp). DRAFT 0.1.0 · 2026-12-07.
+# Fonte de verdade do contrato externo. Exemplos 100% sintéticos. Validar: npx --yes @redocly/cli@2 lint docs/api/openapi.yaml
+openapi: 3.1.0
+info:
+  title: INTEGRA Sono — Integration API v1 (WhatsApp)
+  version: 0.1.0
+  x-status: DRAFT
+  summary: Contrato entre o backend INTEGRA Sono e o bot WhatsApp (MIA).
+  description: |-
+    Contrato normativo da Integration API v1 consumida **exclusivamente** pelo bot WhatsApp. O backend é dono de regras, consentimento, elegibilidade, catálogo, validação, jornada e autorização; o bot é dono da UX conversacional e do transporte WhatsApp.
+
+    Guia normativo: `docs/api/WHATSAPP_INTEGRATION_CONTRACT.md` · Quickstart: `docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md` · Desenho: `docs/technical-design-docs/TDD-002-WHATSAPP-INTEGRATION.md`.
+
+    Status DRAFT: nenhuma rota implementada; sandbox = mock gerado deste arquivo. Todos os exemplos são sintéticos.
+
+    Limites: 20 req/s por client (burst 40), 60 escritas/min por participant_ref, token 10 req/min. Erros: RFC 9457 com `code` estável.
+  contact:
+    name: Equipe plataforma INTEGRA (Tech Lead TBD — OQ-GOV-01)
+  license:
+    name: Proprietário — uso restrito ao projeto INTEGRA
+    identifier: LicenseRef-INTEGRA-Proprietary
+servers:
+- url: http://127.0.0.1:4010
+  description: Sandbox mock local (Prism) gerado deste contrato.
+- url: https://sandbox.integra-sono.invalid
+  description: Sandbox mock hospedado — domínio a definir (OQ-INF-06).
+- url: http://127.0.0.1:8000
+  description: Backend local de desenvolvimento (quando existir).
+security:
+- oauth2: []
+tags:
+- name: integration-whatsapp
+  description: Casos de uso do bot WhatsApp (prefixo /api/v1/integrations/whatsapp).
+- name: oauth
+  description: Emissão de token service-to-service (client credentials).
+- name: health
+  description: Sondas de saúde sem detalhes internos.
+paths:
+  /api/v1/oauth/token:
+    post:
+      tags:
+      - oauth
+      operationId: issueToken
+      summary: Emitir access token (client credentials)
+      description: 'OAuth2 client credentials (RFC 6749 §4.4). Credenciais via corpo (`client_secret_post`) ou HTTP Basic. Token JWT EdDSA, `aud=integra-integration`, 10 min. Não exige Idempotency-Key.
+        Limite: 10 req/min por client. `client_secret` nunca em logs. Segredos entregues por canal seguro, nunca em Git.'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+            examples:
+              exemplo:
+                value:
+                  grant_type: client_credentials
+                  client_id: wa-bot-sandbox
+                  client_secret: <SECRET_FROM_SECURE_CHANNEL>
+                  scope: wa.participants.resolve wa.participants.read wa.consents.write
+      responses:
+        '200':
+          description: Token emitido.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Cache-Control:
+              description: no-store
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              examples:
+                exemplo:
+                  value:
+                    access_token: eyJhbGciOiJFZERTQSJ9.SINTETICO.ASSINATURA
+                    token_type: Bearer
+                    expires_in: 600
+                    scope: wa.participants.resolve wa.participants.read wa.consents.write
+        '400':
+          description: Requisição inválida / scope inválido.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+              examples:
+                exemplo:
+                  value:
+                    error: invalid_scope
+        '401':
+          description: Client inválido.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthError'
+              examples:
+                exemplo:
+                  value:
+                    error: invalid_client
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/resolve:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: resolveParticipant
+      summary: Resolver telefone em participant_ref
+      description: |
+        **Scope:** `wa.participants.resolve`
+
+        **Pré-condições:** Mensagem recebida do provedor WhatsApp. Busca por HMAC do telefone no tenant do client.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Leitura sem efeito de negócio; chave exigida por uniformidade.
+
+        **Efeito transacional:** Nenhum dado de negócio alterado; registra auditoria técnica sem telefone.
+
+        **Dados sensíveis:** Telefone (identificador direto) só no corpo; nunca em URL, logs ou métricas. Resposta não contém telefone.
+
+        **Pausa / saída / sem consentimento:** Inexistente, não elegível, convite expirado ou retirado → 200 `NOT_RESOLVED` (formato e tempo de resposta indistinguíveis, RS-12). Pausado → `RESOLVED` com `state=PAUSED`. Sem consentimento → `RESOLVED` com `next_step=CONSENT`.
+      security:
+      - oauth2:
+        - wa.participants.resolve
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveRequest'
+            examples:
+              exemplo:
+                value:
+                  phone_e164: '+5500000000001'
+      responses:
+        '200':
+          description: Resultado da resolução (sempre 200).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveResponse'
+              examples:
+                exemplo:
+                  value:
+                    resolution: RESOLVED
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    state: INVITED
+                    consent_status: NONE
+                    next_step: CONSENT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/journey:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getJourney
+      summary: Obter jornada e próximo passo permitido
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** participant_ref válido no tenant do client.
+
+        **Idempotência:** GET seguro e idempotente.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Somente estado mínimo (sem respostas).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 200 com `next_step=CONSENT`. Pausado → 200 com `state=PAUSED`, `next_step=NONE`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Jornada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    state: ACTIVE
+                    consent_status: GRANTED
+                    cycle:
+                      start_date: '2026-12-07'
+                      end_date: '2027-01-05'
+                      day_number: 1
+                      timezone: America/Sao_Paulo
+                    next_step: SCAN
+                    enabled_steps:
+                    - SCAN
+                    - CONTENT
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/preferences:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getPreferences
+      summary: Obter preferências de mensagens
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** participant_ref válido.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Rotina de sono (dado pessoal; não logar valores).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 200 (bot precisa conhecer opt-outs). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Preferências e ETag.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+              examples:
+                exemplo:
+                  value:
+                    timezone: America/Sao_Paulo
+                    sleep_window:
+                      start: '23:00'
+                      end: 07:00
+                    wind_down_time: '22:30'
+                    frequency: STANDARD
+                    reminders:
+                      morning_checkin:
+                        enabled: true
+                        time: 07:30
+                      daytime_checkin:
+                        enabled: false
+                      evening_checkin:
+                        enabled: true
+                        time: '21:30'
+                      experiment:
+                        enabled: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - integration-whatsapp
+      operationId: updatePreferences
+      summary: Atualizar preferências
+      description: |
+        **Scope:** `wa.preferences.write`
+
+        **Pré-condições:** Consentimento válido. `If-Match` com ETag atual.
+
+        **Idempotência:** Concorrência otimista via `If-Match`; reaplicar o mesmo patch é idempotente por natureza.
+
+        **Efeito transacional:** Atualiza preferências e reagenda lembretes na mesma transação; desligar lembrete emite `reminder_disabled`.
+
+        **Dados sensíveis:** Rotina de sono; não logar valores.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → permitido (participante pode ajustar antes de retomar). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.preferences.write
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesPatch'
+            examples:
+              exemplo:
+                value:
+                  reminders:
+                    daytime_checkin:
+                      enabled: true
+                      time: '14:00'
+      responses:
+        '200':
+          description: Preferências atualizadas.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+              examples:
+                exemplo:
+                  value:
+                    timezone: America/Sao_Paulo
+                    sleep_window:
+                      start: '23:00'
+                      end: 07:00
+                    wind_down_time: '22:30'
+                    frequency: STANDARD
+                    reminders:
+                      morning_checkin:
+                        enabled: true
+                        time: 07:30
+                      daytime_checkin:
+                        enabled: false
+                      evening_checkin:
+                        enabled: true
+                        time: '21:30'
+                      experiment:
+                        enabled: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/consents/status:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getConsentStatus
+      summary: Obter status de consentimento e aviso vigente
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** participant_ref válido.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Somente status e texto do aviso aprovado.
+
+        **Pausa / saída / sem consentimento:** Disponível sem consentimento e quando pausado. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Status mínimo.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentStatus'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    status: NONE
+                    granted_notice_version_id: null
+                    requires_reconsent: false
+                    current_notice:
+                      notice_version_id: nv_2026_12_01
+                      version: 0.1.0
+                      text: '[AVISO SINTÉTICO] Texto do aviso de privacidade aprovado.'
+                      text_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+                      purposes:
+                      - PROGRAM_PARTICIPATION
+                      - HEALTH_DATA_PROCESSING
+                      - AGGREGATED_INDICATORS
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/consents:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: recordConsent
+      summary: Registrar manifestação de consentimento
+      description: |
+        **Scope:** `wa.consents.write`
+
+        **Pré-condições:** Aviso `notice_version_id` vigente exibido literalmente ao participante. Bot só chama após manifestação explícita.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Insere `consent_event` append-only (ADR-0010) e evento outbox `consent.updated`; GRANTED ativa participante (`participant.activated`). REVOKED interrompe coletas imediatamente.
+
+        **Dados sensíveis:** Evidência = id da mensagem do provedor, sem conteúdo.
+
+        **Pausa / saída / sem consentimento:** Disponível sem consentimento (é o próprio registro). Pausado → permitido. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.consents.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+            examples:
+              exemplo:
+                value:
+                  notice_version_id: nv_2026_12_01
+                  decision: GRANTED
+                  purposes:
+                  - PROGRAM_PARTICIPATION
+                  - HEALTH_DATA_PROCESSING
+                  - AGGREGATED_INDICATORS
+                  channel: WHATSAPP
+                  evidence:
+                    provider_message_id: wamid.SINTETICO0001
+                    received_at: '2026-12-08T09:30:00Z'
+      responses:
+        '201':
+          description: Evento registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentEvent'
+              examples:
+                exemplo:
+                  value:
+                    consent_event_ref: ce_1Aa2Bb3Cc4Dd5Ee6Ff7Gg8
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    status: GRANTED
+                    notice_version_id: nv_2026_12_01
+                    recorded_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/pause:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: pauseParticipation
+      summary: Pausar participação imediatamente
+      description: |
+        **Scope:** `wa.consents.write`
+
+        **Pré-condições:** Comando explícito do participante interpretado pelo bot (OQ-WA-03).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Estado → PAUSED; cancela envios agendados na mesma transação; outbox `participant.paused`.
+
+        **Dados sensíveis:** Nenhum além do estado.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → permitido (silencia convites). Já pausado → 200 (idempotente por estado). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.consents.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PauseRequest'
+            examples:
+              exemplo:
+                value:
+                  reason_code: USER_COMMAND
+      responses:
+        '200':
+          description: Novo estado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipationChange'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    state: PAUSED
+                    effective_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/resume:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: resumeParticipation
+      summary: Retomar participação
+      description: |
+        **Scope:** `wa.consents.write`
+
+        **Pré-condições:** Comando explícito do participante interpretado pelo bot (OQ-WA-03).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Estado → ACTIVE; reagenda próximos check-ins a partir de agora (sem retroativos); outbox `participant.resumed`.
+
+        **Dados sensíveis:** Nenhum além do estado.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Já ativo → 200. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.consents.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PauseRequest'
+            examples:
+              exemplo:
+                value:
+                  reason_code: USER_COMMAND
+      responses:
+        '200':
+          description: Novo estado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipationChange'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    state: ACTIVE
+                    effective_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/withdraw:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: withdrawParticipation
+      summary: Sair do programa (revogação)
+      description: |
+        **Scope:** `wa.consents.write`
+
+        **Pré-condições:** Confirmação explícita do participante (`confirmed=true`).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Nova chamada após saída → 200 com mesmo resultado.
+
+        **Efeito transacional:** Registra `consent_event` REVOKED, estado WITHDRAWN, cancela agendamentos, outbox `participant.withdrawn`. Tratamento dos dados já coletados conforme OQ-LGPD-07 (`data_handling=PENDING_POLICY`).
+
+        **Dados sensíveis:** Nenhum dado novo coletado.
+
+        **Pausa / saída / sem consentimento:** Permitido em qualquer estado (inclusive sem consentimento e pausado). Após a saída, todos os demais endpoints do participante → 409 `participant_withdrawn` e resolve → `NOT_RESOLVED`.
+      security:
+      - oauth2:
+        - wa.consents.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawRequest'
+            examples:
+              exemplo:
+                value:
+                  reason_code: USER_COMMAND
+                  confirmed: true
+      responses:
+        '200':
+          description: Saída registrada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WithdrawResult'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    state: WITHDRAWN
+                    effective_at: '2026-12-08T09:30:00Z'
+                    data_handling: PENDING_POLICY
+                    message:
+                      message_ref: msg_withdraw_ack_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Sua saída foi registrada. Nenhuma nova mensagem será enviada.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/assessments/active:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getActiveAssessment
+      summary: Obter avaliação ativa e ponto de retomada
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Consentimento válido.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Perguntas do catálogo aprovado; não retorna valores de respostas, só códigos já respondidos.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Avaliação ativa (retomada exata pelo `next_question_code`).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assessment'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    type: SCAN_T0
+                    status: IN_PROGRESS
+                    catalog_version: SCAN-0.1.0
+                    current_module:
+                      code: HABITS
+                      title: Hábitos
+                      position: 2
+                      total: 5
+                      status: IN_PROGRESS
+                    next_question_code: SCAN.1.CAFFEINE_CUPS
+                    questions:
+                    - code: SCAN.1.CAFFEINE_CUPS
+                      text: '[SINTÉTICO] Quantas xícaras de bebida com cafeína você toma por dia?'
+                      type: NUMBER
+                      required: false
+                      options: []
+                      min: 0
+                      max: 20
+                      unit: xícaras
+                      allowed_states:
+                      - ANSWERED
+                      - SKIPPED
+                      - NOT_APPLICABLE
+                      - DECLINED
+                    answered_codes:
+                    - SCAN.1.BEDTIME_WEEKDAY
+                    started_at: '2026-12-08T09:00:00Z'
+        '204':
+          description: Nenhuma avaliação ativa.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/assessments:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: startAssessment
+      summary: Iniciar avaliação autorizada (T0/T1)
+      description: |
+        **Scope:** `wa.assessments.write`
+
+        **Pré-condições:** Consentimento válido; tipo habilitado na jornada (T1 só na semana 4); sem outra avaliação ativa do mesmo tipo.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Cria avaliação com versão de catálogo congelada; evento `scan_started`.
+
+        **Dados sensíveis:** Nenhum na criação.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Já existe ativa → 409 `invalid_state`.
+      security:
+      - oauth2:
+        - wa.assessments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentStartRequest'
+            examples:
+              exemplo:
+                value:
+                  type: SCAN_T0
+      responses:
+        '201':
+          description: Avaliação criada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assessment'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    type: SCAN_T0
+                    status: IN_PROGRESS
+                    catalog_version: SCAN-0.1.0
+                    current_module:
+                      code: HABITS
+                      title: Hábitos
+                      position: 2
+                      total: 5
+                      status: IN_PROGRESS
+                    next_question_code: SCAN.1.CAFFEINE_CUPS
+                    questions:
+                    - code: SCAN.1.CAFFEINE_CUPS
+                      text: '[SINTÉTICO] Quantas xícaras de bebida com cafeína você toma por dia?'
+                      type: NUMBER
+                      required: false
+                      options: []
+                      min: 0
+                      max: 20
+                      unit: xícaras
+                      allowed_states:
+                      - ANSWERED
+                      - SKIPPED
+                      - NOT_APPLICABLE
+                      - DECLINED
+                    answered_codes:
+                    - SCAN.1.BEDTIME_WEEKDAY
+                    started_at: '2026-12-08T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/assessments/{assessment_ref}/answers/{question_code}:
+    put:
+      tags:
+      - integration-whatsapp
+      operationId: putAnswer
+      summary: Registrar/atualizar resposta
+      description: |
+        **Scope:** `wa.assessments.write`
+
+        **Pré-condições:** Avaliação IN_PROGRESS pertencente a participante do tenant; `question_code` no catálogo da avaliação; `catalog_version` igual à da avaliação.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). PUT é substitutivo: reenviar a mesma resposta mantém o estado.
+
+        **Efeito transacional:** Upsert da resposta + progresso do módulo na mesma transação; avalia regras de segurança aprovadas e pode retornar `messages` SAFETY (registrando evento de segurança).
+
+        **Dados sensíveis:** Resposta de saúde: nunca logar valor; logs só com `question_code` e `answer_state`.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Avaliação concluída/expirada → 409 `invalid_state`.
+      security:
+      - oauth2:
+        - wa.assessments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/AssessmentRef'
+      - $ref: '#/components/parameters/QuestionCode'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+            examples:
+              exemplo:
+                value:
+                  catalog_version: SCAN-0.1.0
+                  answer_state: ANSWERED
+                  numeric_value: 2
+      responses:
+        '200':
+          description: Resposta registrada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    question_code: SCAN.1.CAFFEINE_CUPS
+                    answer_state: ANSWERED
+                    recorded_at: '2026-12-08T09:30:00Z'
+                    next_question_code: SCAN.1.CAFFEINE_LAST_TIME
+                    current_module:
+                      code: HABITS
+                      title: Hábitos
+                      position: 2
+                      total: 5
+                      status: IN_PROGRESS
+                    messages: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/assessments/{assessment_ref}/complete:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: completeAssessment
+      summary: Concluir módulo ou avaliação
+      description: |
+        **Scope:** `wa.assessments.write`
+
+        **Pré-condições:** Todas as perguntas obrigatórias do escopo com algum `answer_state` (senão 422 com `errors`).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Fecha módulo/avaliação; ao concluir avaliação emite `scan_completed` ou `reassessment_completed` (outbox) e calcula escores aprovados (ESS só após OQ-SCI-01).
+
+        **Dados sensíveis:** Nenhum retornado (sem escores ao bot neste endpoint).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Já concluída → 200 idempotente.
+      security:
+      - oauth2:
+        - wa.assessments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/AssessmentRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteRequest'
+            examples:
+              exemplo:
+                value:
+                  scope: MODULE
+                  module_code: HABITS
+      responses:
+        '200':
+          description: Conclusão registrada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteResult'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    status: IN_PROGRESS
+                    completed_module_code: HABITS
+                    next_module:
+                      code: ENVIRONMENT
+                      title: Ambiente
+                      position: 3
+                      total: 5
+                      status: NOT_STARTED
+                    messages: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/checkins/next:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getNextCheckin
+      summary: Obter próximo check-in permitido
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Consentimento válido; dentro da janela calculada no fuso do participante e respeitando a janela de sono.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Itens do catálogo aprovado.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Check-in disponível com `data_referencia` já calculada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinNext'
+              examples:
+                exemplo:
+                  value:
+                    checkin_ref: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+                    kind: MORNING
+                    data_referencia: '2026-12-07'
+                    timezone: America/Sao_Paulo
+                    window_start: '2026-12-08T09:00:00Z'
+                    window_end: '2026-12-09T02:59:59Z'
+                    catalog_version: CHK-0.1.0
+                    items:
+                    - code: CHK.1.SLEEP_HOURS
+                      text: '[SINTÉTICO] Quantas horas você estima ter dormido?'
+                      type: NUMBER
+                      required: true
+                      options: []
+                      min: 0
+                      max: 16
+                      unit: h
+                      allowed_states:
+                      - ANSWERED
+                      - SKIPPED
+                      - DECLINED
+                    - code: CHK.1.SLEEP_QUALITY
+                      text: '[SINTÉTICO] Como foi a qualidade do seu sono?'
+                      type: SINGLE_CHOICE
+                      required: true
+                      options:
+                      - code: GOOD
+                        label: Boa
+                      - code: FAIR
+                        label: Razoável
+                      - code: POOR
+                        label: Ruim
+                      min: null
+                      max: null
+                      unit: null
+                      allowed_states:
+                      - ANSWERED
+                      - SKIPPED
+                      - DECLINED
+        '204':
+          description: Nenhum check-in disponível agora.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/checkins:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: submitCheckin
+      summary: Responder check-in
+      description: |
+        **Scope:** `wa.checkins.write`
+
+        **Pré-condições:** `checkin_ref` obtido em `checkins/next` ou evento `checkin.due`, ainda na janela; `data_referencia` igual à do check-in.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Grava respostas com `answer_state`; status COMPLETED/PARTIAL; evento `checkin_completed`; avalia regras de segurança e de pergunta extra (CA-3.1.3).
+
+        **Dados sensíveis:** Respostas de saúde: nunca logar valores.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Janela expirada ou já respondido com outra chave → 409 `invalid_state`.
+      security:
+      - oauth2:
+        - wa.checkins.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckinRequest'
+            examples:
+              exemplo:
+                value:
+                  checkin_ref: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+                  data_referencia: '2026-12-07'
+                  catalog_version: CHK-0.1.0
+                  answers:
+                  - item_code: CHK.1.SLEEP_HOURS
+                    answer_state: ANSWERED
+                    numeric_value: 6.5
+                  - item_code: CHK.1.SLEEP_QUALITY
+                    answer_state: ANSWERED
+                    option_code: POOR
+      responses:
+        '201':
+          description: Check-in registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinResult'
+              examples:
+                exemplo:
+                  value:
+                    checkin_ref: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+                    status: COMPLETED
+                    data_referencia: '2026-12-07'
+                    recorded_at: '2026-12-08T09:30:00Z'
+                    follow_up_items:
+                    - code: CHK.1.NIGHT_AWAKENINGS
+                      text: '[SINTÉTICO] Teve dificuldade para adormecer ou despertares? (opcional)'
+                      type: SINGLE_CHOICE
+                      required: false
+                      options:
+                      - code: FALL_ASLEEP
+                        label: Para adormecer
+                      - code: AWAKENINGS
+                        label: Despertares
+                      - code: NONE
+                        label: Nenhum
+                      min: null
+                      max: null
+                      unit: null
+                      allowed_states:
+                      - ANSWERED
+                      - SKIPPED
+                      - DECLINED
+                    messages: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/checkins/{checkin_ref}/skip:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: skipCheckin
+      summary: Registrar check-in pulado (sem penalidade)
+      description: |
+        **Scope:** `wa.checkins.write`
+
+        **Pré-condições:** Check-in pendente.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Já pulado → 200.
+
+        **Efeito transacional:** Marca SKIPPED; não gera cobrança, sequência ou mensagem de culpa.
+
+        **Dados sensíveis:** Nenhum.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → permitido (fecha pendência). Retirado → 409 `participant_withdrawn`. Já respondido → 409 `invalid_state`.
+      security:
+      - oauth2:
+        - wa.checkins.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CheckinRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkipRequest'
+            examples:
+              exemplo:
+                value:
+                  reason_code: USER_SKIPPED
+      responses:
+        '200':
+          description: Registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkipResult'
+              examples:
+                exemplo:
+                  value:
+                    checkin_ref: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+                    status: SKIPPED
+                    recorded_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/recommendations:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getRecommendations
+      summary: Obter recomendações aprovadas com explicação
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Consentimento válido.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum (cálculo determinístico pelas regras aprovadas; nada fora delas — CA-4.2.3).
+
+        **Dados sensíveis:** Gatilho exposto apenas como `rule_id`/`trigger_code` e texto aprovado; sem valores de respostas.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Até 5 recomendações; SAFETY primeiro.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationList'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    generated_at: '2026-12-08T09:30:00Z'
+                    items:
+                    - recommendation_ref: rc_3Cc4Dd5Ee6Ff7Gg8Hh9Ii0
+                      content_ref: ct_caffeine01
+                      title: '[SINTÉTICO] Horário da última cafeína'
+                      priority: NORMAL
+                      reason:
+                        rule_id: RULE-03
+                        trigger_code: CAFFEINE_NEAR_BEDTIME
+                        explanation:
+                          message_ref: msg_why_rule03_v1
+                          kind: EXPLANATION
+                          version: 0.1.0
+                          text: '[TEXTO SINTÉTICO] Você recebeu esta sugestão porque registrou cafeína perto do horário de dormir. Isto não é um diagnóstico.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/content/{content_ref}:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getContent
+      summary: Obter conteúdo aprovado vigente
+      description: |
+        **Scope:** `wa.content.read`
+
+        **Pré-condições:** Conteúdo publicado e aprovado pelo responsável científico.
+
+        **Idempotência:** GET seguro; cacheável por `version`.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Nenhum (conteúdo institucional).
+
+        **Pausa / saída / sem consentimento:** Não depende de participante; disponível em qualquer estado.
+      security:
+      - oauth2:
+        - wa.content.read
+      parameters:
+      - $ref: '#/components/parameters/ContentRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Conteúdo.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Content'
+              examples:
+                exemplo:
+                  value:
+                    content_ref: ct_caffeine01
+                    version: 0.1.0
+                    theme: cafeina_habitos_noturnos
+                    title: '[SINTÉTICO] Cafeína e sono'
+                    body: '[TEXTO SINTÉTICO] Conteúdo educativo aprovado.'
+                    evidence_level: EVIDENCE
+                    scientific_owner_role: Responsável científico
+                    approved_at: '2026-12-01T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/content/{content_ref}/viewed:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: markContentViewed
+      summary: Registrar visualização de conteúdo
+      description: |
+        **Scope:** `wa.interactions.write`
+
+        **Pré-condições:** Conteúdo existente; participante com consentimento.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Grava evento mínimo `content_viewed`.
+
+        **Dados sensíveis:** Nenhum.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → aceito (visualização iniciada pelo participante). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.interactions.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ContentRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentViewedRequest'
+            examples:
+              exemplo:
+                value:
+                  participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                  viewed_at: '2026-12-08T09:30:00Z'
+      responses:
+        '204':
+          description: Registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/experiments/available:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: listAvailableExperiments
+      summary: Listar experimentos disponíveis
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Consentimento válido; sem experimento ativo (senão lista vazia).
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Nenhum.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Estratégias aprovadas.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentOptionList'
+              examples:
+                exemplo:
+                  value:
+                    items:
+                    - strategy_code: LAST_CAFFEINE_TIME
+                      title: '[SINTÉTICO] Observar horário da última cafeína'
+                      description: '[SINTÉTICO] Plano de 7 dias.'
+                      goal_days_options:
+                      - 3
+                      - 5
+                      - 7
+                      reminder_supported: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/experiments:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: startExperiment
+      summary: Iniciar experimento de 7 dias
+      description: |
+        **Scope:** `wa.experiments.write`
+
+        **Pré-condições:** Consentimento válido; plano exibido e confirmado; sem outro ativo.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Cria experimento + agenda lembretes; evento `experiment_started`.
+
+        **Dados sensíveis:** Escolha de estratégia (dado comportamental).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Já existe ativo → 409 `invalid_state`.
+      security:
+      - oauth2:
+        - wa.experiments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExperimentStartRequest'
+            examples:
+              exemplo:
+                value:
+                  strategy_code: LAST_CAFFEINE_TIME
+                  goal_days: 5
+                  start_date: '2026-12-08'
+                  reminder:
+                    enabled: true
+                    time: '15:00'
+                  plan_confirmed: true
+      responses:
+        '201':
+          description: Experimento iniciado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+              examples:
+                exemplo:
+                  value:
+                    experiment_ref: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
+                    strategy_code: LAST_CAFFEINE_TIME
+                    goal_days: 5
+                    status: ACTIVE
+                    start_date: '2026-12-08'
+                    end_date: '2026-12-14'
+                    reminder:
+                      enabled: true
+                      time: '15:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/experiments/{experiment_ref}/logs:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: logExperiment
+      summary: Registrar dia do experimento
+      description: |
+        **Scope:** `wa.experiments.write`
+
+        **Pré-condições:** Experimento ACTIVE; `log_date` entre `start_date` e `end_date` e não futura.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Novo registro para a mesma `log_date` substitui o anterior (200).
+
+        **Efeito transacional:** Upsert do registro diário; evento `experiment_logged`. Ausência de registro não gera penalidade.
+
+        **Dados sensíveis:** `comment` é texto livre sensível: nunca logar nem enviar a LLM (OQ-LGPD-08).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.experiments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ExperimentRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExperimentLogRequest'
+            examples:
+              exemplo:
+                value:
+                  log_date: '2026-12-08'
+                  answer_state: ANSWERED
+                  adherence: PARTIAL
+      responses:
+        '200':
+          description: Registro substituído.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentLog'
+              examples:
+                exemplo:
+                  value:
+                    experiment_ref: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
+                    log_date: '2026-12-08'
+                    answer_state: ANSWERED
+                    adherence: 'YES'
+                    recorded_at: '2026-12-08T09:30:00Z'
+                    message: null
+        '201':
+          description: Registro criado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentLog'
+              examples:
+                exemplo:
+                  value:
+                    experiment_ref: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
+                    log_date: '2026-12-08'
+                    answer_state: ANSWERED
+                    adherence: PARTIAL
+                    recorded_at: '2026-12-08T09:30:00Z'
+                    message: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/experiments/{experiment_ref}/finish:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: finishExperiment
+      summary: Finalizar experimento com avaliação
+      description: |
+        **Scope:** `wa.experiments.write`
+
+        **Pré-condições:** Experimento ACTIVE.
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Já finalizado → 200.
+
+        **Efeito transacional:** Status FINISHED + avaliação final; evento `experiment_finished`. Sem atribuição causal.
+
+        **Dados sensíveis:** Avaliação subjetiva.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → permitido (encerra pendência). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.experiments.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ExperimentRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExperimentFinishRequest'
+            examples:
+              exemplo:
+                value:
+                  answer_state: ANSWERED
+                  fits_routine: PARTIAL
+                  decision: ADAPT
+      responses:
+        '200':
+          description: Finalizado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+              examples:
+                exemplo:
+                  value:
+                    experiment_ref: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
+                    strategy_code: LAST_CAFFEINE_TIME
+                    goal_days: 5
+                    status: FINISHED
+                    start_date: '2026-12-08'
+                    end_date: '2026-12-14'
+                    reminder:
+                      enabled: true
+                      time: '15:00'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/safety-events:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: reportSafetyEvent
+      summary: Registrar sinal de segurança relatado na conversa
+      description: |
+        **Scope:** `wa.safety.write`
+
+        **Pré-condições:** Participante com consentimento; sinal escolhido em menu/comando aprovado (sem interpretação livre por LLM).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Registra evento em `safety` (acesso restrito); regras aprovadas (OQ-SCI-04) decidem encaminhamento; retorna mensagem aprovada. Não aciona atendimento emergencial nem promete vigilância.
+
+        **Dados sensíveis:** Sinal de saúde; nunca logar `signal_code` junto de identificadores; nenhum detalhe enviado a sistemas externos.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → aceito (iniciativa do participante; segurança prevalece). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.safety.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyEventRequest'
+            examples:
+              exemplo:
+                value:
+                  participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                  signal_code: DROWSY_DRIVING_OR_OPERATING
+                  source: CONVERSATION_MENU
+                  occurred_at: '2026-12-08T09:30:00Z'
+      responses:
+        '201':
+          description: Evento registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyEventResult'
+              examples:
+                exemplo:
+                  value:
+                    safety_event_ref: se_5Ee6Ff7Gg8Hh9Ii0Jj1Kk2
+                    referral_status: REGISTERED
+                    message:
+                      message_ref: msg_safety_drowsy_v1
+                      kind: SAFETY
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Sonolência ao dirigir merece atenção. Considere procurar avaliação profissional. Este canal não é serviço de emergência.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/interactions:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: recordInteraction
+      summary: Registrar interação mínima da IA
+      description: |
+        **Scope:** `wa.interactions.write`
+
+        **Pré-condições:** Nenhuma além do scope. `participant_ref` opcional (omitir antes da resolução).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+
+        **Efeito transacional:** Grava registro operacional (tipo, contexto, regra, resultado) para auditoria dos limites da IA (CA-8.2.3) e custo (RNF-06).
+
+        **Dados sensíveis:** Proibido: conteúdo de mensagem, telefone, texto livre (schema estrito rejeita campos extras).
+
+        **Pausa / saída / sem consentimento:** Sem consentimento e pausado → aceito (registro operacional sem dado de saúde; ver OQ-WA-12). Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.interactions.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractionRequest'
+            examples:
+              exemplo:
+                value:
+                  participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                  interaction_type: WHY_EXPLANATION_SHOWN
+                  context_code: CONTENT
+                  rule_id: RULE-03
+                  outcome: SUCCESS
+                  llm_used: false
+                  occurred_at: '2026-12-08T09:30:00Z'
+      responses:
+        '201':
+          description: Registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractionResult'
+              examples:
+                exemplo:
+                  value:
+                    interaction_ref: ia_6Ff7Gg8Hh9Ii0Jj1Kk2Ll3
+                    recorded_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/insights/weekly:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: getWeeklyInsights
+      summary: Obter panorama semanal individual
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Consentimento válido; semana completa no fuso do participante.
+
+        **Idempotência:** GET seguro.
+
+        **Efeito transacional:** Nenhum.
+
+        **Dados sensíveis:** Indicadores do próprio participante (dado de saúde): bot exibe apenas a ele; não logar nem enviar a LLM.
+
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/WeekStart'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Panorama por dimensão, sem escore global.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyInsights'
+              examples:
+                exemplo:
+                  value:
+                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                    period_start: '2026-12-07'
+                    period_end: '2026-12-13'
+                    timezone: America/Sao_Paulo
+                    dimensions:
+                    - dimension_code: SLEEP_DURATION
+                      label: Duração estimada
+                      status: SUFFICIENT
+                      n_records: 5
+                      statistic: MEDIAN
+                      value: 6.5
+                      value_label: null
+                      unit: h
+                      limitations:
+                      - '[SINTÉTICO] Baseado em 5 de 7 noites; estimativa autorrelatada.'
+                    - dimension_code: MORNING_RECOVERY
+                      label: Recuperação matinal
+                      status: INSUFFICIENT_DATA
+                      n_records: 2
+                      statistic: null
+                      value: null
+                      value_label: null
+                      unit: null
+                      limitations:
+                      - '[SINTÉTICO] Registros insuficientes para resumo.'
+                    associations: []
+                    disclaimer:
+                      message_ref: msg_insights_disclaimer_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Estes dados são autorrelatados e não constituem diagnóstico.'
+                    generated_at: '2026-12-08T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/events:
+    get:
+      tags:
+      - integration-whatsapp
+      operationId: pollEvents
+      summary: Consumir eventos de domínio (outbox) por cursor
+      description: |
+        **Scope:** `wa.participants.read`
+
+        **Pré-condições:** Nenhuma. Polling recomendado a cada 30–60 s (OQ-WA-02).
+
+        **Idempotência:** GET seguro; entrega at-least-once — deduplicar por `event_id`.
+
+        **Efeito transacional:** Nenhum (cursor não é confirmado no servidor; o bot persiste `next_cursor` após processar).
+
+        **Dados sensíveis:** Somente `participant_ref` e refs opacas; sem respostas ou identificadores diretos.
+
+        **Pausa / saída / sem consentimento:** Eventos de participantes pausados/retirados continuam visíveis para que o bot pare envios; após `participant.withdrawn` não há novos eventos do participante.
+      security:
+      - oauth2:
+        - wa.participants.read
+      parameters:
+      - $ref: '#/components/parameters/EventsAfter'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Página de eventos em ordem de commit.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+              examples:
+                exemplo:
+                  value:
+                    items:
+                    - event_id: 0b7e1c52-3a1d-4f7e-9a10-5c2d8e9f0a11
+                      event_type: checkin.due
+                      occurred_at: '2026-12-08T09:00:00Z'
+                      participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                      data:
+                        checkin_ref: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+                        checkin_kind: MORNING
+                        due_at: '2026-12-08T10:30:00Z'
+                    next_cursor: eyJpZCI6MTI0fQ
+                    has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/data-requests:
+    post:
+      tags:
+      - integration-whatsapp
+      operationId: createDataRequest
+      summary: Registrar requisição de titular (LGPD art. 18)
+      description: |
+        **Scope:** `wa.dsr.write`
+
+        **Pré-condições:** Comando do participante interpretado pelo bot (OQ-WA-03); para DELETION o bot DEVE obter confirmação explícita em 2 passos antes de chamar. Identidade = posse do número (DATA_SUBJECT_REQUESTS §1).
+
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Pedido aberto do mesmo tipo → 200 com o pedido existente.
+
+        **Efeito transacional:** Cria `privacy.dsr_request` (RECEIVED) + auditoria; DELETION também revoga todas as finalidades na mesma transação (equivale a withdraw). Processamento assíncrono pelo DPO/jobs; a empresa contratante nunca é informada.
+
+        **Dados sensíveis:** Nenhum dado pessoal no corpo além do tipo; resposta não contém dados do titular (entrega por resumo no WhatsApp ou link seguro, fora deste endpoint).
+
+        **Pausa / saída / sem consentimento:** Permitido em qualquer estado: sem consentimento, pausado e retirado (direitos persistem após a revogação). Limite: 3 pedidos ACCESS/PORTABILITY por dia por participante → 429.
+      security:
+      - oauth2:
+        - wa.dsr.write
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/ParticipantRef'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataRequestCreate'
+            examples:
+              exemplo:
+                value:
+                  type: PORTABILITY
+                  channel_preference: SECURE_LINK
+      responses:
+        '200':
+          description: Pedido aberto do mesmo tipo já existente.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataRequest'
+              examples:
+                exemplo:
+                  value:
+                    request_ref: dr_8Hh9Ii0Jj1Kk2Ll3Mm4Nn5
+                    type: PORTABILITY
+                    status: IN_PROGRESS
+                    received_at: '2026-12-08T09:30:00Z'
+                    message:
+                      message_ref: msg_dsr_in_progress_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Já existe um pedido em andamento.'
+        '201':
+          description: Pedido registrado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataRequest'
+              examples:
+                exemplo:
+                  value:
+                    request_ref: dr_8Hh9Ii0Jj1Kk2Ll3Mm4Nn5
+                    type: PORTABILITY
+                    status: RECEIVED
+                    received_at: '2026-12-08T09:30:00Z'
+                    message:
+                      message_ref: msg_dsr_received_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Seu pedido foi registrado. Você receberá a resposta por este canal.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health/live:
+    get:
+      tags:
+      - health
+      operationId: healthLive
+      summary: Liveness do processo
+      description: Sem autenticação; sem versão, hostnames ou detalhes internos.
+      security: []
+      responses:
+        '200':
+          description: Saudável.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                exemplo:
+                  value:
+                    status: ok
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /health/ready:
+    get:
+      tags:
+      - health
+      operationId: healthReady
+      summary: Readiness (inclui banco)
+      description: Sem autenticação; sem versão, hostnames ou detalhes internos.
+      security: []
+      responses:
+        '200':
+          description: Saudável.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                exemplo:
+                  value:
+                    status: ok
+        '503':
+          description: Dependência (banco) indisponível; sem detalhes internos.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/Retry-After'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              examples:
+                exemplo:
+                  value:
+                    status: unavailable
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: OAuth2 client credentials emitido pelo backend (ADR-0004). JWT EdDSA, 10 min, aud=integra-integration.
+      flows:
+        clientCredentials:
+          tokenUrl: /api/v1/oauth/token
+          scopes:
+            wa.participants.resolve: Resolver telefone → participant_ref.
+            wa.participants.read: Ler jornada, preferências, status de consentimento, avaliação ativa, próximo check-in, recomendações, experimentos disponíveis, insights e eventos.
+            wa.preferences.write: Alterar preferências.
+            wa.consents.write: Registrar consentimento, pausa, retomada e saída.
+            wa.assessments.write: Iniciar avaliação, responder e concluir.
+            wa.checkins.write: Responder e pular check-ins.
+            wa.content.read: Ler conteúdo aprovado.
+            wa.experiments.write: Iniciar, registrar e finalizar experimentos.
+            wa.safety.write: Registrar eventos de segurança.
+            wa.interactions.write: Registrar interações mínimas da IA e visualização de conteúdo.
+            wa.dsr.write: Registrar requisições de titular (LGPD art. 18) iniciadas no WhatsApp.
+  parameters:
+    ParticipantRef:
+      name: participant_ref
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ParticipantRef'
+      example: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+    AssessmentRef:
+      name: assessment_ref
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/AssessmentRef'
+      example: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+    CheckinRef:
+      name: checkin_ref
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/CheckinRef'
+      example: ck_9Zy8Xw7Vu6Ts5Rq4Po3Nm2
+    ContentRef:
+      name: content_ref
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ContentRef'
+      example: ct_caffeine01
+    ExperimentRef:
+      name: experiment_ref
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ExperimentRef'
+      example: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
+    QuestionCode:
+      name: question_code
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[A-Z0-9]+\.[0-9]+\.[A-Z0-9_]+$
+      example: SCAN.1.CAFFEINE_CUPS
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID v4 por operação lógica; reutilizar em retries. Janela 24 h; mesma chave + corpo diferente → 409 `idempotency_conflict`.
+      schema:
+        type: string
+        format: uuid
+      example: 7d9f3a2e-5b1c-4e8a-9f00-123456789abc
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Id aleatório não sensível (UUID ou ULID) para rastreio ponta a ponta; gerado pelo servidor se ausente e sempre ecoado.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9\-]{8,64}$
+      example: c0ffee00-1111-4222-8333-444455556666
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag obtido em GET preferences (concorrência otimista). Divergente → 412.
+      schema:
+        type: string
+        maxLength: 80
+      example: '"prefs-v3"'
+    EventsAfter:
+      name: after
+      in: query
+      required: false
+      description: Cursor opaco (`next_cursor` anterior). Ausente = desde o início da retenção da outbox (7 dias proposto).
+      schema:
+        type: string
+        maxLength: 200
+      example: eyJpZCI6MTIzfQ
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+      example: 100
+    WeekStart:
+      name: week_start
+      in: query
+      required: false
+      description: Segunda-feira da semana (fuso do participante). Ausente = última semana completa.
+      schema:
+        type: string
+        format: date
+        description: Data civil ISO-8601 (YYYY-MM-DD).
+      example: '2026-12-07'
+  headers:
+    X-Correlation-ID:
+      description: Eco do id de correlação.
+      schema:
+        type: string
+        maxLength: 64
+    Retry-After:
+      description: Segundos até nova tentativa.
+      schema:
+        type: integer
+        minimum: 1
+    ETag:
+      description: Versão das preferências para If-Match.
+      schema:
+        type: string
+        maxLength: 80
+    Idempotency-Replayed:
+      description: '`true` quando a resposta é reprodução de requisição idempotente anterior.'
+      schema:
+        type: boolean
+  responses:
+    BadRequest:
+      description: Requisição malformada ou cabeçalho obrigatório ausente.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            validation_error:
+              value:
+                type: urn:integra:problem:validation_error
+                title: Requisição inválida
+                status: 400
+                detail: Corpo JSON malformado.
+                code: validation_error
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            idempotency_key_required:
+              value:
+                type: urn:integra:problem:idempotency_key_required
+                title: Idempotency-Key ausente
+                status: 400
+                detail: Cabeçalho Idempotency-Key obrigatório.
+                code: idempotency_key_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    Unauthorized:
+      description: Token ausente, inválido ou expirado. Renovar token uma única vez e repetir.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+        WWW-Authenticate:
+          description: Desafio Bearer.
+          schema:
+            type: string
+            maxLength: 200
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            unauthorized:
+              value:
+                type: urn:integra:problem:unauthorized
+                title: Não autenticado
+                status: 401
+                detail: Token ausente ou expirado.
+                code: unauthorized
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    Forbidden:
+      description: Scope insuficiente ou consentimento ausente.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            forbidden_scope:
+              value:
+                type: urn:integra:problem:forbidden_scope
+                title: Scope insuficiente
+                status: 403
+                detail: Operação exige scope não concedido.
+                code: forbidden_scope
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            consent_required:
+              value:
+                type: urn:integra:problem:consent_required
+                title: Consentimento necessário
+                status: 403
+                detail: Participante sem consentimento válido para esta finalidade.
+                code: consent_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    NotFound:
+      description: Recurso inexistente ou fora do escopo do client (mesma resposta, sem distinção).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            not_found:
+              value:
+                type: urn:integra:problem:not_found
+                title: Não encontrado
+                status: 404
+                detail: Recurso não encontrado.
+                code: not_found
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    Conflict:
+      description: Conflito de estado ou de idempotência.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            participant_paused:
+              value:
+                type: urn:integra:problem:participant_paused
+                title: Participação pausada
+                status: 409
+                detail: Operação indisponível enquanto pausado.
+                code: participant_paused
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            participant_withdrawn:
+              value:
+                type: urn:integra:problem:participant_withdrawn
+                title: Participação encerrada
+                status: 409
+                detail: Participante retirou-se do programa.
+                code: participant_withdrawn
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            idempotency_conflict:
+              value:
+                type: urn:integra:problem:idempotency_conflict
+                title: Conflito de idempotência
+                status: 409
+                detail: Mesma Idempotency-Key com corpo diferente.
+                code: idempotency_conflict
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            request_in_progress:
+              value:
+                type: urn:integra:problem:request_in_progress
+                title: Requisição em processamento
+                status: 409
+                detail: Requisição com a mesma chave ainda em processamento.
+                code: request_in_progress
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            invalid_state:
+              value:
+                type: urn:integra:problem:invalid_state
+                title: Estado inválido
+                status: 409
+                detail: Operação não permitida no estado atual.
+                code: invalid_state
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    PreconditionFailed:
+      description: Pré-condição de versão falhou (ETag, aviso ou catálogo desatualizado). Recarregar e repetir.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            precondition_failed:
+              value:
+                type: urn:integra:problem:precondition_failed
+                title: Versão divergente
+                status: 412
+                detail: If-Match não corresponde à versão atual.
+                code: precondition_failed
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            notice_version_outdated:
+              value:
+                type: urn:integra:problem:notice_version_outdated
+                title: Aviso desatualizado
+                status: 412
+                detail: Versão do aviso não é a vigente.
+                code: notice_version_outdated
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            catalog_version_mismatch:
+              value:
+                type: urn:integra:problem:catalog_version_mismatch
+                title: Catálogo desatualizado
+                status: 412
+                detail: Versão do catálogo difere da avaliação ativa.
+                code: catalog_version_mismatch
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    Unprocessable:
+      description: Validação semântica falhou (catálogo, faixa, estado da resposta, data_referencia).
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            validation_error:
+              value:
+                type: urn:integra:problem:validation_error
+                title: Dados inválidos
+                status: 422
+                detail: Um ou mais campos são inválidos.
+                code: validation_error
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+                errors:
+                - field: /numeric_value
+                  code: out_of_range
+    TooManyRequests:
+      description: Limite de taxa excedido. Aguardar `Retry-After`.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            rate_limited:
+              value:
+                type: urn:integra:problem:rate_limited
+                title: Muitas requisições
+                status: 429
+                detail: Limite de taxa do client excedido.
+                code: rate_limited
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    InternalError:
+      description: Erro interno (sem detalhes). Retentável com backoff e mesma Idempotency-Key.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            internal_error:
+              value:
+                type: urn:integra:problem:internal_error
+                title: Erro interno
+                status: 500
+                detail: Erro inesperado.
+                code: internal_error
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+  schemas:
+    ParticipantRef:
+      type: string
+      pattern: ^pr_[A-Za-z0-9]{22}$
+      description: Identificador opaco do participante para o bot. Não é o UUID interno; não deriva de telefone.
+      examples:
+      - pr_7Hq2LmX9aB3cD4eF5gH6iJ
+    AssessmentRef:
+      type: string
+      pattern: ^as_[A-Za-z0-9]{22}$
+      description: Referência opaca de avaliação.
+    CheckinRef:
+      type: string
+      pattern: ^ck_[A-Za-z0-9]{22}$
+      description: Referência opaca de check-in agendado.
+    ContentRef:
+      type: string
+      pattern: ^ct_[A-Za-z0-9]{1,40}$
+      description: Referência de conteúdo aprovado.
+    ExperimentRef:
+      type: string
+      pattern: ^ex_[A-Za-z0-9]{22}$
+      description: Referência opaca de experimento.
+    MessageRef:
+      type: string
+      pattern: ^msg_[A-Za-z0-9_]{1,60}$
+      description: Referência de mensagem aprovada (texto versionado servido pelo backend).
+    Timezone:
+      type: string
+      pattern: ^[A-Za-z_]+(/[A-Za-z0-9_+\-]+){0,2}$
+      maxLength: 64
+      description: 'Fuso horário IANA (ex.: America/Sao_Paulo).'
+    AnswerState:
+      type: string
+      enum:
+      - ANSWERED
+      - SKIPPED
+      - NOT_APPLICABLE
+      - DECLINED
+      description: Estado explícito da resposta (RNF-03). `ANSWERED` exige valor; demais estados proíbem valor. Ausência de registro = não respondida.
+    ParticipationState:
+      type: string
+      enum:
+      - INVITED
+      - ACTIVE
+      - PAUSED
+      description: Estado de participação visível ao bot. Participantes retirados nunca aparecem (409 `participant_withdrawn`).
+    ConsentDecision:
+      type: string
+      enum:
+      - NONE
+      - GRANTED
+      - DENIED
+      - REVOKED
+    NextStep:
+      type: string
+      enum:
+      - CONSENT
+      - PREFERENCES
+      - SCAN
+      - CHECKIN
+      - CONTENT
+      - EXPERIMENT
+      - REASSESSMENT
+      - NONE
+    ProblemCode:
+      type: string
+      enum:
+      - validation_error
+      - idempotency_key_required
+      - unauthorized
+      - forbidden_scope
+      - consent_required
+      - not_found
+      - participant_paused
+      - participant_withdrawn
+      - idempotency_conflict
+      - request_in_progress
+      - invalid_state
+      - precondition_failed
+      - notice_version_outdated
+      - catalog_version_mismatch
+      - rate_limited
+      - internal_error
+      - service_unavailable
+      description: Código estável e legível por máquina. O bot decide o fluxo por `code`, nunca por `title`/`detail`.
+    FieldError:
+      type: object
+      required:
+      - field
+      - code
+      properties:
+        field:
+          type: string
+          maxLength: 120
+          description: Caminho JSON Pointer do campo.
+        code:
+          type: string
+          maxLength: 60
+      additionalProperties: false
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details (application/problem+json).
+      required:
+      - type
+      - title
+      - status
+      - code
+      - correlation_id
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          examples:
+          - urn:integra:problem:consent_required
+        title:
+          type: string
+          maxLength: 200
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          maxLength: 500
+          description: Texto técnico sem dados pessoais, respostas ou identificadores diretos.
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+        correlation_id:
+          type: string
+          maxLength: 64
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/FieldError'
+      additionalProperties: false
+    ApprovedMessage:
+      type: object
+      description: Mensagem previamente aprovada (científica/jurídica) que o bot deve exibir.
+      required:
+      - message_ref
+      - kind
+      - version
+      - text
+      properties:
+        message_ref:
+          $ref: '#/components/schemas/MessageRef'
+        kind:
+          type: string
+          enum:
+          - SAFETY
+          - INFO
+          - EXPLANATION
+        version:
+          type: string
+          maxLength: 20
+        text:
+          type: string
+          maxLength: 2000
+          description: Texto aprovado; o bot envia literalmente, sem reescrever por LLM.
+      additionalProperties: false
+    TokenRequest:
+      type: object
+      required:
+      - grant_type
+      - client_id
+      - client_secret
+      properties:
+        grant_type:
+          type: string
+          enum:
+          - client_credentials
+        client_id:
+          type: string
+          maxLength: 64
+        client_secret:
+          type: string
+          maxLength: 256
+          writeOnly: true
+        scope:
+          type: string
+          maxLength: 500
+          description: Scopes separados por espaço; subconjunto dos concedidos ao client.
+      additionalProperties: false
+    TokenResponse:
+      type: object
+      required:
+      - access_token
+      - token_type
+      - expires_in
+      - scope
+      properties:
+        access_token:
+          type: string
+          maxLength: 4096
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          maximum: 600
+        scope:
+          type: string
+          maxLength: 500
+      additionalProperties: false
+    OAuthError:
+      type: object
+      description: Erro do endpoint de token (RFC 6749 §5.2).
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          enum:
+          - invalid_request
+          - invalid_client
+          - invalid_scope
+          - unsupported_grant_type
+        error_description:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - unavailable
+      additionalProperties: false
+    ResolveRequest:
+      type: object
+      required:
+      - phone_e164
+      properties:
+        phone_e164:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: 'Telefone do remetente em E.164. Dado pessoal: nunca logar.'
+          examples:
+          - '+5500000000001'
+      additionalProperties: false
+    ResolveResponse:
+      type: object
+      description: Mesmo formato para qualquer resultado; campos nulos quando `NOT_RESOLVED`.
+      required:
+      - resolution
+      - participant_ref
+      - state
+      - consent_status
+      - next_step
+      properties:
+        resolution:
+          type: string
+          enum:
+          - RESOLVED
+          - NOT_RESOLVED
+          description: '`NOT_RESOLVED` cobre inexistente, não elegível, convite expirado ou retirado — indistinguíveis (RS-12).'
+        participant_ref:
+          type:
+          - string
+          - 'null'
+          pattern: ^pr_[A-Za-z0-9]{22}$
+          description: Identificador opaco do participante para o bot. Não é o UUID interno; não deriva de telefone.
+          examples:
+          - pr_7Hq2LmX9aB3cD4eF5gH6iJ
+        state:
+          type:
+          - string
+          - 'null'
+          enum:
+          - INVITED
+          - ACTIVE
+          - PAUSED
+          - null
+          description: Estado de participação visível ao bot. Participantes retirados nunca aparecem (409 `participant_withdrawn`).
+        consent_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - NONE
+          - GRANTED
+          - DENIED
+          - REVOKED
+          - null
+        next_step:
+          type:
+          - string
+          - 'null'
+          enum:
+          - CONSENT
+          - PREFERENCES
+          - SCAN
+          - CHECKIN
+          - CONTENT
+          - EXPERIMENT
+          - REASSESSMENT
+          - NONE
+          - null
+      additionalProperties: false
+    Cycle:
+      type: object
+      required:
+      - start_date
+      - end_date
+      - day_number
+      - timezone
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        end_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        day_number:
+          type: integer
+          minimum: 0
+          maximum: 366
+        timezone:
+          $ref: '#/components/schemas/Timezone'
+      additionalProperties: false
+    Journey:
+      type: object
+      required:
+      - participant_ref
+      - state
+      - consent_status
+      - cycle
+      - next_step
+      - enabled_steps
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        state:
+          $ref: '#/components/schemas/ParticipationState'
+        consent_status:
+          $ref: '#/components/schemas/ConsentDecision'
+        cycle:
+          oneOf:
+          - $ref: '#/components/schemas/Cycle'
+          - type: 'null'
+        next_step:
+          $ref: '#/components/schemas/NextStep'
+        enabled_steps:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/NextStep'
+      additionalProperties: false
+    Reminder:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+        time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+      additionalProperties: false
+    SleepWindow:
+      type: object
+      description: 'Janela de sono; pode atravessar a meia-noite (ex.: 23:00–07:00 ou 08:00–15:00 para turno noturno).'
+      required:
+      - start
+      - end
+      properties:
+        start:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+        end:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+      additionalProperties: false
+    Reminders:
+      type: object
+      properties:
+        morning_checkin:
+          $ref: '#/components/schemas/Reminder'
+        daytime_checkin:
+          $ref: '#/components/schemas/Reminder'
+        evening_checkin:
+          $ref: '#/components/schemas/Reminder'
+        experiment:
+          $ref: '#/components/schemas/Reminder'
+      additionalProperties: false
+    Preferences:
+      type: object
+      required:
+      - timezone
+      - sleep_window
+      - wind_down_time
+      - frequency
+      - reminders
+      properties:
+        timezone:
+          $ref: '#/components/schemas/Timezone'
+        sleep_window:
+          oneOf:
+          - $ref: '#/components/schemas/SleepWindow'
+          - type: 'null'
+        wind_down_time:
+          type:
+          - string
+          - 'null'
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+        frequency:
+          type: string
+          enum:
+          - STANDARD
+          - REDUCED
+        reminders:
+          $ref: '#/components/schemas/Reminders'
+      additionalProperties: false
+    PreferencesPatch:
+      type: object
+      description: 'Atualização parcial: apenas campos presentes são alterados. Backend valida conflito lembrete × janela de sono (CA-1.2.3).'
+      properties:
+        timezone:
+          $ref: '#/components/schemas/Timezone'
+        sleep_window:
+          $ref: '#/components/schemas/SleepWindow'
+        wind_down_time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+        frequency:
+          type: string
+          enum:
+          - STANDARD
+          - REDUCED
+        reminders:
+          $ref: '#/components/schemas/Reminders'
+      additionalProperties: false
+    Notice:
+      type: object
+      description: Aviso de privacidade vigente (texto aprovado, versionado).
+      required:
+      - notice_version_id
+      - version
+      - text
+      - text_sha256
+      - purposes
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+        version:
+          type: string
+          maxLength: 20
+        text:
+          type: string
+          maxLength: 8000
+        text_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        purposes:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            enum:
+            - PROGRAM_PARTICIPATION
+            - HEALTH_DATA_PROCESSING
+            - AGGREGATED_INDICATORS
+      additionalProperties: false
+    ConsentStatus:
+      type: object
+      required:
+      - participant_ref
+      - status
+      - granted_notice_version_id
+      - requires_reconsent
+      - current_notice
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        status:
+          $ref: '#/components/schemas/ConsentDecision'
+        granted_notice_version_id:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        requires_reconsent:
+          type: boolean
+        current_notice:
+          $ref: '#/components/schemas/Notice'
+      additionalProperties: false
+    ConsentRequest:
+      type: object
+      required:
+      - notice_version_id
+      - decision
+      - purposes
+      - channel
+      - evidence
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+        decision:
+          type: string
+          enum:
+          - GRANTED
+          - DENIED
+          - REVOKED
+        purposes:
+          type: array
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - PROGRAM_PARTICIPATION
+            - HEALTH_DATA_PROCESSING
+            - AGGREGATED_INDICATORS
+        channel:
+          type: string
+          enum:
+          - WHATSAPP
+        evidence:
+          type: object
+          required:
+          - provider_message_id
+          - received_at
+          properties:
+            provider_message_id:
+              type: string
+              maxLength: 128
+              description: Id da mensagem no provedor WhatsApp (sem conteúdo).
+            received_at:
+              type: string
+              format: date-time
+              description: Timestamp UTC (ISO-8601, sufixo Z).
+          additionalProperties: false
+      additionalProperties: false
+    ConsentEvent:
+      type: object
+      required:
+      - consent_event_ref
+      - participant_ref
+      - status
+      - notice_version_id
+      - recorded_at
+      properties:
+        consent_event_ref:
+          type: string
+          pattern: ^ce_[A-Za-z0-9]{22}$
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        status:
+          $ref: '#/components/schemas/ConsentDecision'
+        notice_version_id:
+          type: string
+          maxLength: 40
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    PauseRequest:
+      type: object
+      required:
+      - reason_code
+      properties:
+        reason_code:
+          type: string
+          enum:
+          - USER_COMMAND
+          - USER_MENU
+      additionalProperties: false
+    ParticipationChange:
+      type: object
+      required:
+      - participant_ref
+      - state
+      - effective_at
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        state:
+          $ref: '#/components/schemas/ParticipationState'
+        effective_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    WithdrawRequest:
+      type: object
+      required:
+      - reason_code
+      - confirmed
+      properties:
+        reason_code:
+          type: string
+          enum:
+          - USER_COMMAND
+          - USER_MENU
+        confirmed:
+          type: boolean
+          const: true
+          description: Bot só chama após confirmação explícita do participante.
+      additionalProperties: false
+    WithdrawResult:
+      type: object
+      required:
+      - participant_ref
+      - state
+      - effective_at
+      - data_handling
+      - message
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        state:
+          type: string
+          enum:
+          - WITHDRAWN
+        effective_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        data_handling:
+          type: string
+          enum:
+          - PENDING_POLICY
+          description: Tratamento dos dados já coletados depende de OQ-LGPD-07.
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    Option:
+      type: object
+      required:
+      - code
+      - label
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        label:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+    Question:
+      type: object
+      required:
+      - code
+      - text
+      - type
+      - required
+      - options
+      - min
+      - max
+      - unit
+      - allowed_states
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z0-9]+\.[0-9]+\.[A-Z0-9_]+$
+          description: Código estável `<instrumento>.<versão>.<item>` (CONF-14).
+        text:
+          type: string
+          maxLength: 1000
+        type:
+          type: string
+          enum:
+          - SINGLE_CHOICE
+          - MULTI_CHOICE
+          - NUMBER
+          - TIME
+        required:
+          type: boolean
+        options:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/Option'
+        min:
+          type:
+          - number
+          - 'null'
+        max:
+          type:
+          - number
+          - 'null'
+        unit:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        allowed_states:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/AnswerState'
+      additionalProperties: false
+    ModuleProgress:
+      type: object
+      required:
+      - code
+      - title
+      - position
+      - total
+      - status
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        title:
+          type: string
+          maxLength: 120
+        position:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum:
+          - NOT_STARTED
+          - IN_PROGRESS
+          - COMPLETED
+      additionalProperties: false
+    AssessmentStartRequest:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - SCAN_T0
+          - REASSESSMENT_T1
+      additionalProperties: false
+    Assessment:
+      type: object
+      required:
+      - assessment_ref
+      - type
+      - status
+      - catalog_version
+      - current_module
+      - next_question_code
+      - questions
+      - answered_codes
+      - started_at
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        type:
+          type: string
+          enum:
+          - SCAN_T0
+          - REASSESSMENT_T1
+        status:
+          type: string
+          enum:
+          - IN_PROGRESS
+          - COMPLETED
+          - EXPIRED
+        catalog_version:
+          type: string
+          maxLength: 20
+        current_module:
+          oneOf:
+          - $ref: '#/components/schemas/ModuleProgress'
+          - type: 'null'
+        next_question_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 60
+        questions:
+          type: array
+          maxItems: 40
+          description: Perguntas aprovadas do módulo corrente.
+          items:
+            $ref: '#/components/schemas/Question'
+        answered_codes:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            maxLength: 60
+        started_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    AnswerRequest:
+      type: object
+      description: Exatamente um campo de valor quando `ANSWERED`, conforme `Question.type`; nenhum nos demais estados (senão 422). Dado de saúde.
+      required:
+      - catalog_version
+      - answer_state
+      properties:
+        catalog_version:
+          type: string
+          maxLength: 20
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        option_code:
+          type: string
+          maxLength: 40
+        option_codes:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 40
+        numeric_value:
+          type: number
+        time_value:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+      additionalProperties: false
+    AnswerResult:
+      type: object
+      required:
+      - assessment_ref
+      - question_code
+      - answer_state
+      - recorded_at
+      - next_question_code
+      - current_module
+      - messages
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        question_code:
+          type: string
+          maxLength: 60
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        next_question_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 60
+        current_module:
+          oneOf:
+          - $ref: '#/components/schemas/ModuleProgress'
+          - type: 'null'
+        messages:
+          type: array
+          maxItems: 3
+          description: 'Mensagens aprovadas a exibir (ex.: segurança), decididas por regra do backend.'
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    CompleteRequest:
+      type: object
+      required:
+      - scope
+      properties:
+        scope:
+          type: string
+          enum:
+          - MODULE
+          - ASSESSMENT
+        module_code:
+          type: string
+          maxLength: 40
+      additionalProperties: false
+    CompleteResult:
+      type: object
+      required:
+      - assessment_ref
+      - status
+      - completed_module_code
+      - next_module
+      - messages
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        status:
+          type: string
+          enum:
+          - IN_PROGRESS
+          - COMPLETED
+        completed_module_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        next_module:
+          oneOf:
+          - $ref: '#/components/schemas/ModuleProgress'
+          - type: 'null'
+        messages:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    CheckinNext:
+      type: object
+      required:
+      - checkin_ref
+      - kind
+      - data_referencia
+      - timezone
+      - window_start
+      - window_end
+      - catalog_version
+      - items
+      properties:
+        checkin_ref:
+          $ref: '#/components/schemas/CheckinRef'
+        kind:
+          type: string
+          enum:
+          - MORNING
+          - DAYTIME
+          - EVENING
+        data_referencia:
+          type: string
+          format: date
+          description: Data civil da noite/dia avaliado no fuso do participante (RNF-04).
+        timezone:
+          $ref: '#/components/schemas/Timezone'
+        window_start:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        window_end:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        catalog_version:
+          type: string
+          maxLength: 20
+        items:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/Question'
+      additionalProperties: false
+    CheckinAnswer:
+      type: object
+      required:
+      - item_code
+      - answer_state
+      properties:
+        item_code:
+          type: string
+          maxLength: 60
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        option_code:
+          type: string
+          maxLength: 40
+        option_codes:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 40
+        numeric_value:
+          type: number
+        time_value:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Horário local HH:MM no fuso `timezone`.
+      additionalProperties: false
+    CheckinRequest:
+      type: object
+      description: Dado de saúde. `data_referencia` deve coincidir com a do `checkin_ref` (senão 422).
+      required:
+      - checkin_ref
+      - data_referencia
+      - catalog_version
+      - answers
+      properties:
+        checkin_ref:
+          $ref: '#/components/schemas/CheckinRef'
+        data_referencia:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        catalog_version:
+          type: string
+          maxLength: 20
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/CheckinAnswer'
+      additionalProperties: false
+    CheckinResult:
+      type: object
+      required:
+      - checkin_ref
+      - status
+      - data_referencia
+      - recorded_at
+      - follow_up_items
+      - messages
+      properties:
+        checkin_ref:
+          $ref: '#/components/schemas/CheckinRef'
+        status:
+          type: string
+          enum:
+          - COMPLETED
+          - PARTIAL
+        data_referencia:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        follow_up_items:
+          type: array
+          maxItems: 3
+          description: Pergunta extra opcional (CA-3.1.3) decidida pelo backend.
+          items:
+            $ref: '#/components/schemas/Question'
+        messages:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    SkipRequest:
+      type: object
+      required:
+      - reason_code
+      properties:
+        reason_code:
+          type: string
+          enum:
+          - USER_SKIPPED
+          - NO_RESPONSE_IN_WINDOW
+      additionalProperties: false
+    SkipResult:
+      type: object
+      required:
+      - checkin_ref
+      - status
+      - recorded_at
+      properties:
+        checkin_ref:
+          $ref: '#/components/schemas/CheckinRef'
+        status:
+          type: string
+          enum:
+          - SKIPPED
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    Reason:
+      type: object
+      description: Resposta aprovada a "Por que estou recebendo isso?" (CA-4.2.2); esclarece o gatilho e nega diagnóstico.
+      required:
+      - rule_id
+      - trigger_code
+      - explanation
+      properties:
+        rule_id:
+          type: string
+          pattern: ^RULE-[0-9]{2}$
+        trigger_code:
+          type: string
+          maxLength: 60
+        explanation:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    Recommendation:
+      type: object
+      required:
+      - recommendation_ref
+      - content_ref
+      - title
+      - priority
+      - reason
+      properties:
+        recommendation_ref:
+          type: string
+          pattern: ^rc_[A-Za-z0-9]{22}$
+        content_ref:
+          $ref: '#/components/schemas/ContentRef'
+        title:
+          type: string
+          maxLength: 200
+        priority:
+          type: string
+          enum:
+          - SAFETY
+          - NORMAL
+        reason:
+          $ref: '#/components/schemas/Reason'
+      additionalProperties: false
+    RecommendationList:
+      type: object
+      required:
+      - participant_ref
+      - generated_at
+      - items
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        generated_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        items:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Recommendation'
+      additionalProperties: false
+    Content:
+      type: object
+      required:
+      - content_ref
+      - version
+      - theme
+      - title
+      - body
+      - evidence_level
+      - scientific_owner_role
+      - approved_at
+      properties:
+        content_ref:
+          $ref: '#/components/schemas/ContentRef'
+        version:
+          type: string
+          maxLength: 20
+        theme:
+          type: string
+          maxLength: 80
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 4000
+        evidence_level:
+          type: string
+          enum:
+          - EVIDENCE
+          - HYPOTHESIS
+          - NOT_YET_KNOWN
+        scientific_owner_role:
+          type: string
+          maxLength: 80
+          description: Papel do responsável científico (sem nome pessoal).
+        approved_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    ContentViewedRequest:
+      type: object
+      required:
+      - participant_ref
+      - viewed_at
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        viewed_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        recommendation_ref:
+          type: string
+          pattern: ^rc_[A-Za-z0-9]{22}$
+      additionalProperties: false
+    ExperimentOption:
+      type: object
+      required:
+      - strategy_code
+      - title
+      - description
+      - goal_days_options
+      - reminder_supported
+      properties:
+        strategy_code:
+          type: string
+          enum:
+          - SCREEN_REDUCTION
+          - WIND_DOWN_RITUAL
+          - LAST_CAFFEINE_TIME
+          - CONSISTENT_SCHEDULE
+          - RELAXATION_MOMENT
+        title:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        goal_days_options:
+          type: array
+          maxItems: 3
+          items:
+            type: integer
+            enum:
+            - 3
+            - 5
+            - 7
+        reminder_supported:
+          type: boolean
+      additionalProperties: false
+    ExperimentOptionList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ExperimentOption'
+      additionalProperties: false
+    ExperimentStartRequest:
+      type: object
+      required:
+      - strategy_code
+      - goal_days
+      - start_date
+      - reminder
+      - plan_confirmed
+      properties:
+        strategy_code:
+          type: string
+          enum:
+          - SCREEN_REDUCTION
+          - WIND_DOWN_RITUAL
+          - LAST_CAFFEINE_TIME
+          - CONSISTENT_SCHEDULE
+          - RELAXATION_MOMENT
+        goal_days:
+          type: integer
+          enum:
+          - 3
+          - 5
+          - 7
+        start_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        reminder:
+          $ref: '#/components/schemas/Reminder'
+        plan_confirmed:
+          type: boolean
+          const: true
+          description: Plano exibido e confirmado pelo participante (CA-5.1.4).
+      additionalProperties: false
+    Experiment:
+      type: object
+      required:
+      - experiment_ref
+      - strategy_code
+      - goal_days
+      - status
+      - start_date
+      - end_date
+      - reminder
+      properties:
+        experiment_ref:
+          $ref: '#/components/schemas/ExperimentRef'
+        strategy_code:
+          type: string
+          maxLength: 40
+        goal_days:
+          type: integer
+          enum:
+          - 3
+          - 5
+          - 7
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - FINISHED
+        start_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        end_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        reminder:
+          $ref: '#/components/schemas/Reminder'
+      additionalProperties: false
+    ExperimentLogRequest:
+      type: object
+      required:
+      - log_date
+      - answer_state
+      properties:
+        log_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        adherence:
+          type: string
+          enum:
+          - 'YES'
+          - PARTIAL
+          - 'NO'
+        comment:
+          type: string
+          maxLength: 280
+          description: 'Texto livre opcional (dificuldade/benefício). SENSÍVEL: nunca logar nem enviar a LLM sem aprovação (OQ-LGPD-08).'
+      additionalProperties: false
+    ExperimentLog:
+      type: object
+      required:
+      - experiment_ref
+      - log_date
+      - answer_state
+      - adherence
+      - recorded_at
+      - message
+      properties:
+        experiment_ref:
+          $ref: '#/components/schemas/ExperimentRef'
+        log_date:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        adherence:
+          type:
+          - string
+          - 'null'
+          enum:
+          - 'YES'
+          - PARTIAL
+          - 'NO'
+          - null
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        message:
+          oneOf:
+          - $ref: '#/components/schemas/ApprovedMessage'
+          - type: 'null'
+      additionalProperties: false
+    ExperimentFinishRequest:
+      type: object
+      required:
+      - answer_state
+      properties:
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        fits_routine:
+          type: string
+          enum:
+          - 'YES'
+          - PARTIAL
+          - 'NO'
+        decision:
+          type: string
+          enum:
+          - KEEP
+          - ADAPT
+          - TRY_OTHER
+      additionalProperties: false
+    SafetyEventRequest:
+      type: object
+      description: 'Payload minimizado: sem texto livre da conversa. Sinais vindos de respostas de Scan/check-in são detectados pelo próprio backend.'
+      required:
+      - participant_ref
+      - signal_code
+      - source
+      - occurred_at
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        signal_code:
+          type: string
+          enum:
+          - DROWSY_DRIVING_OR_OPERATING
+          - OBSERVED_BREATHING_PAUSES
+          - NOCTURNAL_CHOKING
+          - PERSISTENT_COMPLAINT
+          description: Sinais candidatos (OQ-SCI-04).
+        source:
+          type: string
+          enum:
+          - CONVERSATION_MENU
+          - CONVERSATION_COMMAND
+        occurred_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    SafetyEventResult:
+      type: object
+      required:
+      - safety_event_ref
+      - referral_status
+      - message
+      properties:
+        safety_event_ref:
+          type: string
+          pattern: ^se_[A-Za-z0-9]{22}$
+        referral_status:
+          type: string
+          enum:
+          - REGISTERED
+          - NOT_APPLICABLE
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    InteractionRequest:
+      type: object
+      description: Registro mínimo de interação da IA (CA-8.2.3). Proibido enviar conteúdo de mensagem, telefone ou texto livre.
+      required:
+      - interaction_type
+      - context_code
+      - outcome
+      - llm_used
+      - occurred_at
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        interaction_type:
+          type: string
+          enum:
+          - INBOUND_MESSAGE
+          - OUTBOUND_TEMPLATE
+          - OUTBOUND_SESSION_MESSAGE
+          - FALLBACK_NOT_UNDERSTOOD
+          - SAFETY_MESSAGE_SHOWN
+          - RECOMMENDATION_SHOWN
+          - WHY_EXPLANATION_SHOWN
+          - DELIVERY_FAILURE
+          - SERVICE_UNAVAILABLE
+        context_code:
+          type: string
+          enum:
+          - ONBOARDING
+          - CONSENT
+          - PREFERENCES
+          - SCAN
+          - CHECKIN
+          - CONTENT
+          - EXPERIMENT
+          - INSIGHTS
+          - SAFETY
+          - OTHER
+        rule_id:
+          type: string
+          maxLength: 40
+          description: 'Regra/fluxo aprovado acionado (ex.: RULE-03, FLOW-FALLBACK-01).'
+        outcome:
+          type: string
+          enum:
+          - SUCCESS
+          - FALLBACK
+          - BLOCKED_BY_POLICY
+          - DELIVERY_FAILED
+          - ERROR
+        llm_used:
+          type: boolean
+        occurred_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    InteractionResult:
+      type: object
+      required:
+      - interaction_ref
+      - recorded_at
+      properties:
+        interaction_ref:
+          type: string
+          pattern: ^ia_[A-Za-z0-9]{22}$
+        recorded_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    DimensionSummary:
+      type: object
+      required:
+      - dimension_code
+      - label
+      - status
+      - n_records
+      - statistic
+      - value
+      - value_label
+      - unit
+      - limitations
+      properties:
+        dimension_code:
+          type: string
+          maxLength: 40
+        label:
+          type: string
+          maxLength: 80
+        status:
+          type: string
+          enum:
+          - SUFFICIENT
+          - INSUFFICIENT_DATA
+        n_records:
+          type: integer
+          minimum: 0
+        statistic:
+          type:
+          - string
+          - 'null'
+          enum:
+          - MEDIAN
+          - MEAN
+          - MODE
+          - COUNT
+          - null
+        value:
+          type:
+          - number
+          - 'null'
+        value_label:
+          type:
+          - string
+          - 'null'
+          maxLength: 80
+        unit:
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+        limitations:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            maxLength: 300
+      additionalProperties: false
+    WeeklyInsights:
+      type: object
+      description: Sem escore global (CA-6.1.3).
+      required:
+      - participant_ref
+      - period_start
+      - period_end
+      - timezone
+      - dimensions
+      - associations
+      - disclaimer
+      - generated_at
+      properties:
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        period_start:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        period_end:
+          type: string
+          format: date
+          description: Data civil ISO-8601 (YYYY-MM-DD).
+        timezone:
+          $ref: '#/components/schemas/Timezone'
+        dimensions:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/DimensionSummary'
+        associations:
+          type: array
+          maxItems: 5
+          description: Somente com n mínimo (OQ-SCI-05) e linguagem associativa aprovada.
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+        disclaimer:
+          $ref: '#/components/schemas/ApprovedMessage'
+        generated_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+      additionalProperties: false
+    DataRequestCreate:
+      type: object
+      description: 'Sem dados pessoais além do tipo e da preferência de canal; detalhes (ex.: o que corrigir) são tratados pelo DPO fora deste canal.'
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - ACCESS
+          - CORRECTION
+          - PORTABILITY
+          - DELETION
+          - OPPOSITION
+          description: Direito do titular (LGPD art. 18).
+        channel_preference:
+          type: string
+          enum:
+          - WHATSAPP_SUMMARY
+          - SECURE_LINK
+          description: Preferência de entrega da resposta; opcional.
+      additionalProperties: false
+    DataRequest:
+      type: object
+      required:
+      - request_ref
+      - type
+      - status
+      - received_at
+      - message
+      properties:
+        request_ref:
+          type: string
+          pattern: ^dr_[A-Za-z0-9]{22}$
+        type:
+          type: string
+          enum:
+          - ACCESS
+          - CORRECTION
+          - PORTABILITY
+          - DELETION
+          - OPPOSITION
+        status:
+          type: string
+          enum:
+          - RECEIVED
+          - VERIFYING
+          - IN_PROGRESS
+          - AWAITING_DPO
+          - COMPLETED
+          - REJECTED
+        received_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    EventData:
+      type: object
+      description: Dados mínimos; nunca respostas ou identificadores diretos.
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        checkin_ref:
+          $ref: '#/components/schemas/CheckinRef'
+        due_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        checkin_kind:
+          type: string
+          enum:
+          - MORNING
+          - DAYTIME
+          - EVENING
+      additionalProperties: false
+    Event:
+      type: object
+      required:
+      - event_id
+      - event_type
+      - occurred_at
+      - participant_ref
+      - data
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+          enum:
+          - participant.activated
+          - consent.updated
+          - assessment.available
+          - checkin.due
+          - participant.paused
+          - participant.resumed
+          - participant.withdrawn
+        occurred_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        participant_ref:
+          $ref: '#/components/schemas/ParticipantRef'
+        data:
+          $ref: '#/components/schemas/EventData'
+      additionalProperties: false
+    EventPage:
+      type: object
+      required:
+      - items
+      - next_cursor
+      - has_more
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/Event'
+        next_cursor:
+          type: string
+          maxLength: 200
+        has_more:
+          type: boolean
+      additionalProperties: false

@@ -1,0 +1,47 @@
+\chapter{Frontend e Experiência}\label{cap:frontend}
+
+Os protótipos HTML mostram bem o que o usuário precisa fazer, mas não como isso deve ser construído. Este capítulo separa o que será aproveitado do que será refeito. Fontes: ADR-0007 e \caminho{docs/audit/PROTOTYPES_REVIEW.md}.
+
+\section{Stack}
+O frontend usa React com TypeScript e Vite. O TanStack Query administra os dados vindos do servidor, o React Router cuida da navegação, e React Hook Form com Zod trata os formulários. O cliente da API é gerado a partir do OpenAPI, de modo que um erro de contrato aparece já na compilação. Os componentes buscam atender à WCAG~2.2, nível AA~\cite{wcag22}. Fontes tipográficas e demais arquivos são servidos pelo próprio servidor, sem Google Fonts (PROT-C-06 e PROT-D-17), e a política de segurança de conteúdo (CSP) é estrita.
+
+\section{Rotas e perfis}
+\begin{xltabular}{\linewidth}{@{}L{4.4cm}L{4.4cm}Y@{}}
+\caption{Rotas do painel por perfil}\label{tab:rotas}\\
+\toprule \textbf{Rota} & \textbf{Perfis} & \textbf{Observação} \\ \midrule\endfirsthead
+\toprule \textbf{Rota} & \textbf{Perfis} & \textbf{Observação} \\ \midrule\endhead
+\bottomrule\endlastfoot
+\caminho{/login}, \caminho{/mfa}, \caminho{/recuperar-acesso} & todos os humanos & sessão em cookie HttpOnly e MFA obrigatória para perfis internos \\
+\addlinespace[3pt]
+\caminho{/empresas/nova} (wizard) & Admin INTEGRA & 5 etapas do protótipo 1, com rascunho salvo no servidor com TTL \\
+\addlinespace[3pt]
+\caminho{/empresas/:id/campanhas} & Admin INTEGRA & ciclos, configuração, convites \\
+\addlinespace[3pt]
+\caminho{/participantes} & Admin INTEGRA & apenas status operacional, sem respostas nem alertas \\
+\addlinespace[3pt]
+\caminho{/catalogo} & Responsável científico & versões de instrumentos e aprovação \\
+\addlinespace[3pt]
+\caminho{/conteudos}, \caminho{/regras} & Científico (aprova), Admin (opera) & nível de evidência obrigatório \\
+\addlinespace[3pt]
+\caminho{/assistencial/casos} & Profissional assistencial & acesso justificado, temporário e auditado \\
+\addlinespace[3pt]
+\caminho{/empresa/painel} & Empresa contratante & somente agregados protegidos (ADR-0009) \\
+\addlinespace[3pt]
+\caminho{/auditoria}, \caminho{/consentimentos} & Admin (escopo limitado), DPO & sem conteúdo sensível \\
+\addlinespace[3pt]
+\caminho{/titular/solicitacoes} & Admin/DPO & fluxos de direitos do titular \\
+\end{xltabular}
+
+\section{Migração dos protótipos}
+\begin{itemize}
+\item \textbf{O que se preserva:} as etapas, os textos funcionais e as validações de usabilidade do cadastro de empresa, além da divisão do diagnóstico em blocos com possibilidade de retomada.
+\item \textbf{O que se substitui:} todo uso de \texttt{localStorage}, que hoje guarda CPF, telefone, diagnóstico, Epworth, contatos e logotipo. Os rascunhos passam a ficar no servidor, com prazo de validade. A busca de CNPJ, hoje simulada, vai para o backend, e o envio local vira uma chamada de API validada no servidor. O logotipo inserido como data URL via \texttt{innerHTML}, que abre espaço para ataques XSS, dá lugar a um envio privado em que a imagem é recodificada.
+\item \textbf{O que não migra sem decisão:} a coleta de CPF, diagnóstico prévio, medicações e gênero (CONF-04 e CONF-05), a faixa \enquote{menos de 18 anos} (CONF-11) e a Epworth parafraseada (CONF-06).
+\item \textbf{Código de moldura:} as linhas 1 a 1031 dos dois arquivos HTML pertencem à ferramenta que gerou os protótipos e não vão para o React.
+\end{itemize}
+
+\section{Restrições de armazenamento no navegador}
+Tudo o que fica em \texttt{localStorage} ou \texttt{sessionStorage} pode ser lido por qualquer script da página. Por isso é proibido guardar ali tokens, CPF, telefone, respostas, consentimentos ou qualquer outro dado pessoal. Apenas preferências de interface sem caráter pessoal, como o tema, podem ficar no navegador.
+
+\section{Acessibilidade}
+Todo controle tem um rótulo associado, e os grupos usam \texttt{fieldset} e \texttt{legend}. As mensagens de erro são ligadas aos campos por \texttt{aria-describedby}, o foco é conduzido de uma etapa para a outra e toda a navegação funciona pelo teclado. O contraste mínimo é de 4,5:1 (as notas do protótipo ficam em torno de 2,7:1, PROT-D-11). A verificação combina testes automáticos com axe e conferência manual com leitor de tela.

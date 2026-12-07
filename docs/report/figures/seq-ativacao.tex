@@ -1,0 +1,18 @@
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[msg/.style={rotulo,above,inner sep=1.5pt}]
+\foreach \x/\n in {0/Colaborador,6.4/Bot MIA,12.8/INTEGRA API}{
+  \node[interno] at (\x,0) {\n};
+  \draw[dashed,black!45] (\x,-0.5) -- (\x,-9);}
+\draw[seta]    (0,-1.1)    -- node[msg]{mensagem inicial} (6.4,-1.1);
+\draw[seta]    (6.4,-1.8)  -- node[msg]{POST /participants/resolve} (12.8,-1.8);
+\draw[retorno] (12.8,-2.5) -- node[msg]{participant\_ref + estado mínimo} (6.4,-2.5);
+\draw[seta]    (6.4,-3.2)  -- node[msg]{GET /consents/status} (12.8,-3.2);
+\draw[retorno] (12.8,-3.9) -- node[msg]{aviso vigente (versão)} (6.4,-3.9);
+\draw[seta]    (6.4,-4.8)  -- node[msg]{finalidade, privacidade, voluntariedade} (0,-4.8);
+\draw[seta]    (0,-5.5)    -- node[msg]{\enquote{aceito}} (6.4,-5.5);
+\draw[seta]    (6.4,-6.4)  -- node[msg]{POST /consents + Idempotency-Key} (12.8,-6.4);
+\draw[retorno] (12.8,-7.1) -- node[msg]{201 registrado} (6.4,-7.1);
+\draw[seta]    (6.4,-7.8)  -- node[msg]{GET /journey} (12.8,-7.8);
+\draw[retorno] (12.8,-8.5) -- node[msg]{próximo passo: scan} (6.4,-8.5);
+\end{tikzpicture}
+\end{adjustbox}

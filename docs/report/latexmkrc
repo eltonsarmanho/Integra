@@ -1,0 +1,11 @@
+$pdf_mode = 4;            # LuaLaTeX
+$lualatex = 'lualatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
+$bibtex_use = 2;          # biber
+$out_dir = 'output';
+add_cus_dep('glo', 'gls', 0, 'makeglossaries_run');
+add_cus_dep('acn', 'acr', 0, 'makeglossaries_run');
+sub makeglossaries_run {
+  my ($base_name, $path) = fileparse($_[0]);
+  pushd $path; my $r = system "makeglossaries '$base_name'"; popd; return $r;
+}
+push @generated_exts, qw(glo gls glg acn acr alg ist run.xml bbl bcf);

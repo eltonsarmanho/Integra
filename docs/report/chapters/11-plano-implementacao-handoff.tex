@@ -1,0 +1,65 @@
+\chapter{Plano de Implementação e Handoff}\label{cap:plano}
+
+\section{Fases}
+A implementação é dividida em fases com um critério de saída verificável. Uma fase só começa quando aquelas de que ela depende estão concluídas.
+
+\begin{xltabular}{\linewidth}{@{}L{2.6cm}YL{2.4cm}L{2.6cm}@{}}
+\caption{Fases, entregas e dependências}\label{tab:fases}\\
+\toprule \textbf{Fase} & \textbf{Entregas} & \textbf{Depende de} & \textbf{Critério de saída} \\ \midrule\endfirsthead
+\toprule \textbf{Fase} & \textbf{Entregas} & \textbf{Depende de} & \textbf{Critério de saída} \\ \midrule\endhead
+\bottomrule\endlastfoot
+F0 Documentação & auditoria, requisitos, TDD-000..003, ADRs, OpenAPI DRAFT, relatório, handoff & --- & este relatório IN\_REVIEW \\
+\addlinespace[3pt]
+F1 Aprovação & revisão humana, respostas às questões bloqueadoras e congelamento da documentação de base & F0 & TDDs APPROVED \\
+\addlinespace[3pt]
+F2 Fundação & repositório, CI (lint, tipos, testes, LaTeX, OpenAPI), Compose, stack na VM, hardening & F1 & CI verde \\
+\addlinespace[3pt]
+F3 Dados & schema PostgreSQL + Alembic + migration tests + RLS + seeds sintéticos & F2 & testes de integridade verdes \\
+\addlinespace[3pt]
+F4 IAM / Tenancy / Consent & autenticação admin + MFA, permissões, consentimento, cofre & F3 & testes negativos verdes \\
+\addlinespace[3pt]
+F5 Domínio & Organizations, Campaigns, Participants, Assessments, Check-ins & F4 & critérios de aceite RF-01..07 \\
+\addlinespace[3pt]
+F6 Integration API & rotas WhatsApp, idempotência, rate limit, contract tests, sandbox & F4 (paralelo a F5) & handoff entregue \\
+\addlinespace[3pt]
+F7 Restante + Frontend & Content, Experiments, Safety, Insights, painel React & F5 & E2E verdes \\
+\addlinespace[3pt]
+F8 Hardening & observabilidade, segurança, backup/restore, release & F7 & checklist de produção \\
+\end{xltabular}
+
+\section{Papéis}
+O desenvolvedor da plataforma responde por backend, frontend, banco, infraestrutura e documentação. O desenvolvedor do WhatsApp cuida do bot, dos templates, do provedor de mensagens, de um eventual modelo de linguagem e dos testes de contrato do lado consumidor. A gestão do INTEGRA define escopo e calendário. O responsável científico aprova instrumentos, regras e conteúdos. O DPO e a área jurídica decidem bases legais, avisos, retenção e RIPD.
+
+\section{Pacote de handoff ao desenvolvedor WhatsApp}
+\begin{xltabular}{\linewidth}{@{}L{5.4cm}YL{2.6cm}@{}}
+\caption{Itens do handoff e estado}\label{tab:handoff}\\
+\toprule \textbf{Item} & \textbf{Local} & \textbf{Estado} \\ \midrule\endfirsthead
+\toprule \textbf{Item} & \textbf{Local} & \textbf{Estado} \\ \midrule\endhead
+\bottomrule\endlastfoot
+Relatório (PDF + fontes) & \caminho{docs/report/} & IN\_REVIEW \\
+\addlinespace[3pt]
+TDD da integração & \caminho{docs/technical-design-docs/TDD-002-WHATSAPP-INTEGRATION.md} & IN\_REVIEW \\
+\addlinespace[3pt]
+Contrato OpenAPI & \caminho{docs/api/openapi.yaml} & DRAFT \\
+\addlinespace[3pt]
+Guia normativo & \caminho{docs/api/WHATSAPP_INTEGRATION_CONTRACT.md} & IN\_REVIEW \\
+\addlinespace[3pt]
+Quickstart & \caminho{docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md} & IN\_REVIEW \\
+\addlinespace[3pt]
+Exemplos curl/Python e \texttt{.env.example} & \caminho{docs/api/examples/} & pronto (contra mock) \\
+\addlinespace[3pt]
+Sandbox & mock Prism gerado do OpenAPI & simulado \\
+\addlinespace[3pt]
+Credenciais de desenvolvimento & canal seguro, por pessoa & pendente (F6) \\
+\addlinespace[3pt]
+Contract tests compartilhados & suíte Schemathesis & pendente (F6) \\
+\addlinespace[3pt]
+Backend real em staging & stack \texttt{integra-staging} & pendente (F6) \\
+\end{xltabular}
+
+\begin{pendencia}[Decisões que ainda impedem a integração real]
+OQ-WA-01 (provedor WhatsApp e hospedagem do bot), OQ-WA-02 (polling ou webhook), OQ-LGPD-02 e OQ-LGPD-08 (base legal e uso de LLM), OQ-SCI-01/02/06 (catálogos do Scan, da Epworth e dos check-ins).
+\end{pendencia}
+
+\section{Processo de mudança de contrato}
+Um contrato entre duas equipes só funciona se ninguém o altera sozinho. Isso vale para endpoints, campos, enums, escopos, significados e códigos de erro. Quem precisa mudar algo abre uma solicitação, o impacto é analisado (TDD-002, OpenAPI, relatório e changelog), avalia-se a compatibilidade e, com a aprovação dos dois desenvolvedores e do Tech Lead, a nova versão é implementada e publicada. Mudanças que apenas acrescentam ficam em \texttt{/v1}. Mudanças incompatíveis vão para \texttt{/v2}, e as duas versões convivem por um período.

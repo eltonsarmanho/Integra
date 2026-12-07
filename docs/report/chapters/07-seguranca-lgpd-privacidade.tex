@@ -1,0 +1,54 @@
+\chapter{Segurança, LGPD e Privacidade}\label{cap:lgpd}
+
+Dados sobre sono, humor e fadiga revelam muito sobre uma pessoa, e aqui quem convida para o programa é o próprio empregador. Este capítulo descreve como o sistema limita o que coleta, quem pode ver o quê e o que acontece quando alguém pede para sair. As fontes são o \caminho{docs/technical-design-docs/TDD-003-IDENTITY-CONSENT-LGPD.md} e as pastas \caminho{docs/privacy/} e \caminho{docs/security/}. Como referências verificáveis usamos o OWASP ASVS~5.0, com nível 2 como meta~\cite{owasp-asvs5}, e a lista OWASP API Security Top~10 de 2023~\cite{owasp-api-2023}.
+
+\begin{pendencia}[Limite deste capítulo]
+Medidas técnicas, sozinhas, não garantem conformidade com a \gls{lgpd}~\cite{lgpd}. A base legal (art.~11), os papéis de controlador e operador, os prazos de retenção, a comunicação de incidentes e a aceitação dos riscos que restam são decisões do controlador, do \gls{dpo} e da assessoria jurídica (OQ-LGPD-01 a 17). Tudo o que aparece como \enquote{proposta} ou \enquote{a validar} ainda não foi decidido.
+\end{pendencia}
+
+\section{Classificação e minimização}
+A LGPD dá proteção reforçada aos dados sensíveis, entre eles os de saúde. O programa trata informações sobre sono, sonolência, humor, fadiga e cognição, além de sinais que podem ter relação com a saúde, e considera todas elas sensíveis ou potencialmente sensíveis. A defesa mais eficaz é não coletar o que não é necessário. A proposta de minimização para o MVP é:
+\begin{itemize}
+\item não coletar CPF, diagnóstico prévio, medicações, gênero nem texto livre desnecessário,
+\item considerar inelegíveis as pessoas com menos de 18 anos, e
+\item usar o telefone apenas para contato e para localizar o participante, por meio de HMAC.
+\end{itemize}
+As três propostas ainda dependem das questões OQ-LGPD-03, OQ-LGPD-05 e OQ-SCI-03.
+
+\section{Identidade e acesso}
+\begin{itemize}
+\item \textbf{Pessoas:} a senha, com pelo menos 15 caracteres, é conferida contra uma lista offline de senhas vazadas e armazenada com Argon2id~\cite{rfc9106}, usando $m=64$~MiB, $t=3$ e $p=1$ (o mínimo aceito é $m=19$~MiB e $t=2$). O código temporário \gls{totp}~\cite{rfc6238} é obrigatório para todos os perfis do painel (CONF-18), e cada conta recebe 10 códigos de recuperação.
+\item \textbf{Sessões:} o cookie usa o prefixo \texttt{\_\_Host-}, é HttpOnly e SameSite=Strict. A sessão expira após 15~minutos sem uso (30 para o perfil Empresa) e dura no máximo 8~horas. A proteção CSRF é vinculada à sessão e confere o cabeçalho \texttt{Origin}. Ações críticas pedem nova autenticação, válida por até 5~minutos.
+\item \textbf{Tentativas de acesso:} a partir de 5 falhas, a espera entre tentativas aumenta. Com 10 falhas em 15~minutos, a conta fica bloqueada por 15~minutos.
+\item \textbf{Bot:} autentica-se por OAuth2 client credentials com escopos \texttt{wa.*}. O segredo é armazenado como hash Argon2id, o token vale 10~minutos e, na rotação, o segredo antigo e o novo convivem por 24~horas.
+\item \textbf{Autorização:} o papel do usuário (\gls{rbac}) não basta. Toda consulta confere também o objeto pedido e a empresa, e a \gls{rls} repete essa checagem no banco. A matriz completa está no Apêndice~\ref{ap:permissoes}.
+\item \textbf{Acesso assistencial:} é concedido por caso e por tempo limitado (24~horas por padrão, no máximo 72). Em emergência existe a \enquote{quebra de vidro}, que dura 1~hora, exige justificativa e nova autenticação e avisa o DPO na mesma hora.
+\end{itemize}
+
+\section{Consentimento, pseudonimização e cofre}
+O consentimento é registrado para cada finalidade, com a versão do aviso, o canal, a origem e a evidência, em um registro que só aceita acréscimos (ADR-0010). Sem consentimento válido não há coleta, e a revogação interrompe novas operações imediatamente.
+
+Os identificadores ficam em um cofre separado (ADR-0006). Cada participante tem uma chave de dados própria, usada em AES-256-GCM e protegida por uma chave mestra (KEK) guardada como Docker secret, com cópia offline sob a custódia de duas pessoas. Para encontrar um telefone sem decifrar o cofre, o sistema compara um HMAC, um resumo calculado com chave secreta. Há uma chave para cada finalidade, com versões, e durante a troca de chave a busca considera a antiga e a nova. \textbf{Pseudonimizar não é anonimizar:} dados pseudonimizados continuam sendo dados pessoais.
+
+\section{Agregados}
+Um indicador calculado sobre poucas pessoas pode revelar quem respondeu o quê. Por isso o sistema só mostra um número quando o grupo tem pelo menos $k$ participantes: o padrão é 10 e nunca menos que 5. Também há supressão complementar, que oculta outras células quando elas permitiriam descobrir a oculta por subtração. Os resultados são fotografias imutáveis, recortadas por um único critério de cada vez, e a comparação entre o início e o fim do programa exige pelo menos $k$ participantes nos dois momentos. O TDD-003 apresenta sete exemplos fictícios de ataque por diferença e a defesa contra cada um.
+
+\section{Auditoria, logs e LLM}
+A trilha de auditoria registra quem fez o quê, quando e em qual escopo, sem guardar conteúdo sensível. Ela só aceita acréscimos, cada registro é encadeado ao anterior por hash e uma âncora diária é guardada fora do sistema (OQ-SEC-06), o que permite detectar adulterações. Os logs técnicos gravam somente os campos de uma lista permitida. Nenhum dado de saúde ou identificador é enviado a um provedor de inteligência artificial sem avaliação específica, contrato e base legal (OQ-LGPD-08).
+
+\section{Testes negativos obrigatórios}
+Um teste negativo verifica se o sistema recusa o que deve recusar. O TDD-003 define 24 deles (NT-01 a NT-24), que cobrem o acesso a dados de outra empresa (BOLA/IDOR), a coleta sem consentimento, o comportamento após revogação ou pausa, os ataques a agregados, o acesso assistencial sem concessão, a enumeração de telefones e a limpeza dos logs.
+
+\begin{landscape}
+\section{Inventário de dados}
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/data-inventory}}
+\end{landscape}
+
+\section{Retenção e eliminação (proposta)}
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/retention}}
+
+\section{RIPD: minuta técnica}
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/ripd}}
+
+\section{Modelo de ameaças}
+{\footnotesize\setlength{\tabcolsep}{3pt}\input{generated/threat-model}}

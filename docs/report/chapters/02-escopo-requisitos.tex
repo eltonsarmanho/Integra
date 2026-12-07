@@ -1,0 +1,53 @@
+\chapter{Escopo e Requisitos}\label{cap:requisitos}
+
+Os requisitos oficiais estão em \caminho{docs/requirements/requirements-catalog.md}. Aqui apresentamos um resumo do escopo e dos identificadores. Os critérios de aceite completos ficam no catálogo, e o Apêndice~\ref{ap:rastreabilidade} mostra onde cada requisito será implementado e testado.
+
+\section{Escopo do MVP (Etapa A)}
+O MVP (produto mínimo viável) inclui o canal WhatsApp por meio de um bot externo, a entrada com consentimento, o Scan Sono, a Escala de Epworth (somente após aprovação científica e de licença), os check-ins, os hábitos prioritários, os conteúdos e estratégias, os experimentos de 7 dias, uma devolutiva individual básica, a reavaliação final (T1), o painel agregado da empresa, o painel administrativo e a auditoria.
+
+\section{Requisitos funcionais}
+\begin{xltabular}{\linewidth}{@{}L{1.8cm}YL{1.9cm}L{4cm}@{}}
+\caption{Requisitos funcionais (síntese)}\label{tab:rf}\\
+\toprule \textbf{ID} & \textbf{Requisito} & \textbf{US} & \textbf{Módulo} \\ \midrule\endfirsthead
+\toprule \textbf{ID} & \textbf{Requisito} & \textbf{US} & \textbf{Módulo} \\ \midrule\endhead
+\bottomrule\endlastfoot
+RF-01 & Ativação voluntária e privacidade & US1.1 & Privacy \& Consent \\
+\addlinespace[3pt]
+RF-02 & Preferências, frequência, pausa & US1.2 & Participants \\
+\addlinespace[3pt]
+RF-03 & Scan modular com retomada & US2.1 & Assessments \\
+\addlinespace[3pt]
+RF-04 & Epworth autorizada (T0/T1) & US2.2 & Assessments \\
+\addlinespace[3pt]
+RF-05 & Check-in matinal & US3.1 & Check-ins \\
+\addlinespace[3pt]
+RF-06 & Check-in diurno opcional & US3.2 & Check-ins \\
+\addlinespace[3pt]
+RF-07 & Hábitos e contexto (noturno) & US3.3 & Check-ins \\
+\addlinespace[3pt]
+RF-08 & Biblioteca de estratégias & US4.1 & Content \\
+\addlinespace[3pt]
+RF-09 & Experimento de 7 dias & US5.1/5.2 & Experiments \\
+\addlinespace[3pt]
+RF-10 & Personalização com explicação & US4.2 & Content (regras) \\
+\addlinespace[3pt]
+RF-11 & Panorama individual & US6.1 & Insights \\
+\addlinespace[3pt]
+RF-12 & Reavaliação T1 & US6.2 & Assessments \\
+\addlinespace[3pt]
+RF-13 & Painel corporativo agregado & US7.1 & Insights \\
+\addlinespace[3pt]
+RF-14 & Orientação para atendimento e limites da IA & US8.1/8.2 & Safety, Integration \\
+\addlinespace[3pt]
+RF-15 & Painel administrativo e auditoria & US7.2 & Identity \& Access, Audit \\
+\addlinespace[3pt]
+RF-ORG & Cadastro de empresa (protótipo) & --- & Organizations \\
+\addlinespace[3pt]
+RF-16/17 & Tendências avançadas e wearables & --- & Fora do MVP \\
+\end{xltabular}
+
+\section{Requisitos não funcionais e de segurança}
+Os requisitos não funcionais (RNF-01 a RNF-10) descrevem qualidades do sistema: integração, separação dos dados ao longo do tempo, estados de resposta, \gls{dataref}, acessibilidade segundo a WCAG~2.2, nível AA~\cite{wcag22}, custo, eventos de uso, disponibilidade, desempenho e facilidade de manutenção. Os requisitos de segurança (RS-01 a RS-17) funcionam como travas. Eles cobrem o consentimento como condição de coleta, o cofre de identidade, o isolamento entre empresas, os agregados, a autenticação do bot, a idempotência, os logs sem dados pessoais, a \gls{mfa}, o limite de requisições, o envio seguro de arquivos, a proteção contra enumeração, a auditoria, os backups, o uso de modelos de linguagem, o acesso assistencial e a elegibilidade a partir de 18 anos.
+
+\section{Cobertura das dimensões do Scan}
+O PRD pede que o Scan cubra 15 dimensões principais e 6 complementares (US2.1). As perguntas do SQL atual alcançam apenas 13 delas, total ou parcialmente. Ficam sem nenhuma pergunta a \textbf{fadiga, a produtividade percebida, o apetite, a atividade física, os hábitos noturnos e a relação entre sono e segurança} ao dirigir ou operar equipamentos (CONF-07). Esta última lacuna é a mais grave, porque as regras do módulo Safety dependem dessa informação.

@@ -1,0 +1,21 @@
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}
+\node[externo] (bot)     at (0,0)       {Bot WhatsApp\\(externo)};
+\node[interno] (traefik) at (4.8,0)     {Traefik existente\\TLS 80/443};
+\node[interno] (web)     at (9,1.3)     {integra-web\\React estático};
+\node[interno] (api)     at (9,-0.7)    {integra-api\\FastAPI (monólito)};
+\node[banco]   (db)      at (13.6,-0.7) {integra-db\\PostgreSQL 18};
+\node[interno] (jobs)    at (9,-2.7)    {integra-jobs\\agendador};
+\node[externo] (bkp)     at (13.6,-4.9) {Backup cifrado\\externo};
+\begin{scope}[on background layer]
+\node[limite,fit=(traefik)(web)(db)(jobs)] (vm) {};
+\end{scope}
+\node[nomelimite,anchor=south west] at (vm.north west) {VM (Docker)};
+\draw[seta] (bot) -- node[sobre,pos=0.42,above]{HTTPS} (traefik);
+\draw[seta] (traefik.east) -- (web.west);
+\draw[seta] (traefik.east) -- (api.west);
+\draw[seta] (api) -- node[rotulo,above]{SQL} (db);
+\draw[seta] (jobs.east) -| ([xshift=-5mm]db.south);
+\draw[retorno] ([xshift=5mm]db.south) -- ([xshift=5mm]bkp.north);
+\end{tikzpicture}
+\end{adjustbox}

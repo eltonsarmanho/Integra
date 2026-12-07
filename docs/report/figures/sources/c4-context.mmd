@@ -1,0 +1,13 @@
+C4Context
+  title INTEGRA Sono - Contexto
+  Person(colab, "Colaborador")
+  Person(admin, "Admin / Científico / Assistencial")
+  Person(gestor, "Gestor da empresa")
+  System_Ext(wa, "WhatsApp Business Platform")
+  System_Ext(bot, "Bot MIA (2º desenvolvedor)")
+  System(integra, "Plataforma INTEGRA Sono")
+  Rel(colab, wa, "mensagens")
+  Rel(wa, bot, "webhooks do provedor")
+  Rel(bot, integra, "Integration API v1 / OAuth2")
+  Rel(admin, integra, "painel web, MFA")
+  Rel(gestor, integra, "agregados")

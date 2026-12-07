@@ -1,0 +1,87 @@
+\chapter{Arquitetura da Solução}\label{cap:arquitetura}
+
+Arquitetura é o conjunto de decisões que custam caro para mudar depois. Este capítulo mostra quais foram essas decisões e por que foram tomadas. As fontes são \caminho{docs/technical-design-docs/TDD-000-ARCHITECTURE.md} e os registros de decisão em \caminho{docs/architecture/decisions/} (ADRs~\cite{nygard-adr}). Os diagramas seguem o modelo C4~\cite{c4model}, que descreve o sistema em níveis de detalhe crescentes.
+
+\section{Alternativas e decisão}
+\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Matriz de decisão arquitetural (notas de 1 a 5, pesos em \%)}\label{tab:matriz-arq}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+\textbf{Critério} & \textbf{Peso} & \textbf{Camadas} & \textbf{Modular} & \textbf{Microsserviços} & \textbf{Event-driven} \\ \midrule
+Tamanho/maturidade do MVP & 15 & 4 & \textbf{5} & 1 & 2 \\
+Implantação e observabilidade & 15 & 5 & \textbf{5} & 1 & 2 \\
+Transações e consistência & 15 & 5 & \textbf{5} & 2 & 2 \\
+Time reduzido, 2 frentes & 10 & 4 & \textbf{5} & 2 & 2 \\
+WhatsApp desacoplado & 10 & 3 & \textbf{5} & 5 & 5 \\
+Segurança, LGPD, superfície & 15 & 3 & \textbf{5} & 2 & 3 \\
+Custo na VM & 10 & 5 & \textbf{5} & 1 & 2 \\
+Evolução para serviços & 10 & 2 & \textbf{4} & 5 & 4 \\ \midrule
+\textbf{Total ponderado} & 100 & 3,95 & \textbf{4,90} & 2,20 & 2,65 \\ \bottomrule
+\end{tabular}
+\fonte{ADR-0001.}
+\end{table}
+
+\begin{decisao}[ADR-0001: Monólito modular com Ports \& Adapters]
+A plataforma é um único processo de API acompanhado de um frontend estático. Por dentro, ela se divide em módulos organizados nas camadas \texttt{domain}, \texttt{application} e \texttt{adapters}, e um módulo só fala com outro por meio da fachada de aplicação~\cite{cockburn-hexagonal}. Assim as regras de negócio não dependem de banco nem de framework. Eventos de domínio gravados em uma \gls{outbox} complementam esse desenho sem substituí-lo. Se um dia for preciso separar algum serviço, a Integration API é a primeira candidata.
+\end{decisao}
+
+\section{Contexto (C4 nível 1)}
+\begin{figure}[H]\centering
+\input{figures/c4-contexto}
+\caption{Diagrama de contexto}\label{fig:c4-contexto}
+\fonte{TDD-000.}
+\end{figure}
+
+\section{Containers (C4 nível 2)}
+\begin{figure}[H]\centering
+\input{figures/c4-containers}
+\caption{Diagrama de containers}\label{fig:c4-containers}
+\fonte{TDD-000 e ADR-0003.}
+\end{figure}
+
+Repare que o banco de dados não abre porta para fora. A API é o único processo com permissão para escrever nele, usando o papel \texttt{integra\_app}, que não é superusuário e não pode contornar as políticas de acesso por linha (BYPASSRLS). O Traefik, já instalado na VM, é reaproveitado para receber as conexões seguras.
+
+\section{Componentes (C4 nível 3): módulos}
+\begin{xltabular}{\linewidth}{@{}L{3.3cm}YL{4.6cm}@{}}
+\caption{Módulos do monólito, responsabilidades e dependências permitidas}\label{tab:modulos}\\
+\toprule \textbf{Módulo} & \textbf{Responsabilidade} & \textbf{Pode depender de} \\ \midrule\endfirsthead
+\toprule \textbf{Módulo} & \textbf{Responsabilidade} & \textbf{Pode depender de} \\ \midrule\endhead
+\bottomrule\endlastfoot
+Identity \& Access & usuários administrativos, sessão, MFA, papéis, clients de serviço & Audit \\
+\addlinespace[3pt]
+Organizations & empresa, setores, contatos, logo, aceites contratuais & Audit \\
+\addlinespace[3pt]
+Campaigns & ciclos, configuração do piloto, matrícula, convites & Organizations, Participants \\
+\addlinespace[3pt]
+Participants & \gls{participantref}, preferências, estado, cofre de identidade & Privacy \\
+\addlinespace[3pt]
+Privacy \& Consent & avisos versionados, eventos de consentimento, direitos do titular & Participants \\
+\addlinespace[3pt]
+Assessments & instrumentos versionados, T0/T1, respostas, Epworth & Privacy (gate), Campaigns \\
+\addlinespace[3pt]
+Check-ins & catálogo, agenda, check-ins, \gls{dataref} & Privacy, Participants \\
+\addlinespace[3pt]
+Content & conteúdos aprovados e regras de personalização & --- \\
+\addlinespace[3pt]
+Experiments & experimentos de 7 dias & Content, Privacy \\
+\addlinespace[3pt]
+Safety \& Referrals & regras aprovadas, eventos, encaminhamentos (restrito) & Privacy \\
+\addlinespace[3pt]
+Insights & panorama individual, indicadores agregados & ports de leitura \\
+\addlinespace[3pt]
+Integration API & router WhatsApp, idempotência, rate limit & fachadas dos módulos \\
+\addlinespace[3pt]
+Audit \& Observability & trilha append-only, eventos técnicos & --- \\
+\end{xltabular}
+
+\section{Fluxo principal: ativação e consentimento}
+\begin{figure}[H]\centering
+\input{figures/seq-ativacao}
+\caption{Sequência de ativação e consentimento}\label{fig:seq-ativacao}
+\fonte{TDD-002.}
+\end{figure}
+
+A ordem das mensagens na figura importa. Enquanto não houver consentimento, qualquer tentativa de gravar dados pessoais ou de saúde é recusada com o erro 403 \texttt{consent\_required}. Se o participante estiver em pausa, as operações de coleta retornam 409 \texttt{participant\_paused}. Já a operação \texttt{resolve} responde no mesmo formato para telefones elegíveis e não elegíveis, de modo que ninguém consiga descobrir quem participa testando números (anti-enumeração, RS-12).
+
+\section{Evolução}
+O desenho deixa três caminhos abertos para o futuro. Webhooks assinados podem substituir a consulta periódica quando ela deixar de ser suficiente (ADR-0005). Um provedor de identidade (OIDC) e um banco gerenciado entram quando o sistema for para produção. A Integration API pode virar um serviço separado sem que o contrato mude.

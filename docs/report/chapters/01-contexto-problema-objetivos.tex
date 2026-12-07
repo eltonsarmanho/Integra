@@ -1,0 +1,32 @@
+\chapter{Contexto, Problema e Objetivos}\label{cap:contexto}
+
+\section{Contexto}
+O INTEGRA Digital estende para o ambiente digital a ação educativa que o Programa INTEGRA já realiza presencialmente nas empresas. O tema da primeira fase é \enquote{Sono, Recuperação e Desempenho no Trabalho}~\cite{escopo-integra}. O participante interage principalmente pelo WhatsApp, enquanto uma plataforma web administrativa cuida de campanhas, conteúdos, registros, acompanhamento autorizado e indicadores agregados.
+
+A jornada prevista no PRD (§3) tem cinco momentos: a entrada com consentimento (dia 0), o INTEGRA Scan Sono (dias 1 a 3), o INTEGRA Edu (semanas 1 e 2), o INTEGRA Care (semanas 2 e 3) e o INTEGRA Impact (semana 4). Uma regra vale para todos eles: a jornada continua funcionando quando a pessoa não responde em um dia. Ausências não são penalizadas e as mensagens não podem gerar culpa.
+
+\section{Problema}
+\begin{enumerate}
+\item Se não houver um backend como fonte de verdade, o bot do WhatsApp terá de repetir por conta própria as regras de consentimento, elegibilidade, catálogo e jornada.
+\item O modelo de dados inicial mistura identidade, consentimento e respostas de saúde (SQL-C01 a C03), o que inviabiliza o uso com dados reais.
+\item Os protótipos guardam dados sensíveis no navegador e não têm servidor (PROT-D-01).
+\item Dois desenvolvedores precisam trabalhar em paralelo, o que exige um contrato estável e que possa ser testado.
+\end{enumerate}
+
+\section{Objetivos}
+\begin{itemize}
+\item Entregar uma plataforma segura, testável e extensível que atenda aos requisitos essenciais do PRD (RF-01 a RF-15).
+\item Dar ao desenvolvedor do WhatsApp um contrato versionado, um ambiente de simulação e testes de contrato, para que ele trabalhe sem depender do andamento do backend.
+\item Tratar a \gls{lgpd} como requisito de arquitetura desde o início. Isso significa coletar o mínimo, separar os identificadores, registrar o consentimento de forma verificável, isolar as empresas entre si e proteger os agregados.
+\end{itemize}
+
+\section{Não objetivos}
+Delimitar o que o sistema \emph{não} faz é tão importante quanto descrever o que ele faz. A plataforma não diagnostica distúrbios do sono, não prescreve tratamentos, não monitora a produtividade de indivíduos, não promete melhora causada pelo programa, não cria rankings e não integra dispositivos vestíveis (PRD §2.3). A implementação do bot também fica fora do escopo, pois é responsabilidade do segundo desenvolvedor.
+
+\section{Premissas e restrições}
+\begin{itemize}
+\item O backend é escrito em Python, o frontend em React com TypeScript e o banco é PostgreSQL.
+\item A VM de destino é compartilhada com outros serviços (Easypanel, Traefik e n8n) e tem recursos modestos, com 1 vCPU e 3,8~GiB de RAM (\caminho{docs/audit/VM_INVENTORY.md}).
+\item Nenhum dado real é usado em desenvolvimento, testes, demonstrações ou neste documento.
+\item Decisões jurídicas, científicas e de produto que continuam em aberto estão registradas em \caminho{docs/decisions/OPEN_QUESTIONS.md}. A equipe técnica não as resolve por conta própria.
+\end{itemize}

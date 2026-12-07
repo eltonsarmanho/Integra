@@ -1,0 +1,62 @@
+\chapter{Riscos, Decisões e Pendências}\label{cap:riscos}
+
+\section{Riscos principais}
+\begin{xltabular}{\linewidth}{@{}L{5.4cm}L{1.4cm}L{1.4cm}Y@{}}
+\caption{Riscos, impacto, probabilidade e mitigação}\label{tab:riscos}\\
+\toprule \textbf{Risco} & \textbf{Impacto} & \textbf{Prob.} & \textbf{Mitigação} \\ \midrule\endfirsthead
+\toprule \textbf{Risco} & \textbf{Impacto} & \textbf{Prob.} & \textbf{Mitigação} \\ \midrule\endhead
+\bottomrule\endlastfoot
+Atraso nas decisões jurídicas (base legal, retenção, controlador) & Alto & Alta & Desenvolver só com dados sintéticos e exigir o RIPD antes de usar dados reais \\
+\addlinespace[3pt]
+Licença ou versão da Epworth não aprovada & Alto & Média & Itens desabilitados por feature flag \\
+\addlinespace[3pt]
+Divergência entre bot e backend & Alto & Média & OpenAPI como fonte, contract tests, mock \\
+\addlinespace[3pt]
+Reidentificação nos agregados & Alto & Média & ADR-0009, testes de ataque por diferença \\
+\addlinespace[3pt]
+VM compartilhada e pequena & Médio & Média & Isolamento, limites, hardening, plano de host dedicado \\
+\addlinespace[3pt]
+Credencial da VM exposta em texto (já mitigado no workspace) & Alto & Média & Rotacionar a senha de root e desabilitar o login por senha \\
+\addlinespace[3pt]
+Vazamento por logs ou LLM & Alto & Baixa & Ocultação testada nos logs e proibição de dados de saúde no LLM sem aprovação \\
+\addlinespace[3pt]
+Crescimento de escopo & Médio & Alta & Gate documental e critérios de aceite por fase \\
+\end{xltabular}
+
+\section{Conflitos entre fontes}
+Os documentos de origem se contradizem em alguns pontos, registrados como CONF-01 a CONF-21 em \caminho{docs/decisions/CONFLICTS.md}. Os mais relevantes são o momento do consentimento (CONF-02), a necessidade do CPF (CONF-04), a coleta de diagnóstico, medicação e gênero (CONF-05), a Epworth (CONF-06), a cobertura de dimensões (CONF-07), a codificação das perguntas (CONF-14) e a promessa de um alerta que não tem regra correspondente (CONF-15).
+
+\section{Decisões humanas pendentes (bloqueadoras)}
+\begin{xltabular}{\linewidth}{@{}L{2.2cm}YL{3.6cm}@{}}
+\caption{Questões bloqueadoras}\label{tab:oq}\\
+\toprule \textbf{ID} & \textbf{Questão} & \textbf{Responsável} \\ \midrule\endfirsthead
+\toprule \textbf{ID} & \textbf{Questão} & \textbf{Responsável} \\ \midrule\endhead
+\bottomrule\endlastfoot
+OQ-GOV-01 & Nomear revisores e aprovadores & Gestão INTEGRA \\
+\addlinespace[3pt]
+OQ-LGPD-01 & Papéis de controlador e operador & Jurídico/DPO \\
+\addlinespace[3pt]
+OQ-LGPD-02 & Base legal para dados de saúde & Jurídico/DPO \\
+\addlinespace[3pt]
+OQ-LGPD-03 & Necessidade do CPF & Jurídico + Produto \\
+\addlinespace[3pt]
+OQ-LGPD-05 & Participação de menores de 18 anos & Jurídico \\
+\addlinespace[3pt]
+OQ-LGPD-07 & Efeito da revogação sobre dados já coletados & Jurídico/DPO \\
+\addlinespace[3pt]
+OQ-LGPD-08 & Dados permitidos ao provedor de IA & Jurídico + TI + 2º dev \\
+\addlinespace[3pt]
+OQ-SCI-01 & Epworth: versão validada~\cite{bertolazi2009,johns1991}, licença, faixas & Científico + Jurídico \\
+\addlinespace[3pt]
+OQ-SCI-02/03/06 & Catálogo do Scan, do T1 e dos check-ins, e exclusão de campos sensíveis & Científico \\
+\addlinespace[3pt]
+OQ-SCI-04 & Regras de segurança e encaminhamento & Científico + assistencial \\
+\addlinespace[3pt]
+OQ-PRIV-01 & Limiar $k$ e supressão complementar & Governança/Privacidade \\
+\addlinespace[3pt]
+OQ-WA-01/02 & Provedor WhatsApp, hospedagem do bot, polling ou webhook & 2º dev + TI \\
+\addlinespace[3pt]
+OQ-INF-01/04/06 & Rotação da senha da VM, orquestração, domínio e TLS & Responsável da VM \\
+\end{xltabular}
+
+As questões abaixo não têm resposta técnica e precisam de uma pessoa responsável. A lista completa, com a hipótese de trabalho adotada para cada uma, está em \caminho{docs/decisions/OPEN_QUESTIONS.md}.

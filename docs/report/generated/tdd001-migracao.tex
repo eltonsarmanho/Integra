@@ -1,0 +1,202 @@
+% GERADO de ../../docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{Ordem das revisões
+Alembic}\label{md-171-ordem-das-revisuxf5es-alembic}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0754}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.7711}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1535}}@{}}
+\toprule\noalign{}
+\bfseries Rev. &\bfseries Conteúdo &\bfseries Pré-requisito \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0001 & schemas, \caminho{app.*} (funções, domínio
+\caminho{iana_tz}, collation
+\caminho{ci_ai}), \caminho{REVOKE} em
+\caminho{public}, default privileges & papéis existentes
+(bootstrap) \\
+\addlinespace[3pt]
+0002 & \caminho{iam.*} & 0001 \\
+\addlinespace[3pt]
+0003 & \caminho{org.*} + lookups & 0002
+(\caminho{accepted_by_user_id}) \\
+\addlinespace[3pt]
+0004 & catálogos globais:
+\caminho{privacy.purpose/notice/notice_version/_purpose},
+\caminho{assessment.instrument…display_rule},
+\caminho{checkin.catalog_version…display_rule},
+\caminho{content.theme/content_item/content_version/personalization_rule},
+\caminho{experiment.template},
+\caminho{safety.rule},
+\caminho{insights.indicator_definition} & 0002 \\
+\addlinespace[3pt]
+0005 & \caminho{participant.*},
+\caminho{identity.*},
+\caminho{integration.participant_ref}, funções de
+resolução & 0003 \\
+\addlinespace[3pt]
+0006 & \caminho{campaign.*} & 0003, 0004, 0005 \\
+\addlinespace[3pt]
+0007 & \caminho{privacy.consent_event},
+\caminho{privacy.data_subject_request}, view
+\caminho{v_consent_current} & 0005 \\
+\addlinespace[3pt]
+0008 & \caminho{assessment.assessment…score} & 0006 \\
+\addlinespace[3pt]
+0009 & \caminho{checkin.checkin},
+\caminho{checkin.answer},
+\caminho{checkin.answer_option} & 0006 \\
+\addlinespace[3pt]
+0010 & \caminho{content.delivery},
+\caminho{experiment.experiment},
+\caminho{experiment.daily_log} & 0006 \\
+\addlinespace[3pt]
+0011 & \caminho{safety.safety_event},
+\caminho{safety.referral},
+\caminho{safety.care_access_grant} & 0008, 0009 \\
+\addlinespace[3pt]
+0012 & \caminho{insights.computation_run},
+\caminho{insights.aggregate_indicator}, view
+\caminho{v_company_indicator} & 0006 \\
+\addlinespace[3pt]
+0013 & \caminho{integration.idempotency_key},
+\caminho{outbox_event},
+\caminho{consumer_cursor},
+\caminho{ai_interaction} & 0005 \\
+\addlinespace[3pt]
+0014 & \caminho{audit.audit_event},
+\caminho{audit.analytics_event} & 0001 \\
+\end{longtable}
+}
+
+Regras: cada revisão cria tabela \textbf{já} com RLS, políticas, grants
+e triggers (nunca tabela sem RLS em revisão intermediária), com uma
+revisão por módulo, sem autogenerate cego e com nomes de constraints
+determinísticos (\caminho{pk_},
+\caminho{fk_}, \caminho{uq_},
+\caminho{ck_}, \caminho{ix_}) via
+naming convention do SQLAlchemy.
+
+\section{Seeds idempotentes}\label{md-172-seeds-idempotentes}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3758}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2818}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3425}}@{}}
+\toprule\noalign{}
+\bfseries Seed &\bfseries Quando &\bfseries Mecanismo \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Lookups técnicos (\caminho{iam.role},
+\caminho{org.company_size},
+\caminho{org.activity_sector},
+\caminho{org.communication_channel}) & migration de
+dados na revisão do módulo &
+\caminho{INSERT … ON CONFLICT (code) DO UPDATE} só de
+\caminho{label/ordinal/active} \\
+\addlinespace[3pt]
+\caminho{privacy.purpose} & após \mbox{OQ-LGPD-02} & idem, com
+códigos propostos marcados \caminho{active=false} até
+aprovação \\
+\addlinespace[3pt]
+Catálogos científicos (Scan, ESS, check-ins, conteúdos, regras de
+safety, indicadores) & \textbf{somente após aprovação científica}
+registrada & arquivo versionado (YAML/\allowbreak{}JSON) com
+\caminho{content_sha256}. O comando de carga cria
+versão \caminho{DRAFT} →\allowbreak{} publica. Reexecução com mesmo
+hash = no-op, e hash diferente com versão publicada = erro (força nova
+versão). Datas fixas, nunca \caminho{CURRENT_DATE}
+(\mbox{SQL-M04}) \\
+\addlinespace[3pt]
+Fixtures sintéticas & só dev/\allowbreak{}CI, nunca em produção (guarda por variável
+de ambiente + verificação de
+\caminho{current_database()}) & factories
+determinísticas (seed fixa), prefixo \caminho{SYNTH} \\
+\end{longtable}
+}
+
+\section{\texorpdfstring{Verificação pós-migration (plano do script
+\texttt{scripts/\allowbreak{}db/\allowbreak{}verify\_\allowbreak{}schema})}{Verificação pós-migration (plano do script scripts/db/verify\_schema)}}\label{md-173-verificauxe7uxe3o-puxf3s-migration-plano-do-script-scriptsdbverify_schema}
+
+Consulta o catálogo do PostgreSQL e falha se: (1) tabela com coluna
+\caminho{tenant_id} sem
+\caminho{relrowsecurity} e
+\caminho{relforcerowsecurity} ou sem política, (2) FK
+com \caminho{confdeltype = 'c'} (cascade) fora da
+allowlist, (3) \caminho{integra_app} com
+\caminho{rolbypassrls}/\caminho{rolsuper},
+(4) tabela sem PK, (5) coluna
+\caminho{timestamp without time zone} ou
+\caminho{json}, (6) tabela pai referenciada por FK
+tenant sem \caminho{UNIQUE (id, tenant_id)}, (7) grant
+fora da matriz (UPDATE/DELETE em append-only, qualquer grant de
+\caminho{integra_app} em
+\caminho{identity}/\caminho{safety}),
+(8) tabelas append-only sem trigger
+\caminho{forbid_mutation}, (9) função
+\caminho{SECURITY DEFINER} sem
+\caminho{search_path} fixo ou (10) objeto no schema
+\caminho{public}. Substitui o bloco SELECT do DDL MySQL
+(SQL-B05). Executado no CI, após cada deploy e após cada restore.
+
+\section{Backup e restore}\label{md-174-backup-e-restore}
+
+\begin{itemize}
+\tightlist
+\item
+  Diário: \caminho{pg_dump -Fc} como
+  \caminho{integra_backup} →
+  \caminho{age} (chave pública no servidor, privada fora
+  da VM) → destino externo (OQ-DB-11), com retenção da cópia conforme
+  OQ-LGPD-04.
+\item
+  Globais (papéis, sem senhas) versionados no repositório, não no dump.
+\item
+  Restore mensal automatizado: container PG18 efêmero → criação de
+  papéis → \caminho{pg_restore} → verificador §17.3 →
+  contagens por tabela comparadas ao manifesto do dump → descarte.
+  Resultado registrado (métrica "último restore").
+\item
+  Antes de cada migration em produção: dump extra.
+\end{itemize}
+
+\section{Docker Compose (dev)}\label{md-175-docker-compose-dev}
+
+Serviço \caminho{integra-db}:
+\caminho{postgres:18} por digest, volume nomeado, porta
+só em \caminho{127.0.0.1} (dev) e \textbf{nenhuma} em
+produção, healthcheck \caminho{pg_isready},
+\caminho{POSTGRES_PASSWORD_FILE} via secret, scripts
+de init criam papéis e banco \caminho{integra}, arquivo
+de configuração com os parâmetros de §8/§16 e limites
+\caminho{mem_limit} 768 MB. Serviços
+\caminho{integra-api}/\caminho{integra-jobs}
+dependem de \caminho{integra-db} saudável e rodam
+\caminho{alembic upgrade head} em job separado (não no
+start da API).
+
+\section{Scripts de bootstrap (descritos, não
+escritos)}\label{md-176-scripts-de-bootstrap-descritos-nuxe3o-escritos}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2421}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7579}}@{}}
+\toprule\noalign{}
+\bfseries Script &\bfseries Função \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{scripts/infra/check_environment.sh} & somente
+leitura: verifica Docker/\allowbreak{}Compose, versão, portas livres, existência dos
+secrets necessários (sem imprimir valores), espaço em disco, imagem
+\caminho{postgres:18}. Sai ≠ 0 com lista do que falta \\
+\addlinespace[3pt]
+\caminho{scripts/infra/bootstrap_dev.sh} & idempotente:
+gera secrets aleatórios de dev se ausentes (arquivos 0400 fora do Git),
+sobe \caminho{integra-db}, aguarda saúde, cria papéis,
+roda migrations, verificador e fixtures sintéticas. Nunca roda em host
+com \caminho{INTEGRA_ENV=production} e nunca apaga
+volumes sem flag explícita \\
+\end{longtable}
+}
+

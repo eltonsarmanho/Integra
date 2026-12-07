@@ -1,0 +1,389 @@
+% GERADO de ../../docs/database/DATA_DICTIONARY.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{\texorpdfstring{Entidades (ordem alfabética por
+\texttt{schema.\allowbreak{}tabela})}{Entidades (ordem alfabética por schema.tabela)}}\label{md-1-entidades-ordem-alfabuxe9tica-por-schematabela}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2781}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4304}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0992}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1923}}@{}}
+\toprule\noalign{}
+\bfseries Entidade &\bfseries Significado de negócio &\bfseries Cl. &\bfseries Módulo dono \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+assessment.answer & Resposta de um participante a um item de
+instrumento, com \caminho{answer_state} & SAUDE &
+Assessments \\
+\addlinespace[3pt]
+assessment.answer\_\allowbreak{}option & Opção(ões) escolhida(s) em resposta de
+escolha & SAUDE & Assessments \\
+\addlinespace[3pt]
+assessment.assessment & Avaliação de um timepoint (T0 Scan, T1
+reavaliação) para uma matrícula & SAUDE & Assessments \\
+\addlinespace[3pt]
+assessment.assessment\_\allowbreak{}part & Aplicação de uma versão de instrumento
+dentro de uma avaliação (ex.: Scan, ESS) & SAUDE & Assessments \\
+\addlinespace[3pt]
+assessment.display\_\allowbreak{}rule & Regra que exibe um item conforme a opção
+escolhida em outro & NEG & Assessments \\
+\addlinespace[3pt]
+assessment.instrument & Instrumento (Scan T0/\allowbreak{}T1, Epworth) e situação de
+licença & NEG & Assessments \\
+\addlinespace[3pt]
+assessment.instrument\_\allowbreak{}version & Versão aprovada e imutável de um
+instrumento & NEG & Assessments \\
+\addlinespace[3pt]
+assessment.item & Pergunta com código estável, tipo de resposta e
+dimensão & NEG & Assessments \\
+\addlinespace[3pt]
+assessment.item\_\allowbreak{}option & Opção de resposta com código estável e valor
+numérico & NEG & Assessments \\
+\addlinespace[3pt]
+assessment.module & Bloco do instrumento, unidade de retomada & NEG &
+Assessments \\
+\addlinespace[3pt]
+assessment.module\_\allowbreak{}progress & Progresso do participante por bloco
+(retomada exata) & SAUDE & Assessments \\
+\addlinespace[3pt]
+assessment.score & Escore calculado (ex.: total ESS 0--24) ou marcado
+incompleto & SAUDE & Assessments \\
+\addlinespace[3pt]
+audit.analytics\_\allowbreak{}event & Evento de produto (scan\_\allowbreak{}started \ldots{}
+reassessment\_\allowbreak{}completed) & PESS & Audit \& Observability \\
+\addlinespace[3pt]
+audit.audit\_\allowbreak{}event & Registro de quem fez o quê, quando e em que escopo,
+sem conteúdo & PESS & Audit \& Observability \\
+\addlinespace[3pt]
+campaign.campaign & Ciclo do programa em uma empresa (datas, fuso, k,
+catálogos) & NEG & Campaigns \\
+\addlinespace[3pt]
+campaign.campaign\_\allowbreak{}instrument & Versões de instrumento aplicadas em cada
+timepoint da campanha & NEG & Campaigns \\
+\addlinespace[3pt]
+campaign.enrollment & Matrícula de um participante numa campanha, com
+setor congelado & PESS & Campaigns \\
+\addlinespace[3pt]
+campaign.invitation & Convite com token (link) para uma matrícula & TEC
+& Campaigns \\
+\addlinespace[3pt]
+checkin.answer & Resposta a item de check-in & SAUDE & Check-ins \\
+\addlinespace[3pt]
+checkin.answer\_\allowbreak{}option & Opção(ões) escolhida(s) no check-in & SAUDE &
+Check-ins \\
+\addlinespace[3pt]
+checkin.catalog\_\allowbreak{}version & Versão aprovada do catálogo de check-ins &
+NEG & Check-ins \\
+\addlinespace[3pt]
+checkin.checkin & Check-in de um tipo (matinal, diurno, noturno\ldots)
+para uma data de referência & SAUDE & Check-ins \\
+\addlinespace[3pt]
+checkin.display\_\allowbreak{}rule & Pergunta extra condicional (ex.: sono ruim) &
+NEG & Check-ins \\
+\addlinespace[3pt]
+checkin.item & Item do check-in com tipo e rotação semanal & NEG &
+Check-ins \\
+\addlinespace[3pt]
+checkin.item\_\allowbreak{}option & Opção de item de check-in & NEG & Check-ins \\
+\addlinespace[3pt]
+content.content\_\allowbreak{}item & Identidade estável de um conteúdo/\allowbreak{}estratégia &
+NEG & Content \\
+\addlinespace[3pt]
+content.content\_\allowbreak{}version & Texto versionado com nível de evidência,
+responsável e aprovação & NEG & Content \\
+\addlinespace[3pt]
+content.delivery & Entrega/\allowbreak{}visualização de conteúdo a um participante,
+com regra que a motivou & PESS & Content \\
+\addlinespace[3pt]
+content.personalization\_\allowbreak{}rule & Regra determinística aprovada com texto
+"Por que estou recebendo isso?" & NEG & Content \\
+\addlinespace[3pt]
+content.theme & Tema de conteúdo & NEG & Content \\
+\addlinespace[3pt]
+experiment.daily\_\allowbreak{}log & Registro diário Sim/\allowbreak{}Parcialmente/\allowbreak{}Não do
+experimento & SAUDE & Experiments \\
+\addlinespace[3pt]
+experiment.experiment & Experimento de 7 dias do participante (meta,
+lembrete, decisão final) & SAUDE & Experiments \\
+\addlinespace[3pt]
+experiment.template & Modelo de experimento ligado a uma estratégia
+aprovada & NEG & Experiments \\
+\addlinespace[3pt]
+iam.mfa\_\allowbreak{}totp & Segredo TOTP cifrado do usuário administrativo & TEC &
+Identity \& Access \\
+\addlinespace[3pt]
+iam.role & Papel de acesso (plataforma ou empresa) & NEG & Identity \&
+Access \\
+\addlinespace[3pt]
+iam.role\_\allowbreak{}assignment & Concessão de papel a usuário, global ou por
+empresa & NEG & Identity \& Access \\
+\addlinespace[3pt]
+iam.service\_\allowbreak{}client & Credencial OAuth2 do bot com scopes & TEC &
+Identity \& Access \\
+\addlinespace[3pt]
+iam.session & Sessão web administrativa (cookie HttpOnly) & TEC &
+Identity \& Access \\
+\addlinespace[3pt]
+iam.user\_\allowbreak{}account & Usuário administrativo (INTEGRA, científico,
+assistencial, gestor) & PESS & Identity \& Access \\
+\addlinespace[3pt]
+identity.contact\_\allowbreak{}lookup & HMAC de telefone/\allowbreak{}e-mail/\allowbreak{}CPF para busca por
+tenant & IDENT & Participants (cofre) \\
+\addlinespace[3pt]
+identity.participant\_\allowbreak{}identity & Identificadores diretos cifrados do
+participante & IDENT & Participants (cofre) \\
+\addlinespace[3pt]
+insights.aggregate\_\allowbreak{}indicator & Indicador agregado por
+campanha/\allowbreak{}período/\allowbreak{}setor com supressão & NEG & Insights \\
+\addlinespace[3pt]
+insights.computation\_\allowbreak{}run & Execução do job de agregação (k e regras
+aplicados) & TEC & Insights \\
+\addlinespace[3pt]
+insights.indicator\_\allowbreak{}definition & Definição de indicador do painel
+corporativo & NEG & Insights \\
+\addlinespace[3pt]
+integration.ai\_\allowbreak{}interaction & Registro mínimo de interação do bot/\allowbreak{}IA
+(tipo, contexto, regra, resultado) & PESS & Integration API \\
+\addlinespace[3pt]
+integration.consumer\_\allowbreak{}cursor & Posição de leitura da outbox por
+consumidor & TEC & Integration API \\
+\addlinespace[3pt]
+integration.idempotency\_\allowbreak{}key & Chave de idempotência por principal, com
+hash do corpo e resposta & TEC & Integration API \\
+\addlinespace[3pt]
+integration.outbox\_\allowbreak{}event & Evento de domínio gravado na mesma
+transação, com cursor \caminho{seq} & PESS & Integration
+API \\
+\addlinespace[3pt]
+integration.participant\_\allowbreak{}ref & Identificador opaco do participante para
+o bot & PESS & Integration API \\
+\addlinespace[3pt]
+org.activity\_\allowbreak{}sector & Lista de setores de atuação da empresa & NEG &
+Organizations \\
+\addlinespace[3pt]
+org.communication\_\allowbreak{}channel & Lista de canais internos de comunicação &
+NEG & Organizations \\
+\addlinespace[3pt]
+org.company & Empresa contratante, raiz do tenant & NEG &
+Organizations \\
+\addlinespace[3pt]
+org.company\_\allowbreak{}contact & Responsável do piloto e DPO da empresa & PESS &
+Organizations \\
+\addlinespace[3pt]
+org.company\_\allowbreak{}logo & Metadados do logo validado & NEG & Organizations \\
+\addlinespace[3pt]
+org.company\_\allowbreak{}size & Lista de portes (MEI\ldots Grande) & NEG &
+Organizations \\
+\addlinespace[3pt]
+org.contract\_\allowbreak{}acceptance & Aceite contratual da empresa a uma versão de
+termo & NEG & Organizations \\
+\addlinespace[3pt]
+org.contract\_\allowbreak{}term\_\allowbreak{}version & Versão de termo contratual (DPA, marca,
+comunicação) & NEG & Organizations \\
+\addlinespace[3pt]
+org.department & Setor da empresa com número de colaboradores & NEG &
+Organizations \\
+\addlinespace[3pt]
+org.pilot\_\allowbreak{}channel & Canais escolhidos pela empresa para divulgar o
+piloto & NEG & Organizations \\
+\addlinespace[3pt]
+org.pilot\_\allowbreak{}context & Contexto do piloto informado no cadastro & NEG &
+Organizations \\
+\addlinespace[3pt]
+participant.contact\_\allowbreak{}window & Janela semanal em que o participante
+aceita mensagens & PESS & Participants \\
+\addlinespace[3pt]
+participant.participant & Participante pseudônimo (sem identificadores
+diretos) & PESS & Participants \\
+\addlinespace[3pt]
+participant.preference & Janela de sono, desaceleração e frequência &
+PESS & Participants \\
+\addlinespace[3pt]
+participant.reminder\_\allowbreak{}setting & Lembrete ligado/\allowbreak{}desligado por tipo e
+horário & PESS & Participants \\
+\addlinespace[3pt]
+participant.status\_\allowbreak{}history & Histórico de pausa, retomada e saída &
+PESS & Participants \\
+\addlinespace[3pt]
+privacy.consent\_\allowbreak{}event & Manifestação do titular (concessão, recusa,
+revogação), imutável & PESS & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.data\_\allowbreak{}subject\_\allowbreak{}request & Pedido de direito do titular e seu
+prazo & PESS & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.notice & Aviso de privacidade (identidade) & NEG & Privacy \&
+Consent \\
+\addlinespace[3pt]
+privacy.notice\_\allowbreak{}version & Texto versionado e publicado do aviso & NEG &
+Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.notice\_\allowbreak{}version\_\allowbreak{}purpose & Finalidades cobertas por versão de
+aviso & NEG & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.purpose & Finalidade de tratamento & NEG & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.v\_\allowbreak{}consent\_\allowbreak{}current (view) & Estado atual de consentimento por
+participante e finalidade & PESS & Privacy \& Consent \\
+\addlinespace[3pt]
+safety.care\_\allowbreak{}access\_\allowbreak{}grant & Autorização temporária e justificada de
+acesso assistencial individual & PESS & Safety \& Referrals \\
+\addlinespace[3pt]
+safety.referral & Encaminhamento com orientação, motivo e estado & SAUDE
+& Safety \& Referrals \\
+\addlinespace[3pt]
+safety.rule & Regra de segurança aprovada com mensagem de orientação &
+NEG & Safety \& Referrals \\
+\addlinespace[3pt]
+safety.safety\_\allowbreak{}event & Alerta disparado por resposta ou relato do bot &
+SAUDE & Safety \& Referrals \\
+\addlinespace[3pt]
+insights.v\_\allowbreak{}company\_\allowbreak{}indicator (view) & Indicadores visíveis à empresa
+(sem \caminho{n_exact}) & NEG & Insights \\
+\end{longtable}
+}
+
+\section{Campos de negócio relevantes (ordem
+alfabética)}\label{md-2-campos-de-neguxf3cio-relevantes-ordem-alfabuxe9tica}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1671}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2479}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2986}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1858}}@{}}
+\toprule\noalign{}
+\bfseries Campo &\bfseries Onde &\bfseries Significado &\bfseries Cl. &\bfseries Módulo dono \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+adherence & experiment.daily\_\allowbreak{}log & Fez a estratégia no dia: YES /\allowbreak{}
+PARTIAL /\allowbreak{} NO & SAUDE & Experiments \\
+\addlinespace[3pt]
+adult\_\allowbreak{}attested\_\allowbreak{}at & participant.participant & Momento em que a
+maioridade foi atestada (\mbox{RS-17}) & PESS & Participants \\
+\addlinespace[3pt]
+answer\_\allowbreak{}state & assessment.answer, checkin.answer & ANSWERED, SKIPPED
+(pulou), DECLINED (prefere não responder), NOT\_\allowbreak{}APPLICABLE (regra não
+exibiu), NOT\_\allowbreak{}ASKED (não apresentado) & SAUDE & Assessments /\allowbreak{}
+Check-ins \\
+\addlinespace[3pt]
+audience & integration.outbox\_\allowbreak{}event & Quem consome o evento: BOT,
+INTERNAL, BOTH & TEC & Integration API \\
+\addlinespace[3pt]
+channel & várias & Canal de origem: WHATSAPP ou WEB & TEC & vários \\
+\addlinespace[3pt]
+cnpj & org.company & CNPJ (14 dígitos) da empresa & NEG &
+Organizations \\
+\addlinespace[3pt]
+code (item/\allowbreak{}opção) & assessment.item, item\_\allowbreak{}option, checkin.* & Código
+estável, nunca o rótulo (\mbox{CONF-14}) & NEG & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+concept\_\allowbreak{}code & assessment.item, checkin.item & Conceito medido, estável
+entre versões (comparação T0×T1) & NEG & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+content\_\allowbreak{}sha256 /\allowbreak{} body\_\allowbreak{}sha256 & catálogos, avisos, termos & Hash do
+conteúdo aprovado (prova de imutabilidade) & TEC & vários \\
+\addlinespace[3pt]
+decision & privacy.consent\_\allowbreak{}event & GRANTED, DENIED, REVOKED & PESS &
+Privacy \& Consent \\
+\addlinespace[3pt]
+department\_\allowbreak{}id & campaign.enrollment & Setor do participante na campanha
+(congelado, \mbox{OQ-DB-08}) & PESS & Campaigns \\
+\addlinespace[3pt]
+dimension\_\allowbreak{}code & assessment.item & Dimensão do Scan (15 + 6 do PRD) &
+NEG & Assessments \\
+\addlinespace[3pt]
+duration\_\allowbreak{}days & campaign.campaign & Duração do ciclo (default 30,
+\mbox{CONF-03}) & NEG & Campaigns \\
+\addlinespace[3pt]
+end\_\allowbreak{}reason & campaign.enrollment & Motivo do fim da matrícula & PESS &
+Campaigns \\
+\addlinespace[3pt]
+evidence\_\allowbreak{}level & content.content\_\allowbreak{}version & EVIDENCE, HYPOTHESIS,
+NOT\_\allowbreak{}YET\_\allowbreak{}KNOWN (\mbox{OQ-DB-05}) & NEG & Content \\
+\addlinespace[3pt]
+evidence\_\allowbreak{}ref & privacy.consent\_\allowbreak{}event & Id da mensagem do provedor que
+prova a manifestação, sem conteúdo & PESS & Privacy \& Consent \\
+\addlinespace[3pt]
+exclusive & item\_\allowbreak{}option & Opção que exclui as demais (ex.: "Nenhuma das
+opções") & NEG & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+final\_\allowbreak{}decision & experiment.experiment & KEEP, ADAPT, TRY\_\allowbreak{}OTHER &
+SAUDE & Experiments \\
+\addlinespace[3pt]
+goal\_\allowbreak{}days & experiment.experiment & Meta de dias: 3, 5 ou 7 & SAUDE &
+Experiments \\
+\addlinespace[3pt]
+hmac /\allowbreak{} hmac\_\allowbreak{}key\_\allowbreak{}version & identity.contact\_\allowbreak{}lookup & \mbox{HMAC-SHA-256} do
+identificador e versão da chave & IDENT & Participants (cofre) \\
+\addlinespace[3pt]
+k\_\allowbreak{}threshold /\allowbreak{} k\_\allowbreak{}applied & campaign.campaign, insights.* & Limiar
+mínimo de respondentes para exibir célula (≥ 5, default 10) & NEG &
+Campaigns /\allowbreak{} Insights \\
+\addlinespace[3pt]
+kek\_\allowbreak{}version /\allowbreak{} wrapped\_\allowbreak{}dek & identity.participant\_\allowbreak{}identity,
+iam.mfa\_\allowbreak{}totp & Versão da chave-mestra e chave de dados cifrada & TEC &
+Participants /\allowbreak{} IAM \\
+\addlinespace[3pt]
+kind (checkin) & checkin.item, checkin.checkin & MORNING, DAYTIME,
+EVENING, WEEKLY, MONTHLY & NEG & Check-ins \\
+\addlinespace[3pt]
+license\_\allowbreak{}status & assessment.instrument & Situação de licença do
+instrumento. ESS inicia como PENDING & NEG & Assessments \\
+\addlinespace[3pt]
+n\_\allowbreak{}exact /\allowbreak{} n\_\allowbreak{}reported & insights.aggregate\_\allowbreak{}indicator & Número real de
+respondentes (restrito) /\allowbreak{} arredondado base 5 (exibido) & NEG &
+Insights \\
+\addlinespace[3pt]
+participant\_\allowbreak{}ref (ref) & integration.participant\_\allowbreak{}ref, outbox\_\allowbreak{}event &
+Identificador opaco usado pelo bot, que não é o id interno & PESS &
+Integration API \\
+\addlinespace[3pt]
+period\_\allowbreak{}type & insights.* & WEEK ou CYCLE (períodos fixos, \mbox{ADR-0009}) &
+NEG & Insights \\
+\addlinespace[3pt]
+phone\_\allowbreak{}ct & identity.participant\_\allowbreak{}identity & Telefone cifrado
+(\mbox{AES-256}-GCM) & IDENT & Participants (cofre) \\
+\addlinespace[3pt]
+purpose\_\allowbreak{}code & privacy.* & Finalidade (exemplos propostos:
+PROGRAM\_\allowbreak{}PARTICIPATION, HEALTH\_\allowbreak{}DATA, WHATSAPP\_\allowbreak{}CONTACT) & NEG & Privacy
+\& Consent \\
+\addlinespace[3pt]
+reason\_\allowbreak{}text & content.personalization\_\allowbreak{}rule & Explicação exibida ao
+participante & NEG & Content \\
+\addlinespace[3pt]
+reference\_\allowbreak{}date & checkin.checkin & Data civil da noite avaliada, no
+fuso do participante & SAUDE & Check-ins \\
+\addlinespace[3pt]
+response\_\allowbreak{}type & assessment.item, checkin.item, *.answer & INTEGER,
+DECIMAL, TIME, TIME\_\allowbreak{}RANGE, TEXT, BOOLEAN, SINGLE\_\allowbreak{}CHOICE, MULTI\_\allowbreak{}CHOICE
+& NEG & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+seq & integration.outbox\_\allowbreak{}event & Cursor monotônico para polling & TEC &
+Integration API \\
+\addlinespace[3pt]
+severity & safety.rule, safety.safety\_\allowbreak{}event & LOW, MEDIUM, HIGH & SAUDE
+& Safety \& Referrals \\
+\addlinespace[3pt]
+sleep\_\allowbreak{}window\_\allowbreak{}start /\allowbreak{} \_\allowbreak{}end & participant.preference & Janela habitual
+de sono (horário local, cruza meia-noite se início \textgreater{} fim) &
+PESS & Participants \\
+\addlinespace[3pt]
+suppression & insights.aggregate\_\allowbreak{}indicator & NONE, PRIMARY (\textless{}
+k), COMPLEMENTARY (evita dedução) & NEG & Insights \\
+\addlinespace[3pt]
+tenant\_\allowbreak{}id & todas as tabelas de tenant & Empresa dona do dado (=
+org.company.id), base do RLS & TEC & todos \\
+\addlinespace[3pt]
+timepoint & assessment.assessment, campaign.campaign\_\allowbreak{}instrument & T0
+(Scan), T1 (reavaliação), T2 (reservado) & NEG & Assessments /\allowbreak{}
+Campaigns \\
+\addlinespace[3pt]
+timezone /\allowbreak{} timezone\_\allowbreak{}snapshot & org.company, campaign.campaign,
+participant.participant, checkin.checkin & Fuso IANA (ex.:
+America/\allowbreak{}Sao\_\allowbreak{}Paulo) /\allowbreak{} fuso usado no cálculo da data & PESS/\allowbreak{}NEG &
+vários \\
+\addlinespace[3pt]
+trigger\_\allowbreak{}definition & safety.rule & Condição estruturada (conceitos,
+opções, escores) que dispara o alerta & NEG & Safety \& Referrals \\
+\addlinespace[3pt]
+value\_\allowbreak{}* & *.answer & Valor tipado da resposta, nulo quando estado ≠
+ANSWERED & SAUDE & Assessments /\allowbreak{} Check-ins \\
+\end{longtable}
+}
+

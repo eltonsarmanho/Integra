@@ -1,0 +1,37 @@
+\chapter{Infraestrutura e Operação}\label{cap:infra}
+
+Esta é a descrição de onde o sistema vai rodar e de como será mantido no ar. Fontes: \caminho{docs/audit/VM_INVENTORY.md}, ADR-0003 e ADR-0005.
+
+\section{VM de destino (inventário real, 2026-12-07)}
+\begin{table}[H]\centering\small
+\caption{Recursos da VM e decisão de reaproveitamento}\label{tab:vm}
+\begin{tabularx}{\linewidth}{@{}L{3.6cm}Y@{}}
+\toprule \textbf{Recurso} & \textbf{Situação e decisão} \\ \midrule
+SO / hardware & Ubuntu 24.04.5, KVM, 1 vCPU, 3,8~GiB de RAM, sem swap, 40~GB livres \\
+Docker 29.9 + Compose v5.6 & instalado e com Swarm ativo: \textbf{reaproveitar}, sem reinstalar \\
+Traefik 3.7 (Easypanel) & ocupa as portas 80 e 443: \textbf{reaproveitar como proxy TLS}, sem instalar Nginx ou Caddy \\
+PostgreSQL 18 do n8n & pertence a outro projeto e \textbf{não será reutilizado}. O INTEGRA terá instância própria, com a mesma imagem já baixada \\
+Firewall & UFW inativo, com as portas do Swarm (2377, 7946 e 4789) e a 3000 expostas. O hardening precisa ser combinado com os demais serviços \\
+SSH & login de root com senha habilitado. Migrar para chave e desabilitar a senha (VM-01) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Topologia de deploy}
+O sistema é publicado como uma stack \texttt{integra}, versionada no repositório, com quatro serviços: o banco \texttt{integra-db} (postgres:18, com volume próprio, rede interna e nenhuma porta publicada), a API \texttt{integra-api} (container sem privilégios de root, sistema de arquivos somente para leitura e segredos entregues por Docker secrets), o \texttt{integra-web} (arquivos estáticos) e o \texttt{integra-jobs} (agendador). O Traefik publica os serviços com certificados Let\textquotesingle s Encrypt em subdomínios ainda a definir (OQ-INF-06). Cada container tem um limite de memória (512~MB para a API, 768~MB para o banco, 64~MB para a web e 256~MB para os jobs), e a VM recebe 2~GB de swap.
+
+\section{Ambientes}
+\begin{itemize}
+\item \textbf{Desenvolvimento:} Docker Compose na máquina do desenvolvedor, com a mesma imagem de banco, dados sintéticos e o mock da Integration API (Prism).
+\item \textbf{Homologação (sandbox):} stack separada na VM, com banco e segredos próprios. É o ambiente usado pelo desenvolvedor do WhatsApp.
+\item \textbf{Produção:} stack separada, liberada somente depois do RIPD e das aprovações. Vale considerar um host dedicado ou um banco gerenciado (OQ-INF-05).
+\end{itemize}
+
+\section{Backup e restauração}
+Todos os dias, um \texttt{pg\_dump} em formato custom é cifrado (age ou GPG, com a chave pública na VM e a privada fora dela), enviado para um armazenamento externo e mantido por 35 dias (proposta). Um backup só tem valor se puder ser restaurado, por isso há um teste mensal e automatizado em um container descartável, que compara contagens e checksums. Para o piloto, propõe-se um \gls{rpo} de 24~horas (quanto de dado se aceita perder) e um \gls{rto} de 4~horas (em quanto tempo o serviço volta).
+
+\section{Observabilidade}
+Os logs saem em JSON, apenas com campos permitidos e com ocultação de valores sensíveis, e cada requisição recebe um \texttt{correlation\_id} aleatório. São medidos a latência (p50 e p95), os erros, as respostas 401, 403 e 429 por cliente, o uso do pool de conexões, a duração dos jobs, a fila da outbox e a idade do último backup. As rotas \texttt{/health/live} e \texttt{/health/ready} não revelam detalhes internos. Geram alerta: erros 5xx acima de 2\% por 5~minutos, falha de backup, pico de respostas 403 e acesso assistencial fora do padrão.
+
+\section{Rollback}
+Cada imagem recebe a marca do commit que a gerou, e voltar atrás significa publicar novamente a marca anterior. As mudanças de banco seguem a técnica de expandir antes de contrair, em que a estrutura antiga só é removida depois que ninguém mais a usa, e há uma cópia do banco antes de cada migração em produção. Módulos sensíveis podem ser desligados por feature flags (\texttt{ESS\_ENABLED} e \texttt{SAFETY\_RULES\_ENABLED}). Os procedimentos estão no Apêndice~\ref{ap:runbooks}.

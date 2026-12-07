@@ -1,0 +1,18 @@
+% Vocabulário visual comum a todos os diagramas (carregado no preâmbulo).
+\tikzset{
+  base/.style={draw=integra!85!black,line width=0.6pt,rounded corners=2pt,align=center,
+    font=\sffamily\footnotesize,minimum width=3.2cm,minimum height=1cm,inner sep=4pt},
+  interno/.style={base,fill=integra!10},
+  sistema/.style={base,fill=integra,text=white,minimum height=1.3cm},
+  externo/.style={base,dashed,draw=black!60,fill=black!5},
+  restrito/.style={base,draw=alerta!85!black,fill=alerta!10},
+  banco/.style={base,cylinder,shape border rotate=90,aspect=0.18,rounded corners=0pt,
+    fill=integra!18,minimum height=1.4cm},
+  seta/.style={-{Stealth[length=2.2mm]},line width=0.7pt,draw=black!75},
+  retorno/.style={seta,dashed},
+  ligacao/.style={line width=0.7pt,draw=black!75},
+  rotulo/.style={font=\sffamily\scriptsize,align=center,inner sep=2pt},
+  sobre/.style={rotulo,fill=white},
+  limite/.style={draw=black!55,dotted,line width=0.9pt,rounded corners=4pt,inner sep=9pt},
+  nomelimite/.style={font=\sffamily\footnotesize\bfseries,text=black!65},
+}

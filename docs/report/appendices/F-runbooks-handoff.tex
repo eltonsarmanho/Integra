@@ -1,0 +1,30 @@
+\chapter{Runbooks e Guia de Handoff}\label{ap:runbooks}
+
+\section{Runbooks operacionais (resumo)}
+Os runbooks detalhados ficam no repositório. Comandos e segredos não são reproduzidos aqui.
+\begin{xltabular}{\linewidth}{@{}L{3.2cm}Y@{}}
+\caption{Runbooks}\label{tab:runbooks}\\
+\toprule \textbf{Runbook} & \textbf{Passos essenciais} \\ \midrule\endfirsthead
+\toprule \textbf{Runbook} & \textbf{Passos essenciais} \\ \midrule\endhead
+\bottomrule\endlastfoot
+Deploy & CI verde → imagem com tag do commit → snapshot do banco → migration (expand) → deploy da stack \texttt{integra} → smoke test (\texttt{/health/ready}, token de serviço, \texttt{resolve} sintético) → monitorar 5xx por 30~min. \\
+\addlinespace[3pt]
+Rollback & Publicar novamente a tag anterior. As migrations de contração só entram na versão seguinte. Restaurar o snapshot apenas se houver corrupção, com a decisão registrada. \\
+\addlinespace[3pt]
+Backup & Diário, cifrado e externo, com alerta se o último tiver mais de 26~h. \\
+\addlinespace[3pt]
+Restore (teste mensal) & Container descartável → restore → verificação de contagens e checksums → descarte → registro do resultado. \\
+\addlinespace[3pt]
+Rotação de segredo do bot & Emitir novo client secret → entregar por canal seguro → período de sobreposição de 24~h → revogar o antigo → verificar 401 com o antigo. \\
+\addlinespace[3pt]
+Rotação de chave HMAC/KEK & Nova versão → busca dupla durante a transição → re-cifragem/re-indexação em lote → retirar a versão antiga (TDD-003). \\
+\addlinespace[3pt]
+Incidente & \caminho{docs/security/INCIDENT_RESPONSE.md}: triagem, contenção, preservação de evidências, avaliação jurídica de comunicação (ANPD/titulares). \\
+\addlinespace[3pt]
+Hardening da VM & Chave SSH por pessoa, \texttt{PasswordAuthentication no}, firewall (22 restrita, 80, 443), regras \texttt{DOCKER-USER} e swap de 2~GB, em acordo com os outros serviços do host. \\
+\end{xltabular}
+
+\section{Guia de handoff para o desenvolvedor WhatsApp}
+Gerado de \caminho{docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md}. Credenciais reais nunca aparecem neste documento: são entregues individualmente por canal seguro. Os exemplos executáveis ficam em \caminho{docs/api/examples/}.
+
+\input{generated/whatsapp-quickstart}

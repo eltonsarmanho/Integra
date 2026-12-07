@@ -1,0 +1,17 @@
+\chapter{Resumo Executivo}\label{cap:resumo}
+
+O INTEGRA Sono é um programa de 30 dias que ajuda trabalhadores a entender melhor o próprio sono, a recuperação e o funcionamento ao longo do dia. A conversa acontece no WhatsApp, conduzida pela agente \gls{mia}~\cite{prd-integra,escopo-integra}. Este relatório reúne o resultado da primeira etapa do projeto. Ele começa pela auditoria dos artefatos de produto, passa pela arquitetura, pelo modelo de dados em PostgreSQL e pelos controles que a \gls{lgpd}~\cite{lgpd} exige, e termina com o contrato de integração com o WhatsApp e o plano de implementação guiado por testes.
+
+\begin{decisao}[Decisões propostas (aguardando aprovação)]
+\begin{itemize}
+\item \textbf{Arquitetura:} monólito modular com Ports \& Adapters e abordagem API-first (ADR-0001). A opção venceu a matriz de decisão com nota 4,90, contra 2,20 dos microsserviços.
+\item \textbf{Stack:} Python 3.12 com FastAPI, SQLAlchemy 2 e Alembic no backend, React com TypeScript e Vite no frontend e PostgreSQL 18 no banco.
+\item \textbf{Infraestrutura:} o Docker e o Traefik que já existem na VM serão reaproveitados. O PostgreSQL do INTEGRA roda em container próprio, isolado do banco dos outros projetos (ADR-0003).
+\item \textbf{Integração:} o bot usa somente a Integration API v1 (\caminho{/api/v1/integrations/whatsapp}), autentica-se por OAuth2 Client Credentials com escopos mínimos (ADR-0004) e nunca acessa o banco.
+\item \textbf{Privacidade:} os identificadores diretos ficam em um cofre cifrado (AEAD e HMAC, ADR-0006), nenhuma coleta acontece sem consentimento registrado (ADR-0010) e os indicadores agregados só são exibidos acima de um limiar $k$, com supressão complementar (ADR-0009).
+\end{itemize}
+\end{decisao}
+
+\paragraph{Achados críticos da auditoria.} Quatro problemas impedem o uso dos artefatos atuais com dados reais. Primeiro, o SQL e o protótipo de diagnóstico pedem CPF, telefone e diagnóstico de sono \emph{dentro} do questionário, antes do consentimento ou junto com ele. Segundo, o CPF é guardado como um hash simples, que pode ser revertido testando todos os CPFs possíveis. Terceiro, a Escala de Epworth aparece parafraseada, sem opções fechadas e sem licença confirmada. Quarto, os protótipos gravam dados de saúde em texto claro no navegador. Os capítulos~\ref{cap:dados}, \ref{cap:lgpd} e~\ref{cap:migracao} descrevem o redesenho que resolve esses pontos.
+
+\paragraph{O que está pronto, simulado e pendente.} A documentação de base está pronta e em revisão: requisitos, rastreabilidade, TDDs, ADRs, o OpenAPI em versão preliminar e o guia de handoff. A Integration API existe apenas como simulação, um mock gerado a partir do OpenAPI. A implementação ainda não começou e depende de duas coisas: a aprovação humana desta documentação e as respostas às questões bloqueadoras (capítulo~\ref{cap:riscos}).

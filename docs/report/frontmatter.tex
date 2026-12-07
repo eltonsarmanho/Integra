@@ -1,0 +1,53 @@
+\begin{titlepage}
+\centering\sffamily
+{\color{integra}\rule{\linewidth}{2pt}}\\[1.5cm]
+{\Huge\bfseries \doctitle\par}\vspace{0.6cm}
+{\Large \docsubtitle\par}\vspace{2cm}
+\begin{tabular}{ll}
+\toprule
+Projeto & Programa INTEGRA, Fase 1: Sono \\
+Documento & Relatório técnico (\caminho{docs/report/main.tex}) \\
+Versão & \docversion \\
+Status & \docstatus \\
+Data & \docdate \\
+Classificação & Interno, sem dados pessoais reais \\
+\bottomrule
+\end{tabular}\vfill
+{\small Todos os exemplos deste documento são sintéticos. Nenhuma credencial, CPF, telefone ou dado de saúde real é reproduzido.}\\[1cm]
+{\color{integra}\rule{\linewidth}{2pt}}
+\end{titlepage}
+\pagenumbering{roman}
+\chapter*{Histórico de Revisões}
+\addcontentsline{toc}{chapter}{Histórico de Revisões}
+\begin{tabularx}{\linewidth}{@{}llXl@{}}
+\toprule
+Versão & Data & Descrição & Status \\
+\midrule
+0.1.0 & 2026-12-07 & Primeira versão: auditoria dos artefatos, arquitetura, dados, LGPD, contrato WhatsApp, plano de testes e handoff. & IN\_REVIEW \\
+\addlinespace
+0.1.1 & 2026-12-07 & Revisão editorial e de layout: redação dos capítulos, diagramas em TikZ e tabelas redimensionadas. Sem mudança de requisito, decisão ou contrato. & IN\_REVIEW \\
+\bottomrule
+\end{tabularx}
+
+\section*{Aprovações}
+\begin{tabularx}{\linewidth}{@{}lXll@{}}
+\toprule
+Papel & Nome & Status & Data \\
+\midrule
+Tech Lead & TBD & Pendente & --- \\
+Gestão INTEGRA (produto) & TBD & Pendente & --- \\
+DPO / Jurídico & TBD & Pendente & --- \\
+Responsável científico & TBD & Pendente & --- \\
+Desenvolvedor WhatsApp (contrato) & TBD & Pendente & --- \\
+\bottomrule
+\end{tabularx}
+
+\paragraph{Regra de status.} Nenhuma seção que envolva produto, ciência, jurídico/LGPD, segurança relevante ou arquitetura estrutural é marcada como APPROVED sem aprovação humana registrada nesta tabela.
+
+\tableofcontents
+\clearpage
+\begingroup\let\clearpage\relax % as duas listas dividem a mesma página
+\listoffigures
+\listoftables
+\endgroup
+\cleardoublepage

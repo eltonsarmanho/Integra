@@ -1,0 +1,15 @@
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}
+\node[sistema]  (sys)    at (11,0)   {Plataforma\\INTEGRA Sono};
+\node[externo]  (bot)    at (5.5,0)  {Bot MIA\\(2º desenvolvedor)};
+\node[externo]  (wa)     at (0,0)    {WhatsApp\\Business Platform};
+\node[interno]  (colab)  at (0,2.6)  {Colaborador};
+\node[interno]  (admin)  at (11,2.6) {Admin / Científico /\\Assistencial};
+\node[interno]  (gestor) at (11,-2.6){Gestor da empresa};
+\draw[seta] (colab) -- node[rotulo,right]{mensagens} (wa);
+\draw[seta] (wa) -- node[rotulo,above]{webhooks} (bot);
+\draw[seta] (bot) -- node[rotulo,above]{API v1\\OAuth2} (sys);
+\draw[seta] (admin) -- node[rotulo,right]{web + MFA} (sys);
+\draw[seta] (gestor) -- node[rotulo,right]{agregados} (sys);
+\end{tikzpicture}
+\end{adjustbox}

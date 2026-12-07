@@ -1,0 +1,51 @@
+\chapter{Estratégia de Testes e Test-Driven Development}\label{cap:testes}
+
+\section{Processo}
+Nenhuma funcionalidade começa a ser programada antes de ter especificação, TDD técnico e critérios de aceite aprovados. Depois disso, o trabalho segue o ciclo de Test-Driven Development~\cite{beck-tdd}, no qual o teste é escrito antes do código que o satisfaz:
+\begin{enumerate}
+\item \textbf{RED:} escrever os testes a partir dos critérios de aceite (IDs CA-x.y.z) e confirmar que falham porque o comportamento ainda não existe, e não por um problema no ambiente.
+\item \textbf{GREEN:} fazer a menor mudança que faça os testes passarem, sem ampliar o escopo aprovado.
+\item \textbf{REFACTOR:} melhorar nomes e coesão e remover duplicações, mantendo todos os testes passando.
+\item Por fim, rodar a regressão, atualizar a matriz de rastreabilidade e registrar a evidência na integração contínua.
+\end{enumerate}
+Um teste não é enfraquecido nem marcado como \emph{skip} sem justificativa aprovada. Todos os dados de teste são sintéticos, produzidos por fábricas que geram sempre o mesmo resultado.
+
+\section{Pirâmide de testes}
+\begin{xltabular}{\linewidth}{@{}L{3cm}YL{5cm}@{}}
+\caption{Tipos de teste, escopo e ferramentas}\label{tab:piramide}\\
+\toprule \textbf{Tipo} & \textbf{Escopo} & \textbf{Ferramenta} \\ \midrule\endfirsthead
+\toprule \textbf{Tipo} & \textbf{Escopo} & \textbf{Ferramenta} \\ \midrule\endhead
+\bottomrule\endlastfoot
+Unitário & domínio, políticas, consentimento, Epworth, \gls{dataref}, regras de personalização, supressão de agregados & pytest \\
+\addlinespace[3pt]
+Integração & repositórios, transações, RLS, FKs compostas, outbox & pytest + PostgreSQL em container \\
+\addlinespace[3pt]
+Migration & do banco vazio até a versão mais recente, atualização incremental e retorno quando reversível & pytest + Alembic \\
+\addlinespace[3pt]
+API & autenticação, escopos, BOLA/IDOR, mass assignment, rate limit, erros RFC~9457 & pytest + httpx \\
+\addlinespace[3pt]
+Contrato & aderência do backend ao \caminho{openapi.yaml}, com cenários positivos e negativos compartilhados com o bot & Schemathesis \\
+\addlinespace[3pt]
+E2E & login+MFA, cadastro de empresa, campanha, consentimento, scan, painel agregado & Playwright \\
+\addlinespace[3pt]
+Segurança & tenant isolation, upload, XSS, CSRF, SSRF, exposição de dados, logs sem PII & pytest, ZAP baseline, Bandit, Semgrep \\
+\addlinespace[3pt]
+Acessibilidade & páginas do painel & axe + Playwright \\
+\addlinespace[3pt]
+Backup/restore & restore em container descartável & script agendado \\
+\end{xltabular}
+
+\section{Testes negativos obrigatórios}
+\begin{itemize}
+\item Uma coleta sem consentimento retorna 403 \texttt{consent\_required} e não grava nada (RS-01).
+\item Depois de uma revogação ou pausa, nenhuma coleta nova é aceita (409 ou 403) e não sobram mensagens agendadas.
+\item Um usuário da Empresa A não alcança nenhum recurso da Empresa B, mesmo trocando o caminho, a query, o corpo ou o UUID (RS-04).
+\item O perfil Empresa não obtém participantes, respostas, alertas nem células abaixo de $k$, e a combinação de períodos e filtros não permite deduzi-las (RS-05).
+\item O acesso assistencial sem justificativa, fora da janela ou a um caso não atribuído é negado e auditado (RS-16).
+\item A operação \texttt{resolve} dá a mesma resposta, em tempo comparável, para um telefone elegível e um não elegível (RS-12).
+\item Repetir uma \texttt{Idempotency-Key} com o mesmo corpo devolve o mesmo resultado, e com corpo diferente devolve 409 (RS-07).
+\item Os logs capturados durante a suíte não contêm padrões de telefone, CPF ou texto livre (RS-08).
+\end{itemize}
+
+\section{Critérios de saída por fase}
+Para encerrar uma fase, a cobertura de testes precisa ser de pelo menos 85\% nos módulos Privacy, Integration e Insights e de 75\% no conjunto (um indicador, não um objetivo em si). Também não pode haver vulnerabilidade alta em aberto, os testes de contrato precisam passar e este relatório precisa compilar sem referências quebradas. O Apêndice~\ref{ap:testes} detalha o plano.

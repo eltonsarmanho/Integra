@@ -1,0 +1,42 @@
+\chapter{Backend, API e Integração WhatsApp}\label{cap:backend}
+
+Este capítulo explica como o backend se organiza e como o bot conversa com ele. As fontes são o TDD-000, o \caminho{docs/technical-design-docs/TDD-002-WHATSAPP-INTEGRATION.md}, os ADRs 0002, 0004 e 0005 e o contrato executável \caminho{docs/api/openapi.yaml} (OpenAPI~3.1~\cite{openapi31}). \textbf{Se houver divergência entre eles, vale o OpenAPI.}
+
+\section{Camadas e casos de uso}
+Cada módulo segue o padrão Ports \& Adapters, que separa a regra de negócio dos detalhes técnicos. A camada \texttt{domain} guarda as entidades, os objetos de valor e as políticas puras, como a validade de um consentimento, o cálculo da Epworth, a \gls{dataref} e a supressão de agregados. A camada \texttt{application} contém os casos de uso, cada um com sua transação, e as interfaces (ports) que eles esperam de repositórios e serviços. A camada \texttt{adapters} implementa essas interfaces com SQLAlchemy, rotas FastAPI, cifragem e relógio. Uma rota, portanto, não decide nada. Ela valida o formato da entrada (Pydantic estrito, com \texttt{extra="forbid"} para recusar campos não previstos), autentica, chama o caso de uso e traduz o resultado ou o erro.
+
+\section{Transações, validação e erros}
+\begin{itemize}
+\item \textbf{Transações:} cada requisição de escrita abre uma única transação, curta e explícita. O evento de domínio é gravado na \gls{outbox} dentro dessa mesma transação, e nenhuma chamada externa acontece enquanto ela está aberta.
+\item \textbf{Validação:} o schema confere o formato e o caso de uso confere o estado (consentimento, pausa, matrícula, versão do catálogo e janela da \gls{dataref}). As validações feitas no frontend ou no bot servem apenas para orientar o usuário.
+\item \textbf{Erros:} seguem o formato Problem Details (RFC~9457~\cite{rfc9457}) e trazem um \texttt{code} estável. Nunca expõem stack trace, SQL ou dados pessoais.
+\item \textbf{Idempotência:} toda operação POST ou PUT da integração exige o cabeçalho \texttt{Idempotency-Key}, o que torna seguro repetir um envio quando a rede falha. Durante 24~horas a resposta original fica guardada. A mesma chave com um corpo diferente recebe 409.
+\item \textbf{Tarefas assíncronas:} jobs agendados expiram check-ins, calculam indicadores e limpam a outbox. O MVP não usa fila externa (ADR-0005).
+\end{itemize}
+
+\section{Superfícies da API}
+\begin{table}[H]\centering\small
+\caption{Superfícies HTTP e autenticação}\label{tab:superficies}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight}p{4.6cm}X>{\RaggedRight\arraybackslash}p{4.4cm}@{}}
+\toprule \textbf{Prefixo} & \textbf{Consumidor} & \textbf{Autenticação} \\ \midrule
+\caminho{/api/v1/integrations/whatsapp} & Bot (2º desenvolvedor) & OAuth2 client credentials~\cite{rfc6749} + escopos \texttt{wa.*} \\
+\caminho{/api/v1/admin} & Painel (Admin, Científico, Assistencial) & sessão em cookie + CSRF + MFA \\
+\caminho{/api/v1/company} & Painel da empresa & sessão em cookie + MFA, somente agregados \\
+\caminho{/api/v1/auth}, \caminho{/api/v1/oauth/token} & humanos e serviços & --- \\
+\caminho{/health/live}, \caminho{/health/ready} & orquestrador & sem detalhes internos \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+O Apêndice~\ref{ap:endpoints} lista as 31 operações da integração, geradas a partir do OpenAPI. O contrato está na versão preliminar 0.1.0 e passa na verificação do Redocly sem erros nem avisos. Ele também foi testado contra um mock Prism: os exemplos em curl e Python funcionaram de ponta a ponta, assim como os casos de erro 401, 409 e 422.
+
+\section{Responsabilidades: backend × bot}
+\begin{decisao}[Matriz de responsabilidade]
+\textbf{O backend decide.} Ficam com ele as regras de negócio, o consentimento, a elegibilidade, o catálogo de perguntas e textos aprovados, a validação das respostas, o estado da jornada, as regras de personalização e de segurança, a autorização, a auditoria e a gravação dos dados.\par
+\textbf{O bot conversa.} Ele cuida da experiência de diálogo, do transporte no WhatsApp (templates e janelas de atendimento), da interpretação de comandos como \enquote{sair} e \enquote{pausar} e das novas tentativas idempotentes. O bot \emph{não} replica regras, \emph{não} guarda respostas além da sessão em andamento e \emph{não} envia dado de saúde a um modelo de linguagem sem aprovação (OQ-LGPD-08).
+\end{decisao}
+
+\section{Contrato normativo da integração}
+O texto a seguir é gerado de \caminho{docs/api/WHATSAPP_INTEGRATION_CONTRACT.md} a cada compilação, o que impede que o relatório e o guia entregue ao desenvolvedor fiquem diferentes.
+
+{\small\setlength{\tabcolsep}{3pt}\input{generated/whatsapp-contract}}

@@ -1,0 +1,43 @@
+\chapter{Matriz de Rastreabilidade}\label{ap:rastreabilidade}
+Fonte de verdade: \caminho{docs/requirements/traceability-matrix.md}. Prefixo \texttt{…/wa} = \caminho{/api/v1/integrations/whatsapp}. Status: SPEC, DESIGN, APPROVED, IMPL, VERIFIED. Nenhum item está implementado.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{1.7cm}L{2.3cm}YL{2.6cm}L{1.6cm}@{}}
+\caption{Requisito → domínio → endpoint → teste → status}\label{tab:rastreabilidade}\\
+\toprule \textbf{Req.} & \textbf{Domínio} & \textbf{Endpoint(s)} & \textbf{Testes} & \textbf{Status} \\ \midrule\endfirsthead
+\toprule \textbf{Req.} & \textbf{Domínio} & \textbf{Endpoint(s)} & \textbf{Testes} & \textbf{Status} \\ \midrule\endhead
+\bottomrule\endlastfoot
+RF-01, RS-01 & Privacy & resolve, consents/status, consents, withdraw & CT-WA-001..006, API-CONS-NEG-01 & DESIGN \\
+\addlinespace[3pt]
+RF-02 & Participants & preferences GET/PATCH, pause, resume & CT-WA-010..014, UNIT-PREF-01 & DESIGN \\
+\addlinespace[3pt]
+RF-03 & Assessments & assessments/active, assessments, answers, complete & CT-WA-020..027, INT-ASM-RESUME-01 & DESIGN \\
+\addlinespace[3pt]
+RF-04 & Assessments & itens ESS & UNIT-ESS-01..05 & SPEC \\
+\addlinespace[3pt]
+RF-05/06/07 & Check-ins & checkins/next, checkins, skip & CT-WA-030..036, UNIT-CHK-DATAREF-01 & DESIGN \\
+\addlinespace[3pt]
+RF-08 & Content & content/\{ref\}, viewed & CT-WA-040..042 & DESIGN \\
+\addlinespace[3pt]
+RF-10 & Content & recommendations (com \texttt{reason}) & UNIT-RULE-01..08 & DESIGN \\
+\addlinespace[3pt]
+RF-09 & Experiments & experiments/*, logs, finish & CT-WA-050..055 & DESIGN \\
+\addlinespace[3pt]
+RF-11 & Insights & insights/weekly & UNIT-INS-01..04 & DESIGN \\
+\addlinespace[3pt]
+RF-12 & Assessments & assessments (T1) & INT-T1-01 & DESIGN \\
+\addlinespace[3pt]
+RF-13, RS-05 & Insights & \caminho{/api/v1/company/...} & API-AGG-NEG-01..06 & DESIGN \\
+\addlinespace[3pt]
+RF-15, RS-13 & IAM, Audit & \caminho{/api/v1/admin/*}, \caminho{/api/v1/auth/*} & API-AUTHZ-*, API-BOLA-* & DESIGN \\
+\addlinespace[3pt]
+RF-14 & Safety & safety-events & CT-WA-060..062, API-SAFE-NEG-01 & DESIGN \\
+\addlinespace[3pt]
+RF-14b & Integration & interactions & CT-WA-070 & DESIGN \\
+\addlinespace[3pt]
+RF-ORG, RS-11 & Organizations & \caminho{/api/v1/admin/companies} & API-ORG-*, SEC-UPLOAD-*, E2E-ORG-01 & DESIGN \\
+\addlinespace[3pt]
+RS-04 & todos & todos & API-BOLA-*, INT-RLS-01 & DESIGN \\
+\addlinespace[3pt]
+RS-06/07/10 & Integration & todos \texttt{…/wa} & CT-WA-AUTH-*, CT-WA-IDEMP-*, CT-WA-RATE-* & DESIGN \\
+\end{xltabular}}

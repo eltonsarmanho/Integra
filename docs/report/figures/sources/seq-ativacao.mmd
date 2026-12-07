@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant C as Colaborador
+  participant B as Bot MIA
+  participant A as INTEGRA API
+  C->>B: mensagem inicial
+  B->>A: POST /participants/resolve (telefone)
+  A-->>B: participant_ref + estado mínimo
+  B->>A: GET /consents/status
+  A-->>B: aviso vigente (versão)
+  B->>C: finalidade, privacidade, voluntariedade
+  C->>B: aceito
+  B->>A: POST /consents (GRANTED, versão, evidência) + Idempotency-Key
+  A-->>B: 201 consent registrado
+  B->>A: GET /journey
+  A-->>B: próximo passo permitido (scan)

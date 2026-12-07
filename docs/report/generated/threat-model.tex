@@ -1,0 +1,406 @@
+% GERADO de ../../docs/security/THREAT_MODEL.md por scripts/docs/md_to_latex.py — não editar à mão.
+\Needspace{8\baselineskip}
+\subsection{Ativos}\label{md-1-ativos}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1091}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.7031}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1877}}@{}}
+\toprule\noalign{}
+\bfseries ID &\bfseries Ativo &\bfseries Sensibilidade \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\mbox{AS-01} & Respostas de saúde, Epworth, check-ins, experimentos &
+Crítica \\
+\addlinespace[3pt]
+\mbox{AS-02} & Identidade do participante (telefone, apelido) e mapeamento
+\caminho{participant_ref} & Crítica \\
+\addlinespace[3pt]
+\mbox{AS-03} & Eventos de safety, encaminhamentos, grants assistenciais &
+Crítica \\
+\addlinespace[3pt]
+\mbox{AS-04} & Chaves: KEK, \caminho{K_lookup},
+\caminho{K_totp}, \caminho{K_audit},
+chave JWT, senhas de DB & Crítica \\
+\addlinespace[3pt]
+\mbox{AS-05} & Credencial do client do bot & Alta \\
+\addlinespace[3pt]
+\mbox{AS-06} & Sessões e credenciais de usuários do painel & Alta \\
+\addlinespace[3pt]
+\mbox{AS-07} & Eventos de consentimento e trilha de auditoria (integridade) &
+Alta \\
+\addlinespace[3pt]
+\mbox{AS-08} & Indicadores agregados (confidencialidade de indivíduos) &
+Alta \\
+\addlinespace[3pt]
+\mbox{AS-09} & Backups & Crítica \\
+\addlinespace[3pt]
+\mbox{AS-10} & Dados da empresa e contatos & Média \\
+\addlinespace[3pt]
+\mbox{AS-11} & Disponibilidade do serviço (jornada diária) & Média \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{Atores de ameaça}\label{md-2-atores-de-ameauxe7a}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3612}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3107}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3281}}@{}}
+\toprule\noalign{}
+\bfseries Ator &\bfseries Motivação &\bfseries Capacidade \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Atacante externo oportunista & Credenciais, ransomware, mineração &
+Varredura, credential stuffing, exploits públicos \\
+\addlinespace[3pt]
+Gestor/\allowbreak{}usuário de empresa curioso ou mal-intencionado & Saber quem tem
+problema de sono/\allowbreak{}humor e quem participa & Acesso legítimo ao painel
+agregado e conhecimento do quadro de pessoal \\
+\addlinespace[3pt]
+Usuário de outra empresa (tenant) & Dados de concorrente & Sessão válida
+em outro tenant \\
+\addlinespace[3pt]
+Insider INTEGRA (Admin/\allowbreak{}Ops) & Curiosidade, venda de dados & Acesso
+privilegiado \\
+\addlinespace[3pt]
+Profissional assistencial & Acesso além do caso & Papel legítimo \\
+\addlinespace[3pt]
+Bot comprometido /\allowbreak{} 2º dev & Exfiltração via API & Credencial válida com
+scopes \\
+\addlinespace[3pt]
+Projeto co-hospedado comprometido (n8n, heyform, Easypanel) & Movimento
+lateral & Acesso ao Docker/\allowbreak{}host \\
+\addlinespace[3pt]
+Provedor de LLM/\allowbreak{}WhatsApp & Uso secundário de dados & Recebe o que o bot
+enviar \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{Fronteiras de
+confiança}\label{md-3-fronteiras-de-confianuxe7a}
+
+\input{figures/fronteiras-confianca} TB1 bot↔API · TB2 navegador↔API · TB3 API↔DB · TB4 host
+compartilhado · TB5 backups · TB6 administração (painel e SSH) · TB7
+bot↔LLM.
+
+\Needspace{8\baselineskip}
+\subsection{STRIDE por fronteira}\label{md-4-stride-por-fronteira}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB1: Bot ↔ API}\label{md-tb1-bot--api}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3039}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3597}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0891}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries API Top 10 &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+S & Credencial do bot vazada/\allowbreak{}reutilizada & Client credentials, segredo
+Argon2id, JWT 10 min, rotação 90 d, allowlist IP opcional & API2 &
+Médio \\
+\addlinespace[3pt]
+T & Replay/\allowbreak{}duplicação de respostas & Idempotency-Key + hash do corpo,
+TLS & API6 & Baixo \\
+\addlinespace[3pt]
+R & Bot nega ter registrado consentimento &
+\caminho{evidence_ref} do provedor, auditoria com
+client\_\allowbreak{}id & --- & Baixo \\
+\addlinespace[3pt]
+I & Enumeração de telefones via \caminho{resolve} e BOLA
+por \caminho{participant_ref} & Respostas
+indistinguíveis, rate limit, \caminho{participant_ref}
+opaco e verificado contra matrícula ativa & API1, API3 & Baixo \\
+\addlinespace[3pt]
+I & Respostas excessivas (dados além do necessário) & DTOs mínimos por
+rota & API3 & Baixo \\
+\addlinespace[3pt]
+D & Inundação de requisições & Rate limit por client/\allowbreak{}rota, tamanho de
+payload, paginação & API4 & Médio (1 vCPU) \\
+\addlinespace[3pt]
+E & Bot chama rotas admin & Audience e scopes, roteadores separados &
+API5 & Baixo \\
+\addlinespace[3pt]
+--- & Fluxo de negócio abusado (ex.: completar scan em massa,
+exportações repetidas) & Quotas por participante/\allowbreak{}dia & API6 & Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB2: Navegador ↔ API
+(painel)}\label{md-tb2-navegador--api-painel}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2633}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3726}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1052}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1352}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries API Top 10 &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+S & Credential stuffing, phishing & Argon2id, lista de senhas vazadas,
+TOTP, bloqueio progressivo & API2 & Médio (TOTP é phishable) \\
+\addlinespace[3pt]
+S & Sequestro de sessão & Cookie \caminho{__Host-}
+HttpOnly Secure SameSite=Strict, rotação, ociosidade 15 min & API2 &
+Baixo \\
+\addlinespace[3pt]
+T & CSRF & Token sincronizador + Origin + SameSite & --- & Baixo \\
+\addlinespace[3pt]
+T & Mass assignment (\caminho{tenant_id},
+\caminho{role}) & Schemas
+\caminho{extra=forbid}, allowlist de propriedades & API3
+& Baixo \\
+\addlinespace[3pt]
+T & Upload malicioso (logo SVG/\allowbreak{}polyglot) & Assinatura PNG, tamanho,
+re-encode, storage privado, \caminho{nosniff} & API8 &
+Baixo \\
+\addlinespace[3pt]
+R & Admin nega alteração & Auditoria hash-chain & --- & Baixo \\
+\addlinespace[3pt]
+I & BOLA entre empresas & Filtro de tenant + RLS + 404 & API1 & Baixo \\
+\addlinespace[3pt]
+I & Reidentificação por agregados & \mbox{ADR-0009}, snapshots, sem filtros
+livres & API3, API6 & Médio \\
+\addlinespace[3pt]
+I & XSS rouba dados da página & React sem
+\caminho{dangerouslySetInnerHTML}, CSP estrita, fontes
+self-hosted & API8 & Baixo \\
+\addlinespace[3pt]
+D & Exaustão por Argon2id & Limite de concorrência de verificação, rate
+limit por IP & API4 & Médio \\
+\addlinespace[3pt]
+E & Função administrativa sem checagem & Policy Engine por ação e testes
+de função & API5 & Baixo \\
+\addlinespace[3pt]
+--- & SSRF no lookup de CNPJ & URL fixa do provedor, sem URL do usuário,
+timeout, allowlist de saída & API7, API10 & Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB3: API ↔ DB}\label{md-tb3-api--db}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3633}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3927}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+S & Uso de credencial do owner em runtime & Papéis separados, owner só
+em migrations & Baixo \\
+\addlinespace[3pt]
+T & SQL injection & ORM/\allowbreak{}consultas parametrizadas, sem SQL dinâmico &
+Baixo \\
+\addlinespace[3pt]
+T & Adulteração de auditoria/\allowbreak{}consentimento & INSERT-only, trigger,
+hash-chain com âncora externa & Baixo \\
+\addlinespace[3pt]
+I & \caminho{integra_app} lê cofre & Grants: só
+\caminho{integra_identity} & Baixo \\
+\addlinespace[3pt]
+I & Falha de filtro de tenant & RLS sem BYPASSRLS & Baixo \\
+\addlinespace[3pt]
+D & Conexões esgotadas & Pool limitado, timeouts & Médio \\
+\addlinespace[3pt]
+E & Escalada via funções \caminho{SECURITY DEFINER} &
+Proibidas salvo revisão & Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB4: Host compartilhado
+(VM)}\label{md-tb4-host-compartilhado-vm}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3035}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4064}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1681}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+S & SSH root com senha (\mbox{VM-01}) & Desativar senha/\allowbreak{}root e adotar chaves
+por pessoa (\mbox{OQ-INF-01}/\allowbreak{}02) & Médio até concluir \\
+\addlinespace[3pt]
+T/\allowbreak{}I & Projeto co-hospedado comprometido acessa Docker socket →\allowbreak{} volumes e
+secrets do INTEGRA & Redes overlay isoladas, sem montagem do socket em
+containers INTEGRA, revisão de quem tem acesso ao Docker/\allowbreak{}Easypanel,
+secrets tmpfs, KMS futuro & \textbf{Alto} (root no host = acesso
+total) \\
+\addlinespace[3pt]
+I & Portas Swarm/\allowbreak{}painel expostas (\mbox{VM-02}) & Firewall
+\caminho{DOCKER-USER}, só 22/\allowbreak{}80/\allowbreak{}443 & Médio \\
+\addlinespace[3pt]
+D & Outro projeto consome CPU/\allowbreak{}RAM (1 vCPU, sem swap) & Limites por
+container, swap 2 GB, alertas & Médio \\
+\addlinespace[3pt]
+E & Escape de container & Imagens mínimas, non-root,
+\caminho{no-new-privileges}, read-only FS, atualizações
+(\mbox{VM-05}) & Médio \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB5: Backups}\label{md-tb5-backups}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2923}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4637}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+I & Backup roubado/\allowbreak{}perdido & \caminho{age} com chave
+pública, chave privada sob custódia dupla, cofre cifrado por KEK (não
+incluída) & Baixo \\
+\addlinespace[3pt]
+T & Backup adulterado & Checksum + assinatura e restore testado &
+Baixo \\
+\addlinespace[3pt]
+D & Backup ausente/\allowbreak{}corrompido & Alerta de idade e restore mensal &
+Baixo \\
+\addlinespace[3pt]
+I & Retenção excessiva & Rotação ≈ 90 d e ledger de eliminação &
+Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB6: Administração (painel e
+operação)}\label{md-tb6-administrauxe7uxe3o-painel-e-operauxe7uxe3o}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3013}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4547}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+E & Admin lê respostas sensíveis & Matriz: negado por padrão, microdados
+só com grant & Baixo \\
+\addlinespace[3pt]
+E & Assistencial além do caso & Grants por caso, expiração, quebra de
+vidro alertada & Baixo \\
+\addlinespace[3pt]
+I & Operador lê dados via \caminho{psql} em produção &
+Acesso ao DB só por runbook, sessão registrada, chave do cofre fora do
+DB & Médio \\
+\addlinespace[3pt]
+R & Ação sem trilha & Auditoria obrigatória por caso de uso & Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsubsection{TB7: Bot ↔ LLM (fora da plataforma, responsabilidade
+compartilhada)}\label{md-tb7-bot--llm-fora-da-plataforma-responsabilidade-compartilhada}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3587}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3404}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1789}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+I & Envio de saúde/\allowbreak{}identificadores ao provedor e transferência
+internacional & \mbox{R-LLM-1}..5 (\mbox{TDD-003} §5.14), contrato, API não entrega
+dados desnecessários & Alto até contrato (\mbox{OQ-LGPD-08}) \\
+\addlinespace[3pt]
+T & Prompt injection leva o bot a chamar endpoints indevidos & Scopes
+mínimos, backend é dono das regras, sem endpoints de listagem & Médio \\
+\addlinespace[3pt]
+I & API consumida de forma insegura pelo bot (confia em respostas sem
+validar) & Contrato OpenAPI e contract tests & Médio (API10) \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{Mapeamento OWASP API Security Top 10
+(2023)}\label{md-5-mapeamento-owasp-api-security-top-10-2023}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3585}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2916}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3499}}@{}}
+\toprule\noalign{}
+\bfseries Item &\bfseries Onde se aplica &\bfseries Controles principais \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+API1 Broken Object Level Authorization & Todas as rotas com ID &
+TenantScope na consulta, RLS, 404, \mbox{NT-01}..03 \\
+\addlinespace[3pt]
+API2 Broken Authentication & Login, token OAuth & Argon2id, TOTP,
+bloqueio, JWT curto \\
+\addlinespace[3pt]
+API3 Broken Object Property Level Authorization & DTOs, mass assignment,
+agregados & Allowlist de saída por papel,
+\caminho{extra=forbid} \\
+\addlinespace[3pt]
+API4 Unrestricted Resource Consumption & Argon2id, exportações, uploads
+& Rate limit, quotas, tamanho máximo \\
+\addlinespace[3pt]
+API5 Broken Function Level Authorization &
+\caminho{/admin}, \caminho{/company},
+\caminho{/integrations} & Policy por ação, roteadores
+separados \\
+\addlinespace[3pt]
+API6 Unrestricted Access to Sensitive Business Flows & Exportação DSR,
+consultas de agregado, \caminho{resolve} & Quotas,
+snapshots, sem filtros livres \\
+\addlinespace[3pt]
+API7 Server Side Request Forgery & Lookup CNPJ & URL fixa, allowlist de
+saída \\
+\addlinespace[3pt]
+API8 Security Misconfiguration & Traefik, headers, CORS, erros & CSP,
+HSTS, sem stack trace, Problem Details \\
+\addlinespace[3pt]
+API9 Improper Inventory Management & Versões
+\caminho{/v1}, sandbox vs produção & OpenAPI como fonte,
+clients por ambiente, sandbox só com sintéticos \\
+\addlinespace[3pt]
+API10 Unsafe Consumption of APIs & Provedor CNPJ, bot como consumidor,
+WhatsApp & Validação de respostas externas, timeouts \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{Capítulos do OWASP ASVS 5.0 relevantes (nível alvo
+2)}\label{md-6-capuxedtulos-do-owasp-asvs-50-relevantes-nuxedvel-alvo-2}
+
+Encoding and Sanitization, Validation and Business Logic, Web Frontend
+Security, API and Web Service, File Handling, Authentication, Session
+Management, Authorization, Self-contained Tokens, OAuth and OIDC,
+Cryptography, Secure Communication, Configuration, Data Protection,
+Secure Coding and Architecture, Security Logging and Error Handling.
+(Rastreio requisito-a-requisito será feito na fase de hardening, sem
+inventar numeração aqui.)
+
+\Needspace{8\baselineskip}
+\subsection{Riscos residuais
+principais}\label{md-7-riscos-residuais-principais}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Host compartilhado (TB4), Alto: depende de host dedicado/KMS
+  (OQ-LGPD-15, OQ-INF-05).
+\item
+  Reidentificação por agregados em empresas pequenas, Médio.
+\item
+  LLM do bot (TB7), Alto até contrato.
+\item
+  TOTP suscetível a phishing em tempo real, Médio (WebAuthn em V2).
+\item
+  Disponibilidade em 1 vCPU, Médio.
+\end{enumerate}
+

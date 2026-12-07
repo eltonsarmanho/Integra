@@ -1,0 +1,247 @@
+% GERADO de ../../docs/privacy/DPIA_RIPD.md por scripts/docs/md_to_latex.py — não editar à mão.
+\Needspace{8\baselineskip}
+\subsection{Descrição do
+tratamento}\label{md-1-descriuxe7uxe3o-do-tratamento}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Natureza:} coleta conversacional (WhatsApp) de autorrelato
+  sobre sono, sonolência (Epworth), humor, fadiga, cognição, hábitos e
+  sinais de alerta, com devolutivas individuais, indicadores agregados à
+  empresa empregadora, orientação de segurança e encaminhamento.
+\item
+  \textbf{Escopo:} piloto ≤ 500 participantes, 1 empresa (Etapa A),
+  ciclo de 30 dias, com dados em PostgreSQL em VM compartilhada
+  (VM\_INVENTORY).
+\item
+  \textbf{Contexto:} relação de emprego (assimetria de poder e
+  voluntariedade frágil), dados sensíveis de saúde (art. 11), bot de
+  terceiro e possível uso de LLM pelo bot.
+\item
+  \textbf{Finalidades:} ver ROPA OP-01..OP-16.
+\item
+  \textbf{Dados e fluxos:} DATA\_INVENTORY.
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Necessidade e proporcionalidade (posições
+técnicas)}\label{md-2-necessidade-e-proporcionalidade-posiuxe7uxf5es-tuxe9cnicas}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2654}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7346}}@{}}
+\toprule\noalign{}
+\bfseries Princípio (art. 6º) &\bfseries Medida \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Finalidade/\allowbreak{}adequação & Finalidades granulares por consentimento (\mbox{TDD-003}
+§5.5) \\
+\addlinespace[3pt]
+Necessidade (minimização) & Sem CPF, diagnóstico, medicação, gênero,
+texto livre. Menores de 18 anos são inelegíveis (\mbox{TDD-003} §5.8), a
+validar \\
+\addlinespace[3pt]
+Livre acesso /\allowbreak{} transparência & Aviso versionado servido pela API e
+comandos de DSR no WhatsApp \\
+\addlinespace[3pt]
+Qualidade & Correção via DSR e estados de resposta explícitos
+(\mbox{RNF-03}) \\
+\addlinespace[3pt]
+Segurança /\allowbreak{} prevenção & §4 \\
+\addlinespace[3pt]
+Não discriminação & Empresa nunca vê dados individuais, e não há
+ranking/\allowbreak{}produtividade \\
+\addlinespace[3pt]
+Responsabilização & Auditoria append-only, este RIPD, ROPA \\
+\end{longtable}
+}
+
+\begin{landscape}
+\Needspace{8\baselineskip}
+\subsection{Riscos (probabilidade ×
+impacto)}\label{md-3-riscos-probabilidade--impacto}
+
+Escala: a Probabilidade P vai de 1 (rara) a 5 (quase certa) e o Impacto
+I, de 1 (mínimo) a 5 (severo ao titular). Risco = P × I: \textbf{≥ 15
+Crítico}, 8--14 Alto, 4--7 Médio, ≤ 3 Baixo. O risco residual é estimado
+\textbf{após} salvaguardas implementadas e testadas.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0662}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.2825}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0206}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0206}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0815}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.3294}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0282}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0282}}>{\RaggedRight\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.1426}}@{}}
+\toprule\noalign{}
+\bfseries ID &\bfseries Risco ao titular &\bfseries P &\bfseries I &\bfseries Inerente &\bfseries Salvaguardas &\bfseries P\textquotesingle{} &\bfseries I\textquotesingle{} &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\mbox{R-01} & Empresa obtém dado individual de saúde (painel, filtros,
+diferenças) →\allowbreak{} discriminação laboral & 4 & 5 & 20 Crítico & Só agregados
+pré-computados, k ≥ 10 (mín. 5), supressão complementar, snapshots, sem
+cruzamentos, testes A1--A7 & 2 & 5 & 10 Alto \\
+\addlinespace[3pt]
+\mbox{R-02} & BOLA/\allowbreak{}IDOR: usuário de uma empresa acessa outra & 3 & 5 & 15
+Crítico & Filtro de tenant na consulta, FKs compostas, RLS, 404 fora do
+escopo, testes negativos & 1 & 5 & 5 Médio \\
+\addlinespace[3pt]
+\mbox{R-03} & Vazamento do banco (dump, backup, volume) & 3 & 5 & 15 Crítico &
+Identidade cifrada (AEAD) com chave fora do banco, respostas
+pseudonimizadas, backups \caminho{age}, sem porta
+pública & 2 & 4 & 8 Alto \\
+\addlinespace[3pt]
+\mbox{R-04} & \textbf{Host compartilhado} (Easypanel, n8n, heyform na mesma VM,
+SSH com senha e root, \mbox{VM-01}/\allowbreak{}02/\allowbreak{}03): comprometimento de outro projeto ou
+do painel alcança volumes, secrets e chaves & 4 & 5 & 20 Crítico &
+Hardening SSH/\allowbreak{}firewall antes de dados reais, rede isolada, banco sem
+porta, secrets tmpfs, usuário de banco sem superuser, monitoramento,
+plano de host dedicado/\allowbreak{}KMS & 3 & 5 & \textbf{15 Crítico} (aceitação
+exige decisão do controlador, \mbox{OQ-LGPD-15}) \\
+\addlinespace[3pt]
+\mbox{R-05} & Chave e dados no mesmo host (KEK em Docker secret) & 3 & 4 & 12
+Alto & Grants, tmpfs, custódia offline e evolução para KMS & 2 & 4 & 8
+Alto \\
+\addlinespace[3pt]
+\mbox{R-06} & Coleta antes do consentimento /\allowbreak{} consentimento viciado por vínculo
+empregatício & 4 & 4 & 16 Crítico & Gate no backend, aviso de
+voluntariedade, empresa não sabe quem participa (adesão só agregada e
+arredondada) & 2 & 4 & 8 Alto \\
+\addlinespace[3pt]
+\mbox{R-07} & Revogação não efetiva (lembretes continuam, dados seguem em uso)
+& 3 & 3 & 9 Alto & Gate na mesma transação, eventos de saída, testes
+\mbox{NT-08}/\allowbreak{}09 & 1 & 3 & 3 Baixo \\
+\addlinespace[3pt]
+\mbox{R-08} & Abuso de acesso por Admin ou profissional assistencial & 2 & 5 &
+10 Alto & Admin sem leitura de respostas, grants temporários, quebra de
+vidro com alerta e revisão, auditoria hash-chain & 1 & 5 & 5 Médio \\
+\addlinespace[3pt]
+\mbox{R-09} & Envio de dados de saúde a provedor de LLM (bot) /\allowbreak{} transferência
+internacional & 3 & 4 & 12 Alto & Plataforma sem LLM, minimização na
+API, cláusula contratual \mbox{R-LLM-3} & 2 & 4 & 8 Alto (depende de contrato
+com 2º dev) \\
+\addlinespace[3pt]
+\mbox{R-10} & Credencial do bot vazada →\allowbreak{} leitura/\allowbreak{}escrita em massa & 3 & 4 & 12
+Alto & Scopes mínimos, JWT 10 min, rotação 90 d, rate limit, sem
+listagem, allowlist IP (\mbox{OQ-SEC-03}) & 2 & 3 & 6 Médio \\
+\addlinespace[3pt]
+\mbox{R-11} & Enumeração de telefones (descobrir quem participa) & 3 & 3 & 9
+Alto & Respostas indistinguíveis e rate limit & 1 & 3 & 3 Baixo \\
+\addlinespace[3pt]
+\mbox{R-12} & PII/\allowbreak{}saúde em logs, erros ou fixtures & 3 & 4 & 12 Alto &
+Allowlist de campos, redaction testada, dados sintéticos & 1 & 4 & 4
+Médio \\
+\addlinespace[3pt]
+\mbox{R-13} & Retenção excessiva (inclusive em backups) & 4 & 3 & 12 Alto &
+Sweeper com política, rotação de backup ≈ 90 d, ledger de eliminação & 2
+& 3 & 6 Médio \\
+\addlinespace[3pt]
+\mbox{R-14} & Dados de adolescentes (aprendizes) & 2 & 4 & 8 Alto &
+Inelegibilidade \textless{} 18 por autodeclaração & 1 & 4 & 4 Médio \\
+\addlinespace[3pt]
+\mbox{R-15} & Dano por orientação de segurança ausente/\allowbreak{}errada (sonolência ao
+dirigir) & 3 & 5 & 15 Crítico & Regras aprovadas (\mbox{OQ-SCI-04}), mensagens
+aprovadas, "não é emergência" & 2 & 5 & 10 Alto (fora do escopo de
+privacidade estrita, mas deve ser registrado) \\
+\addlinespace[3pt]
+\mbox{R-16} & Perda de chave →\allowbreak{} perda de identidade (indisponibilidade) & 2 & 3
+& 6 Médio & Escrow com 2 custodiantes e teste semestral & 1 & 3 & 3
+Baixo \\
+\addlinespace[3pt]
+\mbox{R-17} & Contradição de papéis (empresa controladora × INTEGRA) leva a
+aviso incorreto & 4 & 3 & 12 Alto & Decisão jurídica antes do aviso &
+--- & --- & Depende de \mbox{OQ-LGPD-01} \\
+\addlinespace[3pt]
+\mbox{R-18} & Correlação da mesma pessoa entre empresas (HMAC global) & 2 & 3 &
+6 Médio & HMAC só no schema \caminho{identity}, grant
+exclusivo & 1 & 3 & 3 Baixo \\
+\end{longtable}
+}
+\end{landscape}
+
+\Needspace{8\baselineskip}
+\subsection{Salvaguardas (síntese)}\label{md-4-salvaguardas-suxedntese}
+
+Técnicas: TDD-003 §5 (Argon2id+TOTP, RBAC+objeto+tenant+RLS, cofre
+AEAD/HMAC, consentimento append-only, agregados ADR-0009, acesso
+assistencial, auditoria hash-chain, regra LLM), THREAT\_MODEL,
+ACCESS\_CONTROL\_MATRIX. Organizacionais: INCIDENT\_RESPONSE,
+DATA\_SUBJECT\_REQUESTS, RETENTION\_AND\_DELETION, revisão trimestral de
+acessos, treinamento de usuários do painel, contrato com 2º dev.
+
+\Needspace{8\baselineskip}
+\subsection{Pré-condições técnicas para dados reais
+(checklist)}\label{md-5-pruxe9-condiuxe7uxf5es-tuxe9cnicas-para-dados-reais-checklist}
+
+\begin{itemize}
+\tightlist
+\item[$\square$]
+  VM-01 (SSH) e VM-02 (firewall) corrigidos e OQ-INF-01 concluída
+\item[$\square$]
+  Testes negativos NT-01..NT-24 verdes no CI
+\item[$\square$]
+  Restore de backup e recuperação de KEK testados
+\item[$\square$]
+  Varredura de logs sem PII
+\item[$\square$]
+  Aviso de privacidade aprovado e versionado
+\item[$\square$]
+  Contrato com 2º dev com cláusulas LGPD/R-LLM
+\item[$\square$]
+  Revisão de segurança sem achados críticos/altos abertos
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Itens para decisão do
+DPO/Jurídico/Controlador}\label{md-6-itens-para-decisuxe3o-do-dpojuruxeddicocontrolador}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0979}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6385}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2636}}@{}}
+\toprule\noalign{}
+\bfseries \# &\bfseries Item &\bfseries Referência \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\mbox{D-01} & Papéis de controlador/\allowbreak{}operador e resolução da contradição do
+aceite do protótipo 1 & \mbox{OQ-LGPD-01}, \mbox{PROT-C-05} \\
+\addlinespace[3pt]
+\mbox{D-02} & Base legal por operação, em especial art. 11 & \mbox{OQ-LGPD-02},
+ROPA \\
+\addlinespace[3pt]
+\mbox{D-03} & Aceitação do risco residual \mbox{R-04} (host compartilhado) ou
+exigência de host dedicado & \mbox{OQ-LGPD-15}, \mbox{OQ-INF-05} \\
+\addlinespace[3pt]
+\mbox{D-04} & Prazos de retenção e destino pós-revogação & \mbox{OQ-LGPD-04}/\allowbreak{}07 \\
+\addlinespace[3pt]
+\mbox{D-05} & Agregados: classificação (anonimizado?), k definitivo &
+\mbox{OQ-LGPD-11}, \mbox{OQ-PRIV-01} \\
+\addlinespace[3pt]
+\mbox{D-06} & Acesso assistencial: base legal, vínculo do profissional &
+\mbox{OQ-LGPD-12} \\
+\addlinespace[3pt]
+\mbox{D-07} & Uso de LLM pelo bot e transferência internacional (WhatsApp/\allowbreak{}LLM)
+& \mbox{OQ-LGPD-08} \\
+\addlinespace[3pt]
+\mbox{D-08} & Menores de 18 & \mbox{OQ-LGPD-05} \\
+\addlinespace[3pt]
+\mbox{D-09} & Critérios de comunicação de incidente (ANPD/\allowbreak{}titulares) &
+\mbox{OQ-LGPD-16} \\
+\addlinespace[3pt]
+\mbox{D-10} & Minimização: CPF, diagnóstico, medicação, gênero & \mbox{OQ-LGPD-03},
+\mbox{OQ-SCI-03} \\
+\addlinespace[3pt]
+\mbox{D-11} & Lista de supressão pós-recusa & \mbox{OQ-LGPD-13} \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
+\subsection{Parecer técnico}\label{md-7-parecer-tuxe9cnico}
+
+Com as salvaguardas implementadas, os riscos R-02, R-07, R-11 e R-14
+ficam baixos/médios. Permanecem \textbf{altos ou críticos} R-01
+(reidentificação por agregados em empresas pequenas), R-04 (host
+compartilhado), R-09 (LLM do bot) e R-15 (segurança do participante),
+que dependem de decisões do controlador. Recomendação técnica: não
+iniciar com dados reais enquanto D-01, D-02, D-03 e D-07 estiverem
+abertos.
+

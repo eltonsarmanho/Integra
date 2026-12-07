@@ -1,0 +1,476 @@
+% GERADO de ../../docs/api/WHATSAPP_INTEGRATION_CONTRACT.md por scripts/docs/md_to_latex.py — não editar à mão.
+\section{Identidade do serviço}\label{md-1-identidade-do-serviuxe7o}
+
+\begin{itemize}
+\tightlist
+\item
+  O bot é um \textbf{service principal}
+  (\caminho{client_id} por ambiente:
+  \caminho{sandbox}, \caminho{homolog},
+  \caminho{prod}), não um usuário. Um client nunca é
+  compartilhado entre ambientes.
+\item
+  O client pertence a um único tenant/programa, e toda consulta é
+  limitada a ele. Recurso de outro tenant →
+  \caminho{404 not_found} (indistinguível de
+  inexistente).
+\item
+  Credenciais (\caminho{client_secret} ≥ 256 bits) são
+  entregues \textbf{por canal seguro} (cofre de senhas compartilhado ou
+  mensagem cifrada com expiração), nunca por Git, e-mail em claro, chat
+  ou issue. Rotação: a cada 90 dias, por incidente ou desligamento de
+  pessoa, com suporte a dois segredos válidos durante a janela de troca
+  (24 h).
+\item
+  O bot NÃO recebe: acesso ao repositório completo, ao banco ou ao
+  \caminho{.env} do backend, nem credenciais
+  administrativas.
+\end{itemize}
+
+\section{Fluxo de autenticação}\label{md-2-fluxo-de-autenticauxe7uxe3o}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \caminho{POST /api/v1/oauth/token}
+  (\caminho{application/x-www-form-urlencoded},
+  \caminho{grant_type=client_credentials},
+  \caminho{client_id},
+  \caminho{client_secret},
+  \caminho{scope} opcional) ou HTTP Basic.
+\item
+  Resposta: JWT EdDSA,
+  \caminho{aud=integra-integration},
+  \caminho{expires_in=600} (10 min),
+  \caminho{kid} para rotação de chave.
+\item
+  O bot DEVE reutilizar o token até \textasciitilde60 s antes de expirar
+  e NÃO DEVE pedir um token por requisição (limite 10 req/min no
+  endpoint de token).
+\item
+  Em \caminho{401}, renovar o token \textbf{uma vez} e
+  repetir. Um segundo \caminho{401} → alarme, sem loop.
+\item
+  O token NÃO DEVE ser logado nem persistido em disco.
+\item
+  Produção (opcional, a decidir com a hospedagem do bot, OQ-WA-01):
+  allowlist de IP e/ou mTLS no Traefik.
+\end{enumerate}
+
+\section{Scopes}\label{md-3-scopes}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3181}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6819}}@{}}
+\toprule\noalign{}
+\bfseries Scope &\bfseries Operações \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\caminho{wa.participants.resolve} &
+\caminho{POST …/participants/resolve} \\
+\addlinespace[3pt]
+\caminho{wa.participants.read} &
+\caminho{GET} journey, preferences, consents/\allowbreak{}status,
+assessments/\allowbreak{}active, checkins/\allowbreak{}next, recommendations,
+experiments/\allowbreak{}available, insights/\allowbreak{}weekly, events \\
+\addlinespace[3pt]
+\caminho{wa.preferences.write} &
+\caminho{PATCH …/preferences} \\
+\addlinespace[3pt]
+\caminho{wa.consents.write} &
+\caminho{POST} consents, pause, resume, withdraw \\
+\addlinespace[3pt]
+\caminho{wa.assessments.write} &
+\caminho{POST} assessments,
+\caminho{PUT} answers, \caminho{POST}
+complete \\
+\addlinespace[3pt]
+\caminho{wa.checkins.write} &
+\caminho{POST} checkins,
+\caminho{POST checkins/{ref}/skip} \\
+\addlinespace[3pt]
+\caminho{wa.content.read} &
+\caminho{GET content/{ref}} \\
+\addlinespace[3pt]
+\caminho{wa.experiments.write} &
+\caminho{POST} experiments, logs, finish \\
+\addlinespace[3pt]
+\caminho{wa.safety.write} &
+\caminho{POST safety-events} \\
+\addlinespace[3pt]
+\caminho{wa.interactions.write} &
+\caminho{POST interactions},
+\caminho{POST content/{ref}/viewed} \\
+\addlinespace[3pt]
+\caminho{wa.dsr.write} &
+\caminho{POST participants/{ref}/data-requests}
+(requisições de titular, LGPD art. 18) \\
+\end{longtable}
+}
+
+Prefixo omitido:
+\caminho{/api/v1/integrations/whatsapp}. Scope ausente →
+\caminho{403 forbidden_scope}. Leitura de eventos usa
+\caminho{wa.participants.read} (scope dedicado proposto
+em OQ-WA-11).
+
+\section{Operações permitidas e
+proibidas}\label{md-4-operauxe7uxf5es-permitidas-e-proibidas}
+
+\textbf{Permitido:} apenas as 31 operações do OpenAPI (tags
+\caminho{integration-whatsapp},
+\caminho{oauth}, \caminho{health}).
+
+\textbf{Proibido (o backend rejeita ou não oferece):}
+
+\begin{itemize}
+\tightlist
+\item
+  SQL, filtros livres, \caminho{include_sensitive},
+  campos extras no corpo (schemas com
+  \caminho{additionalProperties: false} → 422).
+\item
+  Ler telefone, nome, CPF ou qualquer identificador direto. O bot só
+  conhece \caminho{participant_ref} opaco.
+\item
+  Listar participantes, ler respostas brutas de outros fluxos, acessar
+  agregados corporativos ou dados assistenciais.
+\item
+  Decidir elegibilidade, consentimento, próximo passo, recomendação,
+  regra de segurança ou \caminho{data_referencia}
+  localmente: o bot pergunta ao backend.
+\item
+  Reescrever ou gerar por LLM textos de aviso, segurança, explicação ou
+  conteúdo científico: textos
+  \caminho{ApprovedMessage}/\caminho{Content}
+  são enviados literalmente.
+\end{itemize}
+
+\section{Idempotência}\label{md-5-idempotuxeancia}
+
+\begin{itemize}
+\tightlist
+\item
+  \caminho{Idempotency-Key} (UUID v4)
+  \textbf{obrigatória} em todo
+  \caminho{POST}/\caminho{PUT} da tag
+  \caminho{integration-whatsapp} (exceto
+  \caminho{/oauth/token}). Ausente →
+  \caminho{400 idempotency_key_required}.
+\item
+  Uma chave por \textbf{operação lógica} (ex.: uma resposta do
+  participante). Retentativas DEVEM reutilizar a mesma chave.
+\item
+  Janela: 24 h, escopo
+  \caminho{client_id + método + rota}. Mesma chave +
+  mesmo corpo → resposta original com
+  \caminho{Idempotency-Replayed: true}. Mesma chave +
+  corpo diferente → \caminho{409 idempotency_conflict}
+  (não retentar). Requisição concorrente com a mesma chave →
+  \caminho{409 request_in_progress} (retentar com
+  backoff).
+\item
+  \caminho{PATCH preferences} usa
+  \caminho{If-Match} (ETag do
+  \caminho{GET}). Se divergente →
+  \caminho{412 precondition_failed}.
+\item
+  Operações de estado (pause, resume, withdraw, finish, skip, complete)
+  são idempotentes também por estado: repetir após sucesso devolve 200.
+\end{itemize}
+
+\section{Retries, timeouts e
+limites}\label{md-6-retries-timeouts-e-limites}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2428}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7572}}@{}}
+\toprule\noalign{}
+\bfseries Item &\bfseries Valor \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Timeout do cliente & conexão 3 s · leitura 10 s \\
+\addlinespace[3pt]
+SLO do servidor & p95 \textless{} 300 ms (\mbox{RNF-09}) \\
+\addlinespace[3pt]
+Tentativas máximas & 5 (inclui a primeira) \\
+\addlinespace[3pt]
+Backoff & exponencial \texttt{min(30 s, 0,5 s × 2\textasciicircum{}n)}
+com \emph{full jitter}. Se houver \caminho{Retry-After},
+usar o valor \\
+\addlinespace[3pt]
+Retentável & erros de rede/\allowbreak{}timeout, \caminho{429},
+\caminho{500}, \caminho{502},
+\caminho{503}, \caminho{504},
+\caminho{409 request_in_progress} \\
+\addlinespace[3pt]
+Não retentável & \caminho{400},
+\caminho{403}, \caminho{404},
+\caminho{409} (demais códigos),
+\caminho{412} (recarregar e refazer),
+\caminho{422}. Já o \caminho{401}, só
+após renovar o token uma vez \\
+\addlinespace[3pt]
+Rate limit por client & 20 req/\allowbreak{}s sustentado, burst 40 \\
+\addlinespace[3pt]
+Rate limit por \caminho{participant_ref} & 60
+escritas/\allowbreak{}min \\
+\addlinespace[3pt]
+Endpoint de token & 10 req/\allowbreak{}min por client \\
+\addlinespace[3pt]
+Polling de eventos & 1 requisição a cada 30--60 s, com
+\caminho{limit} padrão 100 e máximo 500 \\
+\end{longtable}
+}
+
+Excedido → \caminho{429 rate_limited} +
+\caminho{Retry-After} (segundos). Valores são do piloto
+(≤ 500 participantes, picos \textless{} 20 req/s, conforme TDD-000 §14)
+e podem ser revistos por change request.
+
+\section{Paginação}\label{md-7-paginauxe7uxe3o}
+
+Cursor opaco:
+\caminho{GET …/events?after=<next_cursor>&limit=100}.
+Resposta \caminho{{items, next_cursor, has_more}}. O
+bot persiste \caminho{next_cursor} \textbf{depois} de
+processar a página (at-least-once) e deduplica por
+\caminho{event_id}. Cursor inválido →
+\caminho{422}. Retenção proposta da outbox para polling:
+7 dias. Listas curtas (recomendações ≤ 5, experimentos ≤ 10) não são
+paginadas.
+
+\section{Correlação}\label{md-8-correlauxe7uxe3o}
+
+\caminho{X-Correlation-ID} (UUID/ULID aleatório, 8--64
+chars \caminho{[A-Za-z0-9-]}) por conversa/fluxo, sempre
+ecoado na resposta e incluído no Problem
+(\caminho{correlation_id}). NÃO DEVE conter telefone,
+\caminho{participant_ref} ou dado de negócio. Para
+suporte, o bot informa apenas \caminho{correlation_id}
+e horário UTC.
+
+\section{Datas e fusos}\label{md-9-datas-e-fusos}
+
+Datas em \caminho{YYYY-MM-DD}, timestamps em UTC
+ISO-8601 com \caminho{Z} e horários locais em
+\caminho{HH:MM}, acompanhados de
+\caminho{timezone} IANA.
+\caminho{data_referencia} é \textbf{calculada pelo
+backend} (em \caminho{checkins/next}) e apenas ecoada
+pelo bot.
+
+\section{\texorpdfstring{Catálogo de erros (RFC 9457,
+\texttt{application/\allowbreak{}problem+json})}{Catálogo de erros (RFC 9457, application/problem+json)}}\label{md-10-catuxe1logo-de-erros-rfc-9457-applicationproblemjson}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0878}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2451}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3149}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3521}}@{}}
+\toprule\noalign{}
+\bfseries HTTP &\bfseries \caminho{code} &\bfseries Significado &\bfseries Ação do bot \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+400 & \caminho{validation_error} & JSON malformado &
+corrigir (bug) \\
+\addlinespace[3pt]
+400 & \caminho{idempotency_key_required} & cabeçalho
+ausente & corrigir (bug) \\
+\addlinespace[3pt]
+401 & \caminho{unauthorized} & token ausente/\allowbreak{}expirado &
+renovar 1×, repetir \\
+\addlinespace[3pt]
+403 & \caminho{forbidden_scope} & scope não concedido &
+não repetir e abrir change request \\
+\addlinespace[3pt]
+403 & \caminho{consent_required} & sem consentimento
+válido & conduzir ao fluxo de consentimento \\
+\addlinespace[3pt]
+404 & \caminho{not_found} & inexistente ou fora do
+tenant & não repetir \\
+\addlinespace[3pt]
+409 & \caminho{participant_paused} & participação
+pausada & não coletar e oferecer "retomar" \\
+\addlinespace[3pt]
+409 & \caminho{participant_withdrawn} & participante
+saiu & encerrar e não enviar mensagens \\
+\addlinespace[3pt]
+409 & \caminho{idempotency_conflict} & chave
+reutilizada com outro corpo & bug: não repetir \\
+\addlinespace[3pt]
+409 & \caminho{request_in_progress} & mesma chave em
+processamento & retentar com backoff \\
+\addlinespace[3pt]
+409 & \caminho{invalid_state} & transição não permitida
+(ex.: avaliação concluída, check-in expirado) & consultar
+\caminho{journey}/\allowbreak{}recurso e seguir \\
+\addlinespace[3pt]
+412 & \caminho{precondition_failed} & ETag divergente &
+\caminho{GET} e reaplicar \\
+\addlinespace[3pt]
+412 & \caminho{notice_version_outdated} & aviso mudou
+& reexibir aviso vigente \\
+\addlinespace[3pt]
+412 & \caminho{catalog_version_mismatch} & catálogo
+mudou & recarregar \caminho{assessments/active} \\
+\addlinespace[3pt]
+422 & \caminho{validation_error} & regra semântica
+(\caminho{errors[]} com JSON Pointer) & corrigir
+entrada/\allowbreak{}pedir de novo \\
+\addlinespace[3pt]
+429 & \caminho{rate_limited} & limite excedido &
+aguardar \caminho{Retry-After} \\
+\addlinespace[3pt]
+500 & \caminho{internal_error} & falha interna &
+retentar com backoff \\
+\addlinespace[3pt]
+503 & \caminho{service_unavailable} & indisponível &
+retentar, com fluxo alternativo ao participante (\mbox{CA-8}.2.2) \\
+\end{longtable}
+}
+
+\caminho{detail} nunca contém dados pessoais. O bot
+decide por \caminho{code}, nunca por
+\caminho{title}/\caminho{detail}.
+
+\section{Comportamento por estado do
+participante}\label{md-11-comportamento-por-estado-do-participante}
+
+Resumo (detalhe por operação no OpenAPI e no TDD-002 §5.6): \textbf{sem
+consentimento} → apenas resolve, journey, consents/status, consents,
+pause, withdraw, data-requests, content e interactions. Nas demais →
+\caminho{403 consent_required}. \textbf{Pausado} →
+leituras de estado e ajustes permitidos. Coleta e leituras que disparam
+abordagem (\caminho{checkins/next},
+\caminho{recommendations},
+\caminho{assessments},
+\caminho{experiments},
+\caminho{insights}) →
+\caminho{409 participant_paused}. Safety-events e skip
+são aceitos. \textbf{Retirado} → resolve devolve
+\caminho{NOT_RESOLVED},
+\caminho{data-requests} e
+\caminho{withdraw} continuam aceitos (direitos
+persistem) e tudo o mais →
+\caminho{409 participant_withdrawn}. Requisições de
+titular (\caminho{data-requests}) são aceitas em
+qualquer estado. Para \caminho{DELETION}, o bot confirma
+em 2 passos antes de chamar.
+
+\section{Versionamento e
+depreciação}\label{md-12-versionamento-e-depreciauxe7uxe3o}
+
+\begin{itemize}
+\tightlist
+\item
+  \caminho{/v1} só recebe mudanças \textbf{aditivas}
+  (novo endpoint, novo campo opcional na requisição, novo campo na
+  resposta, novo valor de enum \textbf{somente} quando marcado como
+  extensível no changelog). O bot DEVE ignorar campos de resposta
+  desconhecidos. Já o backend rejeita campos desconhecidos na
+  requisição.
+\item
+  Breaking change (remover/renomear campo, tornar obrigatório, mudar
+  semântica, novo valor de enum não anunciado) →
+  \caminho{/v2}, com \caminho{/v1}
+  mantida por ≥ 90 dias após \caminho{/v2} em produção.
+\item
+  Depreciação sinalizada por cabeçalhos
+  \caminho{Deprecation} e
+  \caminho{Sunset} (RFC 8594) e entrada em
+  \caminho{docs/change-log/DOCUMENTATION_CHANGELOG.md}.
+\item
+  \caminho{info.version} segue SemVer do contrato, e
+  \caminho{x-status} passa de DRAFT a APPROVED somente
+  com aprovação do Tech Lead e do dev WhatsApp.
+\end{itemize}
+
+\section{Regras de privacidade para o bot
+(obrigatórias)}\label{md-13-regras-de-privacidade-para-o-bot-obrigatuxf3rias}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  NÃO logar conteúdo de mensagens, telefone, respostas,
+  \caminho{comment} de experimento, textos de aviso
+  preenchidos ou token. Logs do bot:
+  \caminho{correlation_id}, rota, status,
+  \caminho{code}, latência.
+\item
+  NÃO enviar dados de saúde, respostas,
+  \caminho{participant_ref} ou identificadores a
+  provedor de LLM sem avaliação aprovada (\textbf{OQ-LGPD-08}, RS-15).
+  Até lá, LLM só pode classificar intenção de mensagens sem persistência
+  e sem envio de dados retornados pela API, ou então não ser usado.
+\item
+  NÃO manter banco local de respostas. Estado permitido: sessão
+  conversacional transitória (≤ 24 h, janela de atendimento do WhatsApp)
+  com \caminho{participant_ref}, passo corrente,
+  \caminho{Idempotency-Key} pendente e
+  \caminho{next_cursor}. O mapeamento
+  telefone→\caminho{participant_ref} fica apenas em
+  memória/cache cifrado com TTL ≤ 24 h.
+\item
+  Textos de aviso, segurança e explicação são enviados
+  \textbf{literalmente}. O bot nunca promete atendimento de emergência
+  ou vigilância.
+\item
+  Registrar cada interação relevante em
+  \caminho{POST /interactions} (tipo, contexto, regra,
+  resultado, sem conteúdo).
+\item
+  Ao receber \caminho{participant.withdrawn} ou
+  \caminho{409 participant_withdrawn} (após concluir
+  eventual \caminho{data-requests} na mesma conversa),
+  apagar a sessão local daquele participante e cessar envios.
+\item
+  Incidente (vazamento, credencial exposta) → comunicar imediatamente ao
+  Tech Lead e ao DPO. A credencial é revogada.
+\end{enumerate}
+
+\section{Testes de contrato
+compartilhados}\label{md-14-testes-de-contrato-compartilhados}
+
+\begin{itemize}
+\tightlist
+\item
+  Fonte única: \caminho{docs/api/openapi.yaml}, validado
+  por \caminho{redocly lint} em CI.
+\item
+  Backend: Schemathesis contra o backend em CI (todas as rotas
+  \caminho{…/wa/*}), mais testes negativos
+  CT-WA-AUTH/IDEMP/RATE e API-CONS-NEG.
+\item
+  Bot: testes contra o mock Prism (mesmo arquivo) e, quando disponível,
+  contra o sandbox de homologação.
+\item
+  Exemplos do contrato servem de fixtures (sintéticos). Uma mudança que
+  quebre testes do outro lado é \emph{breaking} por definição.
+\end{itemize}
+
+\section{Processo de mudança (sem alterações
+unilaterais)}\label{md-15-processo-de-mudanuxe7a-sem-alterauxe7uxf5es-unilaterais}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Quem precisa da mudança abre um \textbf{change request} (issue com
+  rótulo \caminho{contract-change}): motivação,
+  operação, diff proposto do OpenAPI, classificação (aditiva/breaking),
+  impacto em privacidade.
+\item
+  Revisão conjunta Tech Lead + dev WhatsApp (e DPO se envolver dado
+  pessoal/sensível novo). Nenhum lado altera o contrato sozinho.
+\item
+  Aprovado → PR que atualiza, na ordem: OpenAPI, este guia, TDD-002,
+  changelog, com lint + contract tests verdes.
+\item
+  Publicação: mock/sandbox atualizado, backend implementa e bot adapta.
+  Breaking → \caminho{/v2} e plano de depreciação.
+\end{enumerate}
+

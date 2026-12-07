@@ -1,0 +1,9 @@
+flowchart LR
+  subgraph VM[VM existente - Docker]
+    T[Traefik existente TLS] --> W[integra-web React]
+    T --> A[integra-api FastAPI]
+    A --> D[(integra-db PostgreSQL 18)]
+    J[integra-jobs] --> D
+  end
+  BOT[Bot WhatsApp] -->|HTTPS| T
+  D -.backup cifrado.-> S[(Armazenamento externo)]

@@ -1,0 +1,250 @@
+% GERADO de ../../docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md por scripts/docs/md_to_latex.py — não editar à mão.
+\Needspace{8\baselineskip}
+\subsection{O que você recebe (e o que não
+recebe)}\label{md-1-o-que-vocuxea-recebe-e-o-que-nuxe3o-recebe}
+
+\begin{itemize}
+\tightlist
+\item
+  Recebe: \caminho{docs/api/} (contrato, guias,
+  exemplos), credencial de integração individual por ambiente, sandbox.
+\item
+  Não recebe nem precisa: repositório completo, banco,
+  \caminho{.env} do backend, credenciais
+  administrativas.
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Subir o sandbox mock
+(local)}\label{md-2-subir-o-sandbox-mock-local}
+
+Requisitos: Node.js ≥ 20, Python ≥ 3.11
+(\caminho{pip install httpx}),
+\caminho{curl}, \caminho{jq},
+\caminho{uuidgen}.
+
+\begin{lstlisting}[language=bash]
+npx @stoplight/prism-cli mock docs/api/openapi.yaml -p 4010 -h 127.0.0.1
+# saúde
+curl -s http://127.0.0.1:4010/health/live
+\end{lstlisting}
+
+Dicas do Prism:
+
+\begin{itemize}
+\tightlist
+\item
+  Valida requisições contra o contrato: corpo com campo extra,
+  \caminho{Idempotency-Key} ausente ou
+  \caminho{Authorization} ausente são rejeitados (o mock
+  responde \caminho{422}/\caminho{401},
+  enquanto o backend real responde
+  \caminho{400 idempotency_key_required} para
+  cabeçalho ausente).
+\item
+  Forçar respostas de erro para testar seus fluxos: cabeçalho
+  \caminho{Prefer: code=409, example=participant_paused}
+  (ou \caminho{code=403, example=consent_required},
+  \caminho{code=429},
+  \caminho{code=412, example=catalog_version_mismatch}).
+\item
+  Qualquer token Bearer é aceito pelo mock.
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Credenciais de
+desenvolvimento}\label{md-3-credenciais-de-desenvolvimento}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Solicite ao Tech Lead o
+  \caminho{client_id}/\caminho{client_secret}
+  do ambiente \caminho{sandbox}. A entrega é \textbf{por
+  canal seguro} (cofre compartilhado ou mensagem cifrada com expiração).
+\item
+  Copie \caminho{docs/api/examples/.env.example} para
+  \caminho{docs/api/examples/.env} (ou para o seu
+  projeto) e preencha. \textbf{Nunca} commitar
+  \caminho{.env}.
+\item
+  Para o mock local, qualquer valor fictício funciona (ex.:
+  \caminho{INTEGRA_CLIENT_SECRET=dummy-local-only}).
+\end{enumerate}
+
+\begin{lstlisting}[language=bash]
+set -a; source docs/api/examples/.env; set +a
+\end{lstlisting}
+
+\Needspace{8\baselineskip}
+\subsection{Fluxo ponta a ponta com
+curl}\label{md-4-fluxo-ponta-a-ponta-com-curl}
+
+Script completo:
+\href{examples/curl_examples.sh}{\caminho{examples/curl_examples.sh}}
+(token → resolve → consentimento → jornada → Scan → check-in →
+recomendações → eventos → pausa).
+
+\begin{lstlisting}[language=bash]
+B=$INTEGRA_API_BASE_URL; WA=$B/api/v1/integrations/whatsapp; CORR=$(uuidgen)
+
+# 1. token (reutilize por ~9 min)
+TOKEN=$(curl -s -X POST $B/api/v1/oauth/token \
+  --data-urlencode grant_type=client_credentials \
+  --data-urlencode client_id=$INTEGRA_CLIENT_ID \
+  --data-urlencode client_secret=$INTEGRA_CLIENT_SECRET \
+  --data-urlencode "scope=$INTEGRA_SCOPES" | jq -r .access_token)
+
+# 2. resolver telefone (sintético!)
+curl -s -X POST $WA/participants/resolve \
+  -H "Authorization: Bearer $TOKEN" -H "X-Correlation-ID: $CORR" \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
+  -d '{"phone_e164":"+5500000000001"}'
+# → {"resolution":"RESOLVED","participant_ref":"pr_…","state":"INVITED","consent_status":"NONE","next_step":"CONSENT"}
+
+# 3. responder pergunta do Scan (PUT idempotente)
+curl -s -X PUT $WA/assessments/as_2Bc3De4Fg5Hi6Jk7Lm8No9/answers/SCAN.1.CAFFEINE_CUPS \
+  -H "Authorization: Bearer $TOKEN" -H "X-Correlation-ID: $CORR" \
+  -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
+  -d '{"catalog_version":"SCAN-0.1.0","answer_state":"ANSWERED","numeric_value":2}'
+\end{lstlisting}
+
+Regras do fluxo:
+
+\begin{itemize}
+\tightlist
+\item
+  \caminho{NOT_RESOLVED} → mensagem genérica, sem
+  explicar o motivo (não revela existência).
+\item
+  \caminho{next_step=CONSENT} → exiba
+  \caminho{current_notice.text} \textbf{literalmente}
+  (de \caminho{GET …/consents/status}), aguarde aceite
+  explícito, então \caminho{POST …/consents}.
+\item
+  Retomada do Scan: \caminho{GET …/assessments/active} →
+  \caminho{next_question_code}.
+\item
+  Check-in: \caminho{GET …/checkins/next} (204 = nada
+  agora) → ecoe \caminho{checkin_ref} e
+  \caminho{data_referencia} no
+  \caminho{POST …/checkins}. Nunca calcule
+  \caminho{data_referencia} no bot.
+\item
+  Pular check-in:
+  \caminho{POST …/checkins/{ref}/skip}, sem cobrança
+  ou mensagem de culpa.
+\item
+  "pausar" / "sair" → \caminho{POST …/pause} /
+  \caminho{POST …/withdraw} (após confirmação).
+\item
+  "meus dados", "exportar", "corrigir", "apagar meus dados" →
+  \caminho{POST …/participants/{ref}/data-requests}
+  com \caminho{type} (ACCESS, PORTABILITY, CORRECTION,
+  DELETION, OPPOSITION), sendo \caminho{DELETION} só
+  após confirmação em 2 passos. A resposta ao titular chega depois
+  (resumo no WhatsApp ou link seguro).
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Python (httpx)}\label{md-5-python-httpx}
+
+Exemplo tipado com retry, backoff com jitter e idempotência:
+\href{examples/python_client_example.py}{\caminho{examples/python_client_example.py}}.
+
+\begin{lstlisting}[language=bash]
+python3 docs/api/examples/python_client_example.py
+# resolve: RESOLVED CONSENT
+# consent: GRANTED
+# answer: SCAN.1.CAFFEINE_CUPS ANSWERED next: SCAN.1.CAFFEINE_LAST_TIME
+# checkin: COMPLETED 2026-12-07
+\end{lstlisting}
+
+Trecho essencial (a chave é criada \textbf{uma vez} por operação e
+reutilizada nas tentativas):
+
+\begin{lstlisting}[language=Python]
+idem_key = str(uuid.uuid4())
+for attempt in range(5):
+    resp = http.request(method, path, json=body, headers={
+        "Authorization": f"Bearer {token}", "Idempotency-Key": idem_key,
+        "X-Correlation-ID": correlation_id})
+    if resp.status_code in {429, 500, 502, 503, 504}:
+        time.sleep(float(resp.headers.get("Retry-After") or random.uniform(0, min(30, 0.5 * 2 ** attempt))))
+        continue
+    break
+\end{lstlisting}
+
+\Needspace{8\baselineskip}
+\subsection{Retries com
+Idempotency-Key}\label{md-6-retries-com-idempotency-key}
+
+\begin{itemize}
+\tightlist
+\item
+  Mesma operação lógica → mesma chave em todas as tentativas, e nova
+  operação → nova chave.
+\item
+  Retentar: rede/timeout, 429 (respeitar
+  \caminho{Retry-After}), 500/502/503/504,
+  \caminho{409 request_in_progress}. Máx. 5
+  tentativas.
+\item
+  Não retentar: 400, 403, 404, 409 (demais), 412 (recarregar e refazer),
+  422.
+\item
+  Resposta com \caminho{Idempotency-Replayed: true} =
+  sua tentativa anterior já tinha sido aplicada.
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Eventos (polling)}\label{md-7-eventos-polling}
+
+\caminho{GET …/events?after=<cursor>&limit=100} a cada
+30--60 s. Processe, deduplique por \caminho{event_id},
+\textbf{depois} salve \caminho{next_cursor}.
+\caminho{checkin.due} traz
+\caminho{checkin_ref}. Já
+\caminho{participant.paused}/\caminho{participant.withdrawn}
+exigem parar envios imediatamente.
+
+\Needspace{8\baselineskip}
+\subsection{Testes de contrato
+(planejado)}\label{md-8-testes-de-contrato-planejado}
+
+\begin{itemize}
+\tightlist
+\item
+  Lint do contrato:
+  \caminho{npx --yes @redocly/cli@2 lint docs/api/openapi.yaml --config docs/api/redocly.yaml}.
+\item
+  Schemathesis contra o sandbox/homologação quando o backend existir
+  (planejado, ainda não executável):
+
+\begin{lstlisting}[language=bash]
+schemathesis run docs/api/openapi.yaml --url "$INTEGRA_API_BASE_URL" \
+  -H "Authorization: Bearer $TOKEN" --checks all
+\end{lstlisting}
+\item
+  No lado do bot: rode seus testes contra o Prism local e use
+  \caminho{Prefer: code=…} para cobrir 403/409/412/429.
+\end{itemize}
+
+\Needspace{8\baselineskip}
+\subsection{Privacidade (resumo, ver contrato
+§13)}\label{md-9-privacidade-resumo-ver-contrato-13}
+
+Nada de telefone, respostas, texto livre ou token em logs. Nada de dados
+de saúde para LLM sem aprovação (OQ-LGPD-08). Nada de banco local de
+respostas. Textos aprovados são enviados literalmente, e dados de teste
+são sempre sintéticos (telefones
+\caminho{+55000000000NN}).
+
+\Needspace{8\baselineskip}
+\subsection{Precisa mudar o
+contrato?}\label{md-10-precisa-mudar-o-contrato}
+
+Abra change request (contrato §15). Nenhum lado altera o contrato
+sozinho.
+

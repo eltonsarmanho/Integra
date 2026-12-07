@@ -1,0 +1,27 @@
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[e/.style={interno,minimum width=3.3cm},s/.style={restrito,minimum width=3.3cm}]
+\node[e] (company)  at (0,0)     {org.company\\(tenant)};
+\node[e] (campaign) at (4.5,0)   {campaign.\\campaign};
+\node[e] (enroll)   at (9,0)     {campaign.\\enrollment};
+\node[e] (ref)      at (0,-2.2)  {integration.\\participant\_ref};
+\node[e] (part)     at (9,-2.2)  {participant.\\participant};
+\node[s] (ident)    at (13.5,-2.2){identity.\\participant\_identity};
+\node[e] (consent)  at (4.5,-4.4){privacy.\\consent\_event};
+\node[e] (assess)   at (9,-4.4)  {assessment.\\assessment};
+\node[e] (chk)      at (13.5,-4.4){checkin.checkin};
+\node[e] (ver)      at (4.5,-6.6){assessment.\\instrument\_version};
+\node[e] (ans)      at (9,-6.6)  {assessment.answer};
+\node[s] (safety)   at (13.5,-6.6){safety.safety\_event};
+\draw[seta] (company) -- node[rotulo,above]{1:N} (campaign);
+\draw[seta] (campaign) -- node[rotulo,above]{1:N} (enroll);
+\draw[seta] (part) -- node[rotulo,right]{1:N} (enroll);
+\draw[seta] (part) -- node[rotulo,above]{1:1} (ident);
+\draw[retorno] (ref) -- node[rotulo,above]{opaco 1:1} (part);
+\draw[seta] (part) -- (consent);
+\draw[seta] (part) -- (assess);
+\draw[seta] (part) -- (chk);
+\draw[seta] (assess) -- node[rotulo,right]{1:N} (ans);
+\draw[seta] (ver) -- (ans);
+\draw[seta] (chk) -- (safety);
+\end{tikzpicture}
+\end{adjustbox}

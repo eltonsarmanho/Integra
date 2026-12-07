@@ -1,0 +1,28 @@
+\chapter{Domínio e Modelo de Dados}\label{cap:dados}
+
+O modelo de dados é onde a privacidade se concretiza: se a estrutura mistura quem a pessoa é com o que ela respondeu, nenhum controle posterior corrige isso por completo. O detalhamento está em \caminho{docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md} e em \caminho{docs/database/POSTGRESQL_DESIGN.md}, que descreve 75 tabelas e 2 views com colunas, chaves, índices, políticas de acesso, classificação e retenção. O Apêndice~\ref{ap:dicionario} traz o dicionário de dados. Depois da aprovação, o schema oficial passa a ser definido pelas migrations do Alembic.
+
+\section{Princípios}
+\begin{itemize}
+\item Cada módulo tem seu próprio schema PostgreSQL (\texttt{iam}, \texttt{org}, \texttt{campaign}, \texttt{participant}, \texttt{identity}, \texttt{privacy}, \texttt{assessment}, \texttt{checkin}, \texttt{content}, \texttt{experiment}, \texttt{safety}, \texttt{insights}, \texttt{integration} e \texttt{audit}).
+\item O isolamento entre empresas (tenants) tem três barreiras: o filtro aplicado pelo caso de uso, a chave estrangeira composta \texttt{(id, tenant\_id)} e a \gls{rls} com \texttt{FORCE}, que protege os dados mesmo se o código falhar.
+\item Os identificadores diretos existem apenas no schema \texttt{identity} e ficam cifrados. Os demais módulos conhecem somente o \texttt{participant\_id}, e o bot conhece somente o \gls{participantref}.
+\item Uma versão de catálogo não muda depois de publicada, e itens e opções têm códigos estáveis (CONF-14). Dessa forma, uma resposta antiga continua tendo o mesmo significado.
+\item O campo \texttt{answer\_state} registra cinco situações possíveis de uma pergunta. O valor \texttt{NOT\_ASKED} é gravado pelo próprio sistema, e o bot envia apenas os outros quatro.
+\item Consentimentos, auditoria e eventos de segurança são \emph{append-only}: é possível acrescentar registros, mas não alterá-los nem apagá-los, o que o banco garante por revogação de permissões e por triggers. Também não há exclusão em cascata.
+\end{itemize}
+
+\section{Modelo conceitual (núcleo)}
+A Figura~\ref{fig:er-nucleo} mostra as entidades centrais. Observe que a identidade do participante e os eventos de segurança, destacados em vermelho, ficam separados das demais tabelas e têm acesso restrito.
+
+\begin{figure}[H]\centering
+\input{figures/er-nucleo}
+\caption{Entidades centrais (vermelho: acesso restrito)}\label{fig:er-nucleo}
+\fonte{TDD-001 §5.15 (diagrama ER completo em Mermaid no próprio TDD).}
+\end{figure}
+
+\section*{Decisões detalhadas (geradas de TDD-001 §5.2--5.14)}
+\addcontentsline{toc}{section}{Decisões detalhadas do modelo}
+{\small
+\input{generated/tdd001-modelo}
+}

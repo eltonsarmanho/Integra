@@ -1,0 +1,61 @@
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Pagella}
+\directlua{luaotfload.add_fallback("simbolos",{"DejaVuSans.ttf:mode=node;"})
+  luaotfload.add_fallback("simbolosmono",{"DejaVuSansMono.ttf:mode=node;"})}
+\setsansfont{TeX Gyre Heros}[Scale=MatchLowercase,RawFeature={fallback=simbolos}]
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase,RawFeature={fallback=simbolosmono}]
+\usepackage[brazilian]{babel}
+\usepackage{microtype}
+\usepackage[autostyle]{csquotes}
+\usepackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+\usepackage[backend=biber,style=numeric,sorting=none,urldate=iso,seconds=true]{biblatex}
+\addbibresource{references.bib}
+\usepackage{xcolor}
+\definecolor{integra}{HTML}{1F4E79}
+\definecolor{alerta}{HTML}{B03A2E}
+\usepackage{graphicx,booktabs,longtable,array,tabularx,xltabular,multirow,float,pdflscape,adjustbox}
+\usepackage[font=small,labelfont={bf,sf},skip=6pt]{caption}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{1}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds,calc}
+\input{figures/estilos}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,literate={á}{{\'a}}1{ã}{{\~a}}1{ç}{{\c c}}1{é}{{\'e}}1{ó}{{\'o}}1{í}{{\'i}}1}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{decisao}[1][]{colback=integra!5,colframe=integra,title={#1},fonttitle=\bfseries\sffamily}
+\newtcolorbox{pendencia}[1][]{colback=alerta!5,colframe=alerta,title={#1},fonttitle=\bfseries\sffamily}
+\usepackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily INTEGRA Sono: Relatório Técnico de Handoff}
+\fancyhead[R]{\small\sffamily v\docversion\ (\docstatus)}
+\fancyfoot[C]{\thepage}
+\usepackage[hidelinks,pdfusetitle,bookmarksnumbered]{hyperref}
+\usepackage[acronym,toc,nonumberlist,nopostdot]{glossaries-extra}
+\setabbreviationstyle[acronym]{long-short}
+\makeglossaries
+\usepackage{xurl}
+\urlstyle{tt}
+\DeclareUrlCommand\caminho{\urlstyle{tt}}
+\makeatletter\g@addto@macro\UrlBreaks{\do\(\do\)}\makeatother
+\usepackage{needspace}
+\newcommand{\fonte}[1]{\par\smallskip{\footnotesize\textit{Fonte:} #1}}
+% compatibilidade com tabelas/listas geradas por pandoc
+\usepackage{calc}
+\usepackage{ragged2e}
+\usepackage[raggedright]{titlesec}
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{integra}\raggedright}
+  {\large\chaptertitlename\ \thechapter}{6pt}{\huge}[\vspace{6pt}\titlerule]
+\titlespacing*{\chapter}{0pt}{-14pt}{22pt}
+\titleformat*{\section}{\Large\sffamily\bfseries\color{integra}\raggedright}
+\titleformat*{\subsection}{\large\sffamily\bfseries\color{integra}\raggedright}
+\titleformat*{\subsubsection}{\normalsize\sffamily\bfseries\raggedright}
+\usepackage{amssymb} % \square em listas de tarefas do pandoc
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\real}[1]{#1}

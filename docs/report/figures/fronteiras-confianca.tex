@@ -1,0 +1,29 @@
+% Redesenho em TikZ do bloco Mermaid de docs/security/THREAT_MODEL.md §3. mermaid-sha: d204daaf80cb
+\begin{figure}[H]\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}
+\node[externo] (u)   at (0,0.2)    {Navegador\\admin / empresa};
+\node[externo] (bot) at (0,-2.2)   {Bot WhatsApp};
+\node[externo] (llm) at (0,-4.6)   {Provedor LLM};
+\node[interno] (t)   at (5.6,-1)   {Traefik /\\Easypanel};
+\node[interno] (api) at (9.8,-1)   {integra-api};
+\node[banco]   (db)  at (14.4,-1)  {integra-db};
+\node[externo] (oth) at (14.4,-3.6){n8n / heyform /\\Easypanel};
+\node[externo] (bk)  at (9.8,-5.9) {Backup externo};
+\begin{scope}[on background layer]
+\node[limite,fit=(u)(bot)(llm)] (net) {};
+\node[limite,fit=(t)(api)(db)(oth)] (vm) {};
+\end{scope}
+\node[nomelimite,anchor=south west] at (net.north west) {Internet};
+\node[nomelimite,anchor=south west] at (vm.north west) {VM compartilhada};
+\draw[seta] (u.east) -- node[sobre,pos=0.42]{TB2} (t.165);
+\draw[seta] (bot.east) -- node[sobre,pos=0.42]{TB1} (t.195);
+\draw[seta] (t) -- (api);
+\draw[seta] (api) -- node[rotulo,above]{TB3} (db);
+\draw[ligacao,dashed] (oth) -- node[rotulo,right]{TB4 (host)} (db);
+\draw[seta] (api) -- node[sobre,pos=0.75]{TB5} (bk);
+\draw[ligacao,dashed] (bot) -- node[sobre]{TB7} (llm);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Fronteiras de confiança (TB6, administração por painel e SSH, não aparece no desenho)}\label{fig:fronteiras}
+\end{figure}
