@@ -1,0 +1,2240 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cadastro de Empresa — Programa INTEGRA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Skip artifact shell — fixed styles served beside every artifact.
+   Tokens, utilities and components (basecoat 1.0 markup, no CDN); artifacts
+   override --accent for their own identity. */
+:root {
+  color-scheme: light dark;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --text: #14171f;
+  --text-muted: #5b6472;
+  --border: rgba(20, 23, 31, 0.10);
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(20, 23, 31, 0.08);
+  --space: 16px;
+  --success: #0a7a35;
+  --danger: #c0262d;
+  --warning: #8a5300;
+}
+/* Theme resolution. Without data-theme the viewer's system preference decides,
+   as it always did. With it, the artifact's own choice wins in BOTH directions:
+   a page that hardcodes one palette must not be handed the opposite set of
+   tokens by the machine it happens to be opened on. The dark values appear
+   twice because a media query cannot be folded into a selector list.
+   The attribute sits inside :where() so these blocks keep the specificity of a
+   bare :root — the page's own <style> is linked after this file and must go on
+   overriding any token it wants, exactly as it could before. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+    --bg: #101318;
+    --surface: #181c23;
+    --text: #eef1f6;
+    --text-muted: #9aa4b2;
+    --border: rgba(238, 241, 246, 0.12);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --success: #4ade80;
+    --danger: #f87171;
+    --warning: #fbbf24;
+  }
+}
+:root:where([data-theme="dark"]) {
+  color-scheme: dark;
+  --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+  --bg: #101318;
+  --surface: #181c23;
+  --text: #eef1f6;
+  --text-muted: #9aa4b2;
+  --border: rgba(238, 241, 246, 0.12);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #fbbf24;
+}
+:root:where([data-theme="light"]) { color-scheme: light; }
+/* Pages generated before the shell had its own components still link the
+   basecoat CDN, which reads its own tokens and switches theme only on a
+   .dark class. Bridged to the shell's, whatever of it those pages use takes
+   the page's accent and follows the declared theme. Its --accent token is a
+   hover tint, renamed in its theme as --color-accent; the shell's --accent is
+   the brand colour, so the tint is derived from it here. */
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-contrast);
+  --secondary: color-mix(in srgb, var(--text) 7%, var(--surface));
+  --secondary-foreground: var(--text);
+  --muted: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --muted-foreground: var(--text-muted);
+  --color-accent: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --color-accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--accent);
+}
+* { box-sizing: border-box; }
+/* The reset the pages were written against: they all linked basecoat, which
+   ships Tailwind's. Its components now live here, so the reset does too. */
+*, ::before, ::after, ::backdrop { margin: 0; padding: 0; border: 0 solid; }
+/* Preflight's rule too: without it a component class that sets display
+   (.alert, .card, .btn…) beats the hidden attribute and shows the element. */
+[hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+.hidden { display: none !important; }
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+ol, ul, menu { list-style: none; }
+svg, video, canvas, iframe { display: block; vertical-align: middle; }
+button, input, select, textarea { color: inherit; background-color: transparent; border-radius: 0; }
+table { border-collapse: collapse; }
+hr { height: 0; color: inherit; border-top-width: 1px; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+
+.shell-container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+.shell-section { padding: calc(var(--space) * 2) 0; }
+.shell-grid { display: grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.shell-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: var(--space); }
+.shell-footer { padding: 24px 0 40px; color: var(--text-muted); font-size: 13px; }
+
+.shell-hero { padding: calc(var(--space) * 3) 0 calc(var(--space) * 2); }
+.shell-hero h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 0 0 10px; text-wrap: balance; }
+.shell-hero p { color: var(--text-muted); max-width: 60ch; margin: 0; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space);
+}
+
+.kpi { display: flex; flex-direction: column; gap: 4px; }
+.kpi .kpi-value { font-size: clamp(22px, 2.3vw, 28px); font-weight: 650; line-height: 1.1; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kpi .kpi-label { font-size: 13px; color: var(--text-muted); }
+.kpi .kpi-delta { font-size: 12.5px; font-weight: 600; }
+.kpi .kpi-delta.up { color: var(--success); }
+.kpi .kpi-delta.down { color: var(--danger); }
+
+table.shell-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.shell-table th {
+  text-align: left; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 600;
+}
+table.shell-table th, table.shell-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); }
+table.shell-table td.num, table.shell-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+.chart-box { width: 100%; min-height: 220px; }
+.chart-box svg { width: 100%; height: auto; display: block; }
+.chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 12.5px; color: var(--text-muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chart-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.muted { color: var(--text-muted); }
+.accent { color: var(--accent-text); }
+.shell-badge, .eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-text);
+}
+/* A pill keeps its content width inside flex and grid columns, which would
+   otherwise stretch it across the card; a centred parent still centres it. */
+.shell-badge, .eyebrow, .badge { width: fit-content; max-width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-fade { animation: shell-fade 400ms ease both; }
+  @keyframes shell-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+
+/* Layout and type utilities: what the pages kept spelling in style="".
+   Spacing and type sizes follow Tailwind's scale; there is no Tailwind. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: var(--space); }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 0; min-width: 0; }
+.cols-2, .cols-3, .cols-4, .cols-5 { display: grid; gap: var(--space); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) {
+  .cols-2, .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) { .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+.m-0 { margin: 0; }
+.mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; } .mt-6 { margin-top: 24px; }
+.mb-1 { margin-bottom: 4px; } .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; } .mb-4 { margin-bottom: 16px; } .mb-6 { margin-bottom: 24px; }
+.p-2 { padding: 8px; } .p-3 { padding: 12px; } .p-4 { padding: 16px; } .p-6 { padding: 24px; }
+.text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
+.text-lg { font-size: 18px; } .text-xl { font-size: 20px; line-height: 1.35; }
+.text-2xl { font-size: 24px; line-height: 1.25; } .text-3xl { font-size: 30px; line-height: 1.2; }
+.font-medium { font-weight: 500; } .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; }
+.text-right { text-align: right; } .text-center { text-align: center; }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.w-full { width: 100%; }
+.text-success { color: var(--success); } .text-danger { color: var(--danger); } .text-warning { color: var(--warning); }
+
+/* Components, with basecoat 1.0 markup (variants and sizes are data
+   attributes) and the shell tokens, so a page needs neither component CSS
+   nor a CSS framework. An older page that also links basecoat gets these
+   rules after it, over the same properties. */
+button, input, select, textarea { font: inherit; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: calc(var(--radius) - 2px);
+  background: var(--accent); color: var(--accent-contrast);
+  font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.btn[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.btn[data-variant="secondary"]:hover { background: color-mix(in srgb, var(--text) 14%, var(--surface)); }
+.btn[data-variant="outline"] { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn[data-variant="ghost"] { background: transparent; color: var(--text); }
+.btn[data-variant="outline"]:hover, .btn[data-variant="ghost"]:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.btn[data-variant="destructive"] { background: var(--danger); color: var(--bg); }
+.btn[data-variant="destructive"]:hover { background: color-mix(in srgb, var(--danger) 86%, var(--text)); }
+.btn[data-variant="link"] { height: auto; padding: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.btn[data-size="sm"] { height: 30px; padding: 0 10px; font-size: 13px; }
+.btn[data-size="lg"] { height: 42px; padding: 0 20px; font-size: 15px; }
+.btn[data-size="icon"] { width: 36px; padding: 0; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border: 1px solid transparent; border-radius: 999px; background: var(--accent); color: var(--accent-contrast);
+  font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.badge[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.badge[data-variant="outline"] { background: transparent; color: var(--text); border-color: var(--border); }
+.badge[data-variant="destructive"] { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+
+.alert {
+  display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.alert h2, .alert h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.alert p, .alert section { margin: 0; color: var(--text-muted); }
+.alert[data-variant="destructive"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); color: var(--danger); }
+
+.card {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.card > header, .card > section, .card > footer { padding: 0 20px; }
+.card > header { display: grid; gap: 4px; }
+.card > header h2, .card > header h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.card > header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+.card > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.input {
+  width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+textarea.input { min-height: 84px; resize: vertical; }
+.input::placeholder { color: var(--text-muted); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; }
+.field [role="alert"] { color: var(--danger); font-size: 13px; }
+
+dialog.dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  background: var(--surface); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
+dialog.dialog header { display: grid; gap: 4px; }
+dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+dialog.dialog header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.tabs { display: grid; gap: 12px; }
+.tabs > [role="tablist"] {
+  display: inline-flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto;
+  border-radius: var(--radius); background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+.tabs [role="tab"] {
+  padding: 6px 12px; border: 0; border-radius: calc(var(--radius) - 4px); background: transparent;
+  color: var(--text-muted); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tabs [role="tabpanel"][hidden] { display: none; }
+
+.accordion > details { border-bottom: 1px solid var(--border); }
+.accordion > details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 0; font-weight: 500; list-style: none; cursor: pointer;
+}
+.accordion > details > summary::-webkit-details-marker { display: none; }
+.accordion > details > summary::after { content: "+"; color: var(--text-muted); font-size: 18px; line-height: 1; }
+.accordion > details[open] > summary::after { content: "\2212"; }
+.accordion > details > :not(summary) { margin: 0 0 14px; color: var(--text-muted); }
+
+.toaster {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column-reverse; gap: 8px;
+  width: min(360px, calc(100vw - 32px)); pointer-events: none;
+}
+.toaster .toast { pointer-events: auto; transition: opacity 200ms ease, transform 200ms ease; }
+.toaster .toast[aria-hidden="true"] { opacity: 0; transform: translateY(8px); }
+.toaster .toast-content {
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); font-size: 13px;
+}
+.toaster .toast-content h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.toaster .toast-content p { margin: 0; color: var(--text-muted); }
+
+/* skipUI building blocks. */
+.skip-table-search { max-width: 320px; margin-bottom: 12px; }
+.skip-table-wrap { overflow-x: auto; }
+table.shell-table th[data-sort] { cursor: pointer; user-select: none; }
+table.shell-table th[aria-sort="ascending"]::after { content: " \25B2"; font-size: 9px; }
+table.shell-table th[aria-sort="descending"]::after { content: " \25BC"; font-size: 9px; }
+table.shell-table td.skip-table-empty { color: var(--text-muted); text-align: center; padding: 24px 0; }
+.skip-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.toaster .toast[data-type="success"] .toast-content { border-left: 3px solid var(--success); }
+.toaster .toast[data-type="error"] .toast-content { border-left: 3px solid var(--danger); }
+
+</style>
+<script>
+/* Skip artifact shell — fixed helpers served beside every artifact. */
+(function () {
+  "use strict";
+
+  var fmt = {
+    num: function (v, opts) { return new Intl.NumberFormat("pt-BR", opts || {}).format(v); },
+    brl: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v); },
+    pct: function (v) { return new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(v); },
+    compact: function (v) { return new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v); },
+    brlCompact: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 }).format(v); }
+  };
+
+  // axisLabels formats the five y-axis ticks in the unit the chart declared
+  // (percent, BRL or plain numbers), compact so long values never clip, with
+  // the fewest decimals that still print every tick exactly (1,5 mi, not 2 mi).
+  function axisLabels(format, ticks) {
+    function at(digits) {
+      var opts = { notation: "compact", maximumFractionDigits: digits };
+      if (format === "pct") opts = { style: "percent", maximumFractionDigits: digits };
+      else if (format === "brl") opts = { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: digits };
+      var nf = new Intl.NumberFormat("pt-BR", opts);
+      return ticks.map(function (t) { return nf.format(t); });
+    }
+    for (var digits = 0; digits < 2; digits++) {
+      if (at(digits).join("|") === at(digits + 1).join("|")) return at(digits);
+    }
+    return at(2);
+  }
+
+  // yAxisPad formats the ticks and measures the left padding they need from
+  // the longest one; drawYAxis then draws the grid and the labels.
+  function yAxisPad(format, max) {
+    var labels = axisLabels(format, [0, max / 4, max / 2, (max * 3) / 4, max]);
+    var longest = labels.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+    return { labels: labels, padL: Math.max(40, Math.round(longest * 6.2) + 14) };
+  }
+  function drawYAxis(svg, axis, W, padR, padT, plotH) {
+    for (var g = 0; g <= 4; g++) {
+      var gy = padT + plotH - (plotH * g) / 4;
+      svg.appendChild(svgEl("line", { x1: axis.padL, y1: gy, x2: W - padR, y2: gy, stroke: "currentColor", "stroke-opacity": 0.08 }));
+      var lbl = svgEl("text", { x: axis.padL - 8, y: gy + 4, "text-anchor": "end", "font-size": 10, fill: mutedColor() });
+      lbl.textContent = axis.labels[g];
+      svg.appendChild(lbl);
+    }
+  }
+
+  // xLabelStep: show every k-th category label so labels never overlap, and
+  // always the last one (counted back from the end).
+  function xLabelStep(labels, step) {
+    var longest = labels.reduce(function (m, l) { return Math.max(m, String(l).length); }, 0);
+    return Math.max(1, Math.ceil((longest * 6.4 + 8) / Math.max(step, 1)));
+  }
+  function drawXLabel(svg, text, x, y, W, edgeGuard) {
+    var anchor = "middle";
+    var half = String(text).length * 3.2;
+    if (edgeGuard && x - half < 4) anchor = "start";
+    if (edgeGuard && x + half > W - 4) anchor = "end";
+    var tx = svgEl("text", { x: x, y: y, "text-anchor": anchor, "font-size": 11, fill: mutedColor() });
+    tx.textContent = text;
+    svg.appendChild(tx);
+  }
+  // categoryLines fits a bar's category name in its slot: one line, two lines
+  // split at a space, or cut with "…". A bar without its name can't be read, so
+  // categories are never skipped; null when the slot is too narrow for that.
+  function categoryLines(text, slot) {
+    var fit = Math.floor((slot - 6) / 6.4);
+    var s = String(text);
+    if (fit < 4) return null;
+    if (s.length <= fit) return [s];
+    var cut = function (t) { return t.length <= fit ? t : t.slice(0, fit - 1).trimEnd() + "…"; };
+    var best = -1;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === " " && (best < 0 || Math.abs(s.length / 2 - i) < Math.abs(s.length / 2 - best))) best = i;
+    }
+    if (best < 0) return [cut(s)];
+    return [cut(s.slice(0, best)), cut(s.slice(best + 1))];
+  }
+  function legend(el, items) {
+    var box = document.createElement("div");
+    box.className = "chart-legend";
+    items.forEach(function (it) {
+      var row = document.createElement("span");
+      var dot = document.createElement("i");
+      dot.style.background = it.color;
+      row.appendChild(dot);
+      row.appendChild(document.createTextNode((it.label || "") + (it.value ? " " : "")));
+      if (it.value) {
+        var v = document.createElement("b");
+        v.textContent = it.value;
+        row.appendChild(v);
+      }
+      box.appendChild(row);
+    });
+    resolve(el).appendChild(box);
+  }
+  var seriesPalette = ["#1baf7a", "#eda100", "#e34948", "#4a3aa7", "#e87ba4", "#0ea5b7"];
+
+  // format accepts a function OR one of the fmt names ("num" | "brl" | "pct").
+  // A page's function may return nothing or throw: the chart prints its
+  // number instead of taking the rest of the page script down with it.
+  function coerceFormat(spec) {
+    if (typeof spec === "function") {
+      return function (v) {
+        try {
+          var out = spec(v);
+          return out == null ? "" : String(out);
+        } catch (e) {
+          return fmt.num(v);
+        }
+      };
+    }
+    if (typeof spec === "string" && fmt[spec]) return fmt[spec];
+    return function (v) { return fmt.num(v); };
+  }
+
+  function accent() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb";
+  }
+  function mutedColor() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim() || "#5b6472";
+  }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function frame(el, w, h) {
+    var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, role: "img" });
+    el = resolve(el);
+    el.innerHTML = "";
+    el.appendChild(svg);
+    return svg;
+  }
+
+  // maxOf guards the axis scale: empty values would give -Infinity (truthy,
+  // so "|| 1" can't catch it) and a non-positive max would flip the chart.
+  // finite reads a chart value as a number, 0 when it is not one (NaN,
+  // Infinity, a stray string), so one bad value cannot blank the axis.
+  function finite(v) {
+    var n = +v;
+    return isFinite(n) ? n : 0;
+  }
+
+  function maxOf(values) {
+    var m = values.length ? Math.max.apply(null, values.map(finite)) : 0;
+    return m > 0 ? m : 1;
+  }
+
+  // labelsFor pads or trims the category names to the n points drawn: pages
+  // pass labels and values of different lengths, and one throw here loses
+  // every section the page renders after the chart.
+  function labelsFor(cfg, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(cfg.labels && cfg.labels[i] != null ? String(cfg.labels[i]) : "");
+    return out;
+  }
+
+  // niceMax rounds the scale up so the four grid steps land on round values
+  // (1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 × 10^k) and the tick labels read exactly.
+  function niceMax(max) {
+    var raw = max / 4;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var res = raw / mag;
+    var steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    var nice = steps.filter(function (s) { return s >= res - 1e-9; })[0];
+    return nice * mag * 4;
+  }
+
+  // bar(el, {labels:[], values:[], color?, format?}) — vertical bar chart.
+  function bar(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 12;
+    var max = niceMax(maxOf(cfg.values));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = cfg.values.length;
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR;
+    var step = plotW / n, bw = Math.min(step * 0.62, 64);
+    var names = labels.map(function (l) { return categoryLines(l, step); });
+    var named = names.every(Boolean);
+    if (named && names.some(function (l) { return l.length > 1; })) padB = 42;
+    var plotH = H - padT - padB;
+    var color = cfg.color || accent();
+    var f = coerceFormat(cfg.format);
+    var every = xLabelStep(labels, step);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    cfg.values.forEach(function (v, i) {
+      var bh = Math.max(0, (finite(v) / max) * plotH);
+      var x = axis.padL + i * step + (step - bw) / 2;
+      var y = padT + plotH - bh;
+      var r = svgEl("rect", { x: x, y: y, width: bw, height: bh, rx: 4, fill: (cfg.colors && cfg.colors[i]) || color });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + f(v);
+      r.appendChild(t);
+      svg.appendChild(r);
+      if (named) {
+        names[i].forEach(function (text, li) {
+          drawXLabel(svg, text, x + bw / 2, padT + plotH + 18 + li * 13, W, false);
+        });
+      } else if ((n - 1 - i) % every === 0) {
+        drawXLabel(svg, labels[i], x + bw / 2, H - 10, W, false);
+      }
+    });
+  }
+
+  // line(el, {labels:[], values:[] | series:[{label, values, color?}], color?, format?})
+  // — one line, or several series on one scale with a legend under the chart.
+  function line(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 16;
+    var series = cfg.series && cfg.series.length
+      ? cfg.series
+      : [{ label: "", values: cfg.values || [], color: cfg.color }];
+    var all = [];
+    series.forEach(function (s) { all = all.concat(s.values || []); });
+    var max = niceMax(maxOf(all));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = series.reduce(function (m, s) { return Math.max(m, (s.values || []).length); }, 0);
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR, plotH = H - padT - padB;
+    var f = coerceFormat(cfg.format);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    var xs = labels.map(function (_, i) { return axis.padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1)); });
+    var every = xLabelStep(labels, n > 1 ? plotW / (n - 1) : plotW);
+    labels.forEach(function (label, i) {
+      if ((n - 1 - i) % every === 0) drawXLabel(svg, label, xs[i], H - 10, W, true);
+    });
+    var colors = series.map(function (s, si) {
+      return s.color || (si === 0 ? (cfg.color || accent()) : seriesPalette[(si - 1) % seriesPalette.length]);
+    });
+    series.forEach(function (s, si) {
+      var color = colors[si];
+      var pts = (s.values || []).map(function (v, i) { return [xs[i], padT + plotH - (finite(v) / max) * plotH]; });
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+      pts.forEach(function (p, i) {
+        var c = svgEl("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color });
+        var t = svgEl("title", {});
+        t.textContent = (s.label ? s.label + " · " : "") + labels[i] + ": " + f(s.values[i]);
+        c.appendChild(t);
+        svg.appendChild(c);
+      });
+    });
+    if (series.length > 1) {
+      legend(el, series.map(function (s, si) { return { label: s.label, color: colors[si] }; }));
+    }
+  }
+
+  // donut(el, {labels:[], values:[], colors?, format?, center?, centerLabel?, legend?})
+  // — donut with a short total in the centre (compact, in the declared unit)
+  // and, with legend: true, the labels and shares listed under it.
+  function donut(el, cfg) {
+    var W = 320, H = 280, cx = W / 2, cy = H / 2, R = 92, r = 58;
+    var svg = frame(el, W, H);
+    // At 100% of a wide container the donut outgrows the height pages give
+    // the box and spills over the next section: keep it at its own size.
+    svg.style.maxWidth = W + "px";
+    svg.style.margin = "0 auto";
+    var values = cfg.values.map(finite);
+    var labels = labelsFor(cfg, values.length);
+    var sum = values.reduce(function (a, b) { return a + b; }, 0);
+    var total = sum || 1;
+    var palette = cfg.colors || [accent()].concat(seriesPalette);
+    // The hover keeps the full value; the centre has room for a short one.
+    var full = coerceFormat(cfg.format);
+    var short = typeof cfg.format === "function" ? full : cfg.format === "brl" ? fmt.brlCompact : fmt.compact;
+    var a0 = -Math.PI / 2;
+    values.forEach(function (v, i) {
+      var a1 = a0 + (v / total) * Math.PI * 2;
+      var large = a1 - a0 > Math.PI ? 1 : 0;
+      var p = ["M", cx + R * Math.cos(a0), cy + R * Math.sin(a0),
+        "A", R, R, 0, large, 1, cx + R * Math.cos(a1), cy + R * Math.sin(a1),
+        "L", cx + r * Math.cos(a1), cy + r * Math.sin(a1),
+        "A", r, r, 0, large, 0, cx + r * Math.cos(a0), cy + r * Math.sin(a0), "Z"].join(" ");
+      var path = svgEl("path", { d: p, fill: palette[i % palette.length] });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + full(v) + " (" + fmt.pct(v / total) + ")";
+      path.appendChild(t);
+      svg.appendChild(path);
+      a0 = a1;
+    });
+    // A share chart has no total worth printing: without its own centre text
+    // the caption alone takes the middle.
+    var text = cfg.center != null ? String(cfg.center) : (cfg.format === "pct" ? "" : short(sum));
+    if (text) {
+      var size = text.length > 9 ? 14 : text.length > 7 ? 17 : 20;
+      var center = svgEl("text", { x: cx, y: cfg.centerLabel ? cy + 1 : cy + 6, "text-anchor": "middle", "font-size": size, "font-weight": 650, fill: "currentColor" });
+      center.textContent = text;
+      svg.appendChild(center);
+    }
+    if (cfg.centerLabel) {
+      var cap = svgEl("text", { x: cx, y: text ? cy + 19 : cy + 5, "text-anchor": "middle", "font-size": 11, fill: mutedColor() });
+      cap.textContent = cfg.centerLabel;
+      svg.appendChild(cap);
+    }
+    if (cfg.legend) {
+      legend(el, labels.map(function (label, i) {
+        return { label: label, color: palette[i % palette.length], value: fmt.pct(values[i] / total) };
+      }));
+    }
+  }
+
+  // ---- Page building blocks: what dashboards and small systems kept
+  // re-implementing — a searchable sortable table, a KPI row, tabs, toasts,
+  // dialogs, saved state and mock data. Every call is opt-in, so a page that
+  // brings its own versions keeps them.
+
+  function resolve(target) {
+    return typeof target === "string" ? document.querySelector(target) : target;
+  }
+
+  function node(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function isNumberColumn(col) {
+    return col.align === "right" || col.format === "num" || col.format === "brl" || col.format === "pct";
+  }
+
+  function cellText(col, row) {
+    var value = row[col.key];
+    if (value == null) return "";
+    return col.format ? coerceFormat(col.format)(value) : String(value);
+  }
+
+  function compareValues(a, b) {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), "pt-BR", { numeric: true });
+  }
+
+  // table(el, {columns, rows, search?, pageSize?, empty?, onRowClick?}) — a
+  // table.shell-table with sortable headers, an optional search box and
+  // pager. A column is {key, label, format?, align?, sortable? (true),
+  // render?(value, row) returning a Node (data set as text); a returned string
+  // is written with innerHTML, so only for fixed markup with no data}. Plain
+  // values are always set as text.
+  // Returns {setRows, rows}.
+  function table(target, cfg) {
+    var root = resolve(target);
+    var cols = cfg.columns || [];
+    var pageSize = cfg.pageSize || 0;
+    var state = { rows: (cfg.rows || []).slice(), query: "", key: null, dir: 1, page: 0 };
+    root.innerHTML = "";
+    if (cfg.search) {
+      var search = node("input", "input skip-table-search");
+      search.type = "search";
+      search.placeholder = typeof cfg.search === "string" ? cfg.search : "Buscar…";
+      search.setAttribute("aria-label", search.placeholder);
+      search.addEventListener("input", function () {
+        state.query = search.value.trim().toLowerCase();
+        state.page = 0;
+        draw();
+      });
+      root.appendChild(search);
+    }
+    var tableEl = node("table", "shell-table");
+    var headRow = node("tr");
+    var heads = cols.map(function (col) {
+      var th = node("th", isNumberColumn(col) ? "num" : "", col.label == null ? col.key : col.label);
+      th.scope = "col";
+      if (col.sortable !== false) {
+        var toggle = function () {
+          state.dir = state.key === col.key ? -state.dir : 1;
+          state.key = col.key;
+          draw();
+        };
+        th.setAttribute("data-sort", col.key);
+        th.tabIndex = 0;
+        th.addEventListener("click", toggle);
+        th.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+        });
+      }
+      headRow.appendChild(th);
+      return th;
+    });
+    var thead = node("thead");
+    var tbody = node("tbody");
+    var wrap = node("div", "skip-table-wrap");
+    var pager = node("div", "skip-pager");
+    thead.appendChild(headRow);
+    tableEl.appendChild(thead);
+    tableEl.appendChild(tbody);
+    wrap.appendChild(tableEl);
+    root.appendChild(wrap);
+    if (pageSize) root.appendChild(pager);
+
+    function visibleRows() {
+      var rows = state.rows;
+      if (state.query) {
+        rows = rows.filter(function (row) {
+          return cols.some(function (col) { return cellText(col, row).toLowerCase().indexOf(state.query) >= 0; });
+        });
+      }
+      if (state.key) {
+        var key = state.key, dir = state.dir;
+        rows = rows.slice().sort(function (a, b) { return dir * compareValues(a[key], b[key]); });
+      }
+      return rows;
+    }
+
+    function drawRow(row) {
+      var tr = node("tr");
+      cols.forEach(function (col) {
+        var td = node("td", isNumberColumn(col) ? "num" : "");
+        if (!col.render) {
+          td.textContent = cellText(col, row);
+        } else {
+          var content = col.render(row[col.key], row);
+          if (content instanceof Node) td.appendChild(content);
+          else td.innerHTML = content == null ? "" : String(content);
+        }
+        tr.appendChild(td);
+      });
+      // The row stays a row (no role) and takes focus, so a keyboard reaches
+      // the same action; keys pressed on a control inside a cell are its own.
+      if (cfg.onRowClick) {
+        tr.style.cursor = "pointer";
+        tr.tabIndex = 0;
+        tr.addEventListener("click", function () { cfg.onRowClick(row); });
+        tr.addEventListener("keydown", function (e) {
+          if (e.target !== tr || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          cfg.onRowClick(row);
+        });
+      }
+      return tr;
+    }
+
+    function pagerButton(label, disabled, step) {
+      var button = node("button", "btn", label);
+      button.type = "button";
+      button.setAttribute("data-variant", "outline");
+      button.setAttribute("data-size", "sm");
+      button.disabled = disabled;
+      button.addEventListener("click", function () { state.page += step; draw(); });
+      return button;
+    }
+
+    function draw() {
+      var rows = visibleRows();
+      heads.forEach(function (th, i) {
+        if (cols[i].key === state.key) th.setAttribute("aria-sort", state.dir > 0 ? "ascending" : "descending");
+        else th.removeAttribute("aria-sort");
+      });
+      var pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+      state.page = Math.min(state.page, pages - 1);
+      var shown = pageSize ? rows.slice(state.page * pageSize, (state.page + 1) * pageSize) : rows;
+      tbody.innerHTML = "";
+      if (!shown.length) {
+        var empty = node("td", "skip-table-empty", cfg.empty || "Nenhum registro encontrado.");
+        empty.colSpan = cols.length;
+        tbody.appendChild(node("tr")).appendChild(empty);
+      }
+      shown.forEach(function (row) { tbody.appendChild(drawRow(row)); });
+      if (!pageSize) return;
+      pager.innerHTML = "";
+      var from = rows.length ? state.page * pageSize + 1 : 0;
+      pager.appendChild(node("span", "", from + "–" + Math.min(rows.length, (state.page + 1) * pageSize) + " de " + rows.length));
+      var nav = node("div", "row gap-2");
+      nav.appendChild(pagerButton("Anterior", state.page === 0, -1));
+      nav.appendChild(pagerButton("Próxima", state.page >= pages - 1, 1));
+      pager.appendChild(nav);
+    }
+
+    draw();
+    return {
+      setRows: function (rows) { state.rows = rows.slice(); draw(); },
+      rows: visibleRows
+    };
+  }
+
+  // kpis(el, [{label, value, format?, delta?, hint?}]) — KPI cards in a
+  // responsive grid; delta is a fraction (0.12 renders as ▲ 12%).
+  function kpis(target, items) {
+    var root = resolve(target);
+    root.innerHTML = "";
+    root.classList.add("shell-grid");
+    items.forEach(function (item) {
+      var card = node("div", "panel kpi");
+      card.appendChild(node("span", "kpi-label", item.label));
+      // Large money values go compact ("R$ 27,5 mi"): the full amount does
+      // not fit a KPI card at four per row.
+      var kpiFormat = item.format === "brl" && Math.abs(item.value) >= 1e6 ? fmt.brlCompact : (item.format ? coerceFormat(item.format) : null);
+      card.appendChild(node("span", "kpi-value", kpiFormat ? kpiFormat(item.value) : String(item.value)));
+      if (typeof item.delta === "number") {
+        var up = item.delta >= 0;
+        card.appendChild(node("span", "kpi-delta " + (up ? "up" : "down"), (up ? "▲ " : "▼ ") + fmt.pct(Math.abs(item.delta))));
+      }
+      if (item.hint) card.appendChild(node("span", "kpi-label", item.hint));
+      root.appendChild(card);
+    });
+  }
+
+  // badge(text, variant?) — a .badge node for table cells and lists;
+  // variant is "secondary" | "outline" | "destructive" (default: primary).
+  function badge(text, variant) {
+    var el = node("span", "badge", text);
+    if (variant) el.setAttribute("data-variant", variant);
+    return el;
+  }
+
+  // tabs(el) — wires one .tabs block: [role=tab] buttons inside
+  // [role=tablist], each with aria-controls naming its [role=tabpanel].
+  function tabs(target) {
+    var root = resolve(target);
+    var buttons = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    function select(chosen) {
+      buttons.forEach(function (b) {
+        var on = b === chosen;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(b.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !on;
+      });
+    }
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { select(b); });
+      b.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        var next = buttons[(i + step + buttons.length) % buttons.length];
+        next.focus();
+        select(next);
+      });
+    });
+    select(buttons.filter(function (b) { return b.getAttribute("aria-selected") === "true"; })[0] || buttons[0]);
+  }
+
+  // toast(message, {type?: "success" | "error", title?, duration?}) — a
+  // .toast in a shared .toaster at the bottom of the page.
+  function toast(message, opts) {
+    opts = opts || {};
+    var toaster = document.querySelector(".toaster") || document.body.appendChild(node("div", "toaster"));
+    var item = node("div", "toast");
+    item.setAttribute("role", opts.type === "error" ? "alert" : "status");
+    item.setAttribute("aria-hidden", "true");
+    if (opts.type) item.setAttribute("data-type", opts.type);
+    var content = node("div", "toast-content");
+    var section = node("section");
+    if (opts.title) section.appendChild(node("h2", "", opts.title));
+    section.appendChild(node("p", "", message));
+    content.appendChild(section);
+    item.appendChild(content);
+    toaster.appendChild(item);
+    requestAnimationFrame(function () { item.setAttribute("aria-hidden", "false"); });
+    setTimeout(function () {
+      item.setAttribute("aria-hidden", "true");
+      setTimeout(function () { item.remove(); }, 400);
+    }, opts.duration || 3000);
+  }
+
+  // Dialogs are native <dialog class="dialog">: a [data-dialog-open="id"]
+  // anywhere opens one, a [data-dialog-close] inside closes it, and a click on
+  // its backdrop closes it too. Plain dialog.showModal()/close() still work.
+  document.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!(target instanceof Element)) return;
+    var opener = target.closest("[data-dialog-open]");
+    if (opener) {
+      var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
+      if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+      return;
+    }
+    var closer = target.closest("[data-dialog-close]");
+    if (closer && closer.closest("dialog")) {
+      closer.closest("dialog").close();
+      return;
+    }
+    if (target.tagName === "DIALOG" && target.classList.contains("dialog") && target.open) target.close();
+  });
+
+  // store(key, fallback) — JSON state in localStorage that never throws (a
+  // private window or a full quota falls back to memory): {get, set, update}.
+  function store(key, fallback) {
+    var memory;
+    // Set while the last write did not reach localStorage: what is stored
+    // there is older than memory until a write goes through again.
+    var unsaved = false;
+    var initial = function () { return fallback === undefined ? undefined : JSON.parse(JSON.stringify(fallback)); };
+    function get() {
+      if (!unsaved) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw != null) return JSON.parse(raw);
+        } catch (e) { /* storage unavailable: memory below */ }
+      }
+      return memory !== undefined ? memory : initial();
+    }
+    function set(value) {
+      memory = value;
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        unsaved = false;
+      } catch (e) {
+        unsaved = true;
+      }
+      return value;
+    }
+    return { get: get, set: set, update: function (fn) { return set(fn(get())); } };
+  }
+
+  // mock — seeded random data, so a page asks for 90 days of numbers in one
+  // line instead of writing them out; the same seed gives the same data.
+  var FIRST = ["Ana", "Bruno", "Carla", "Diego", "Eduarda", "Felipe", "Gabriela", "Henrique", "Isabela", "João",
+    "Larissa", "Marcos", "Natália", "Otávio", "Paula", "Rafael", "Sofia", "Thiago", "Vanessa", "Lucas"];
+  var LAST = ["Silva", "Santos", "Oliveira", "Souza", "Pereira", "Costa", "Rodrigues", "Almeida", "Nascimento", "Lima",
+    "Araújo", "Fernandes", "Carvalho", "Gomes", "Martins", "Rocha", "Ribeiro", "Barbosa"];
+  var INITIALS = "ABCDEFGHIJLMNOPRSTV".split("");
+  var CITIES = ["São Paulo, SP", "Rio de Janeiro, RJ", "Belo Horizonte, MG", "Curitiba, PR", "Porto Alegre, RS",
+    "Salvador, BA", "Recife, PE", "Fortaleza, CE", "Brasília, DF", "Goiânia, GO", "Campinas, SP", "Florianópolis, SC",
+    "Manaus, AM", "Belém, PA", "Vitória, ES", "Natal, RN"];
+
+  function createMock(seed) {
+    var state = seed >>> 0;
+    var names = 0;
+    function random() {
+      state = (state + 0x6d2b79f5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function int(min, max) { return min + Math.floor(random() * (max - min + 1)); }
+    function pick(list) { return list[Math.floor(random() * list.length)]; }
+    var mock = {
+      seed: function (value) { state = value >>> 0; names = 0; return mock; },
+      random: random,
+      int: int,
+      float: function (min, max, decimals) {
+        var factor = Math.pow(10, decimals == null ? 2 : decimals);
+        return Math.round((min + random() * (max - min)) * factor) / factor;
+      },
+      pick: pick,
+      chance: function (p) { return random() < p; },
+      // There are 360 first/last pairs. A page that draws until the name is
+      // new (do { … } while (used.has(name))) froze the tab past them, so
+      // later draws widen the space: a second surname after 200 (6,480), a
+      // middle initial after 4,000.
+      name: function () {
+        names++;
+        var middle = names > 4000 ? pick(INITIALS) + ". " : "";
+        return pick(FIRST) + " " + middle + (names > 200 ? pick(LAST) + " " : "") + pick(LAST);
+      },
+      city: function () { return pick(CITIES); },
+      // series(n, {start, trend, noise, min, decimals}) — a walk: each value
+      // moves by trend (fraction per step) plus up to ±noise of itself.
+      series: function (n, opts) {
+        opts = opts || {};
+        var value = opts.start == null ? 100 : opts.start;
+        var factor = Math.pow(10, opts.decimals || 0);
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          out.push(Math.max(opts.min == null ? 0 : opts.min, Math.round(value * factor) / factor));
+          value = value * (1 + (opts.trend || 0)) * (1 + (random() * 2 - 1) * (opts.noise == null ? 0.08 : opts.noise));
+        }
+        return out;
+      },
+      // dates(n, {end?, step?: "day" | "week" | "month"}) — ISO dates
+      // (YYYY-MM-DD), oldest first, ending at end (default: today).
+      dates: function (n, opts) {
+        opts = opts || {};
+        var end = opts.end ? new Date(opts.end) : new Date();
+        var out = [];
+        for (var i = n - 1; i >= 0; i--) {
+          var d = new Date(end.getTime());
+          if (opts.step === "month") d.setMonth(d.getMonth() - i);
+          else d.setDate(d.getDate() - i * (opts.step === "week" ? 7 : 1));
+          out.push(d.toISOString().slice(0, 10));
+        }
+        return out;
+      },
+      // rows(n, spec) — n objects; each spec value is a function(i), a list
+      // to pick from, or a constant.
+      rows: function (n, spec) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var row = {};
+          for (var key in spec) {
+            var value = spec[key];
+            row[key] = typeof value === "function" ? value(i) : Array.isArray(value) ? pick(value) : value;
+          }
+          out.push(row);
+        }
+        return out;
+      }
+    };
+    return mock;
+  }
+
+  window.skipShell = { fmt: fmt };
+  window.skipChart = { bar: bar, line: line, donut: donut };
+  window.skipUI = { table: table, kpis: kpis, badge: badge, tabs: tabs, toast: toast };
+  window.skipStore = store;
+  window.skipMock = createMock(20261022);
+})();
+
+</script>
+<style>
+:root {
+--accent: #6B5B95;
+--accent-text: #5a4b84;
+--accent-contrast: #ffffff;
+--lavanda: #D1C4E9;
+--salvia: #99A98F;
+--salvia-escura: #7D8C74;
+--oliva: #798675;
+--rosa: #F8BBD0;
+--rosa-forte: #F48FB1;
+--marrom: #5D4037;
+--corpo: #3E2723;
+--fundo: #FAF8FC;
+--erro: #C62828;
+--borda-campo: #cfc6dd;
+font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+html, body { background: var(--fundo); color: var(--corpo); }
+body { min-height: 100vh; display: flex; flex-direction: column; margin: 0; }
+
+.app-header {
+position: sticky; top: 0; z-index: 30;
+background: #fff; border-bottom: 1px solid var(--lavanda);
+}
+.app-header-inner {
+max-width: 960px; margin: 0 auto; padding: 14px 16px;
+display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.eyebrow-pill {
+display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+background: var(--lavanda); color: var(--accent-text); padding: 3px 10px; border-radius: 999px;
+}
+.logo-header-img { height: 40px; width: auto; object-fit: contain; display: block; }
+@media (max-width: 560px) { .logo-header-img { height: 32px; } }
+.app-header-left { display: flex; align-items: center; gap: 12px; }
+.brand-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--marrom); margin: 4px 0 0; }
+.brand-sub { font-size: 0.8rem; color: #6b5f57; margin: 2px 0 0; }
+.header-progress { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--marrom); }
+.progress-track { width: 160px; height: 8px; background: var(--lavanda); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; width: 20%; background: var(--salvia); border-radius: 999px; transition: width 0.4s ease; }
+
+.stepper-wrap { background: #fff; border-bottom: 1px solid var(--lavanda); }
+.stepper { max-width: 960px; margin: 0 auto; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 6px; list-style: none; }
+.step-item { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; font-size: 0.72rem; color: #6b5f57; min-width: 0; }
+.step-dot {
+width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--lavanda);
+background: #fff; color: var(--marrom); font-weight: 700; display: grid; place-items: center;
+font-size: 0.85rem; cursor: default; padding: 0; transition: all 0.2s ease;
+}
+.step-dot.done { background: var(--salvia); border-color: var(--salvia-escura); color: var(--corpo); cursor: pointer; }
+.step-dot.done:hover { background: var(--salvia-escura); color: #fff; }
+.step-dot.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+.step-dot:focus-visible, .step-dot:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 2px; }
+.step-label { text-align: center; line-height: 1.2; }
+.step-item.current .step-label { color: var(--accent-text); font-weight: 700; }
+
+main.wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 32px; flex: 1; width: 100%; box-sizing: border-box; }
+.card-step {
+background: #fff; border: 1px solid var(--lavanda); border-radius: 12px;
+box-shadow: 0 4px 16px rgba(107, 91, 149, 0.08); padding: 24px; animation: fadeIn 0.35s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.card-step h2 { font-size: 1.25rem; margin: 0 0 4px; color: var(--marrom); }
+.card-desc { font-size: 0.9rem; color: #6b5f57; margin: 0 0 20px; }
+.block-title { font-size: 1rem; font-weight: 700; color: var(--marrom); margin: 22px 0 4px; }
+.block-desc { font-size: 0.8rem; color: #6b5f57; margin: 0 0 12px; }
+.form-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 720px) {
+.form-grid.two { grid-template-columns: 1fr 1fr; }
+.form-grid.two .full { grid-column: 1 / -1; }
+}
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .field-label { font-weight: 700; font-size: 0.9rem; color: var(--marrom); }
+.help { font-size: 0.8rem; color: #6b5f57; margin: 0; }
+.input-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.input-row .input { flex: 1; min-width: 180px; }
+.field input, .field select, .field textarea, .input {
+border: 1px solid var(--borda-campo); border-radius: 8px; padding: 10px 12px;
+font: inherit; font-size: 0.95rem; color: var(--corpo); background: #fff; width: 100%; box-sizing: border-box;
+transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field input:focus, .field select:focus, .field textarea:focus, .input:focus {
+outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--lavanda);
+}
+.field.invalid input, .field.invalid select, .field.invalid textarea,
+.field input.invalid, .field select.invalid, .field textarea.invalid {
+border-color: var(--erro); box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.15);
+}
+.err { display: none; font-size: 0.8rem; color: var(--erro); font-weight: 600; margin: 0; }
+.field.invalid .err, .err.show { display: block; }
+.err::before { content: "⚠ "; }
+.radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+.choice {
+display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px;
+border: 1px solid var(--borda-campo); border-radius: 8px; cursor: pointer; background: #fff; font-size: 0.92rem; font-weight: 600;
+transition: all 0.15s ease;
+}
+.choice:hover { border-color: var(--accent); }
+.choice input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.choice:has(input:checked) { border-color: var(--accent); background: #f4f0fa; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; cursor: pointer; }
+.check-row input { accent-color: var(--accent); width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.note-box {
+background: #f4f0fa; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 8px;
+font-size: 0.85rem; color: var(--corpo); margin-bottom: 12px;
+}
+.reveal { display: none; }
+.reveal.show { display: flex; flex-direction: column; gap: 6px; animation: fadeIn 0.25s ease; }
+fieldset { border: 1px solid var(--lavanda); border-radius: 12px; padding: 14px 16px; margin: 0; }
+legend { font-weight: 700; color: var(--marrom); font-size: 0.9rem; padding: 0 6px; }
+
+.btn {
+display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px;
+padding: 10px 18px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+border: 1px solid transparent; transition: all 0.15s ease; white-space: nowrap;
+}
+.btn-primary { background: var(--salvia); color: var(--corpo); border-color: var(--salvia-escura); }
+.btn-primary:hover { background: var(--salvia-escura); color: #fff; }
+.btn-secondary { background: #fff; color: var(--accent-text); border: 1px solid var(--lavanda); }
+.btn-secondary:hover { border-color: var(--accent); background: #f4f0fa; }
+.btn-small { background: #fff; color: var(--accent-text); border: 1px solid var(--lavanda); padding: 8px 14px; font-size: 0.85rem; }
+.btn-small:hover { border-color: var(--accent); }
+.btn-small:disabled { opacity: 0.7; cursor: wait; }
+.btn-remove { background: #fff; color: #8a2c4e; border: 1px solid var(--rosa-forte); padding: 8px 12px; font-size: 0.85rem; }
+.btn-remove:hover { background: #fdeef4; }
+.btn:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 2px; }
+
+.lines-head, .line {
+display: grid; grid-template-columns: 1fr; gap: 10px; align-items: end;
+}
+@media (min-width: 720px) {
+.line { grid-template-columns: 2fr 1fr auto; }
+.lines-head { display: none; }
+}
+.sector-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.line { border: 1px dashed var(--salvia-escura); border-radius: 10px; padding: 12px; background: #fcfbfe; }
+.line .field-label-sm { font-size: 0.8rem; font-weight: 700; color: var(--marrom); }
+.check-box {
+border-radius: 12px; padding: 14px 18px; border: 1px solid var(--salvia-escura);
+background: #f1f4ee; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem;
+}
+.check-box.bad { border-color: var(--erro); background: #fdecec; color: #8a1c1c; }
+.check-box.good { border-color: var(--salvia-escura); background: #eef4e9; color: #2f4a24; }
+.check-box strong { font-size: 0.95rem; }
+
+.upload-zone {
+border: 2px dashed var(--accent); border-radius: 12px; padding: 28px 16px; text-align: center;
+background: #fcfbfe; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; color: var(--corpo);
+}
+.upload-zone:hover, .upload-zone:focus-visible { background: #f4f0fa; outline: none; box-shadow: 0 0 0 3px var(--lavanda); }
+.upload-zone.dragover { background: #ece6f7; border-color: var(--accent-text); }
+.upload-zone svg { width: 36px; height: 36px; stroke: var(--accent); fill: none; stroke-width: 2; margin-bottom: 8px; }
+.upload-zone .uz-main { font-weight: 600; font-size: 0.95rem; }
+.upload-body { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+@media (min-width: 720px) { .upload-body { grid-template-columns: 180px 1fr; } }
+.logo-preview {
+width: 140px; height: 140px; border: 2px solid var(--lavanda); border-radius: 12px; background: #fff;
+display: grid; place-items: center; overflow: hidden; color: #9a8fae; font-size: 0.85rem; text-align: center; padding: 8px; box-sizing: border-box;
+}
+.logo-preview img { width: 100%; height: 100%; object-fit: cover; }
+.logo-info { font-size: 0.85rem; color: #6b5f57; margin-top: 6px; }
+.logo-warn {
+background: #fdeef4; border-left: 4px solid var(--rosa-forte); color: #7a1f42; padding: 10px 14px;
+border-radius: 8px; font-size: 0.85rem; margin-top: 10px; display: none;
+}
+.logo-warn.show { display: block; }
+
+.summary { display: flex; flex-direction: column; border: 1px solid var(--lavanda); border-radius: 12px; overflow: hidden; }
+.sum-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; font-size: 0.9rem; border-bottom: 1px solid #efe9f6; }
+.sum-row:last-child { border-bottom: none; }
+.sum-row span:first-child { color: #6b5f57; }
+.sum-row span:last-child { font-weight: 700; color: var(--corpo); text-align: right; word-break: break-word; }
+
+.nav-bar {
+display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 20px; flex-wrap: wrap;
+}
+.nav-left, .nav-right { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-primary.big { padding: 12px 22px; }
+
+.success-panel {
+background: #fff; border: 1px solid var(--lavanda); border-radius: 12px; padding: 40px 24px;
+text-align: center; box-shadow: 0 4px 16px rgba(107, 91, 149, 0.08); animation: fadeIn 0.4s ease;
+}
+.success-icon {
+width: 84px; height: 84px; border-radius: 50%; background: var(--salvia); margin: 0 auto 16px;
+display: grid; place-items: center; animation: pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.success-icon svg { width: 44px; height: 44px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.success-panel h2 { color: var(--marrom); font-size: 1.4rem; margin: 0 0 8px; }
+.success-panel p { color: #5a4f48; max-width: 520px; margin: 0 auto 16px; }
+.next-note { background: #f4f0fa; border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 8px; max-width: 520px; margin: 0 auto 20px; text-align: left; font-size: 0.9rem; }
+
+.app-footer { margin-top: auto; border-top: 1px solid var(--lav); background: #fff; padding: 20px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.footer-logos { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.footer-divider { width: 1px; height: 32px; background: var(--lav); }
+.footer-logo { display: block; width: auto; object-fit: contain; }
+.footer-logo-integra { height: 40px; max-width: 120px; }
+.footer-logo-morpheus { height: 56px; max-width: 90px; }
+.footer-legal { margin: 0; font-size: 0.8rem; line-height: 1.5; color: var(--brown-dark); text-align: center; }
+@media (max-width: 640px) {
+.app-footer { padding: 16px 12px 12px; }
+.footer-logos { flex-direction: column; gap: 14px; }
+.footer-divider { display: none; }
+.footer-logo-integra { height: 36px; }
+.footer-logo-morpheus { height: 48px; }
+}
+.brand-mark { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--accent-text); }
+.brand-mark svg { width: 18px; height: 18px; }
+
+.toast-fallback {
+position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(20px);
+background: var(--marrom); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 0.9rem;
+opacity: 0; transition: all 0.25s ease; z-index: 100; pointer-events: none; max-width: 90vw;
+}
+.toast-fallback.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media print {
+.app-header, .stepper-wrap, .nav-bar, .app-footer, .btn, .toast-fallback { display: none !important; }
+body { background: #fff; }
+.card-step, .success-panel { box-shadow: none; border: 1px solid #ccc; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+<div class="app-header-inner">
+<div class="app-header-left">
+<img class="logo-header-img" src="img/mia.png" alt="Logo do Projeto INTEGRA" loading="lazy">
+<div>
+<span class="eyebrow-pill">PROGRAMA INTEGRA</span>
+<h1 class="brand-title">CADASTRO DA EMPRESA</h1>
+</div>
+<div class="header-progress">
+<span id="stepLabel">Etapa 1 de 5</span>
+<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" id="progressTrack">
+<div class="progress-fill" id="progressFill"></div>
+</div>
+</div>
+</div>
+</header>
+
+<nav class="stepper-wrap" aria-label="Etapas do cadastro">
+<ol class="stepper" id="stepper"></ol>
+</nav>
+
+<main class="wrap" id="mainWrap">
+<div id="stepRoot"></div>
+<div id="successRoot"></div>
+</main>
+
+<footer class="app-footer">
+<div class="footer-logos">
+<img class="footer-logo footer-logo-integra" src="img/logo_integra.png" alt="Logo INTEGRA" loading="lazy">
+<span class="footer-divider"></span>
+<img class="footer-logo footer-logo-morpheus" src="img/logo_morpheus.png" alt="Logo MORPHEUS" loading="lazy">
+</div>
+<p class="footer-legal">Programa INTEGRA · Fase 1: Sono · Seus dados são tratados conforme a LGPD</p>
+</footer>
+
+<div class="toast-fallback" id="toastFallback" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+var STORAGE_KEY = 'integra-cadastro-rascunho-v2';
+var TOTAL = 5;
+var STEP_NAMES = ['Identificação', 'Estrutura', 'Contato', 'Contexto', 'Conformidade'];
+var SETORES_OPCOES = ['Tecnologia da Informação', 'Saúde', 'Educação', 'Indústria', 'Comércio', 'Serviços Financeiros', 'Serviços', 'Agronegócio', 'Poder Público', 'Outro'];
+var PORTE_OPCOES = ['MEI', 'ME', 'EPP', 'Médio', 'Grande'];
+var CANAIS = ['E-mail', 'Mural físico', 'Intranet', 'Grupos de WhatsApp', 'Outro'];
+
+var state = {
+step: 1,
+cnpj: '', razao: '', fantasia: '', setor: '', porte: '', site: '', telefone: '', endereco: '',
+logo: null, logoName: '', logoW: 0, logoH: 0, logoError: '',
+total: '',
+setores: [
+{ nome: 'Administrativo', qtd: '60' },
+{ nome: 'Operações', qtd: '120' },
+{ nome: 'Tecnologia', qtd: '40' }
+],
+respNome: '', respCargo: '', respEmail: '', respTel: '',
+tiNome: '', tiEmail: '',
+dpoNome: '', dpoEmail: '',
+bemestar: '', bemestarQual: '',
+whatsRestrito: '', whatsDesc: '',
+canais: [],
+inicio: '', duracao: '90', duracaoOutro: '',
+aceite1: false, aceite2: false, aceite3: false,
+completed: []
+};
+
+var fileDataUrl = null;
+
+function $(id) { return document.getElementById(id); }
+function q(sel, root) { return (root || document).querySelector(sel); }
+function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+function toast(msg, type) {
+if (window.skipUI && typeof window.skipUI.toast === 'function') {
+try { window.skipUI.toast(msg, { type: type || 'success' }); return; } catch (e) {}
+}
+var t = $('toastFallback');
+if (!t) return;
+t.textContent = msg;
+t.style.background = type === 'error' ? '#8a1c1c' : 'var(--marrom)';
+t.classList.add('show');
+clearTimeout(t._h);
+t._h = setTimeout(function () { t.classList.remove('show'); }, 3200);
+}
+
+function escapeHtml(s) {
+return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+});
+}
+
+function digits(s) { return String(s || '').replace(/\D/g, ''); }
+
+function maskCnpj(v) {
+var d = digits(v).slice(0, 14);
+var out = d;
+if (d.length > 2) out = d.slice(0, 2) + '.' + d.slice(2);
+if (d.length > 5) out = out.slice(0, 6) + '.' + out.slice(6);
+if (d.length > 8) out = out.slice(0, 10) + '/' + out.slice(10);
+if (d.length > 12) out = out.slice(0, 15) + '-' + out.slice(15);
+return out;
+}
+
+function maskPhone(v) {
+var d = digits(v).slice(0, 11);
+if (d.length === 0) return '';
+if (d.length <= 2) return '(' + d;
+if (d.length <= 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+if (d.length <= 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+}
+
+function validCnpj(raw) {
+var c = digits(raw);
+if (c.length !== 14) return false;
+if (/^(\d)\1+$/.test(c)) return false;
+function calc(len) {
+var weights = len === 12
+? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+: [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+var sum = 0;
+for (var i = 0; i < len; i++) sum += parseInt(c[i], 10) * weights[i];
+var r = sum % 11;
+return r < 2 ? 0 : 11 - r;
+}
+return calc(12) === parseInt(c[12], 10) && calc(13) === parseInt(c[13], 10);
+}
+
+function validEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim()); }
+function validPhone(s) { var d = digits(s); return d.length === 10 || d.length === 11; }
+
+function setupStepDefs() {
+return [
+{ n: 1, fields: ['cnpj', 'razao', 'setor', 'porte', 'telefone', 'site', 'logo'] },
+{ n: 2, fields: ['total', 'setores'] },
+{ n: 3, fields: ['respNome', 'respCargo', 'respEmail', 'respTel', 'dpoNome', 'dpoEmail'] },
+{ n: 4, fields: ['bemestar', 'bemestarQual', 'whatsRestrito', 'whatsDesc', 'inicio', 'duracao'] },
+{ n: 5, fields: ['aceite1', 'aceite2', 'aceite3'] }
+];
+}
+
+function saveDraft() {
+try {
+var data = JSON.parse(JSON.stringify(state));
+data.logo = fileDataUrl;
+localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+} catch (e) {}
+}
+
+function loadDraft() {
+try {
+var raw = localStorage.getItem(STORAGE_KEY);
+if (!raw) return false;
+var data = JSON.parse(raw);
+fileDataUrl = data.logo || null;
+delete data.logo;
+Object.keys(data).forEach(function (k) { if (k in state) state[k] = data[k]; });
+return true;
+} catch (e) { return false; }
+}
+
+function clearDraftStorage() {
+try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+}
+
+function resetState() {
+state.step = 1;
+state.cnpj = ''; state.razao = ''; state.fantasia = ''; state.setor = ''; state.porte = ''; state.site = ''; state.telefone = ''; state.endereco = '';
+state.logo = null; state.logoName = ''; state.logoW = 0; state.logoH = 0; state.logoError = '';
+fileDataUrl = null;
+state.total = '';
+state.setores = [
+{ nome: 'Administrativo', qtd: '60' },
+{ nome: 'Operações', qtd: '120' },
+{ nome: 'Tecnologia', qtd: '40' }
+];
+state.respNome = ''; state.respCargo = ''; state.respEmail = ''; state.respTel = '';
+state.dpoNome = ''; state.dpoEmail = '';
+state.bemestar = ''; state.bemestarQual = '';
+state.whatsRestrito = ''; state.whatsDesc = '';
+state.canais = [];
+state.inicio = ''; state.duracao = '90'; state.duracaoOutro = '';
+state.aceite1 = false; state.aceite2 = false; state.aceite3 = false;
+state.completed = [];
+}
+
+function setSector(v) { return v; }
+
+function updateHeader() {
+var done = state.completed.length;
+var current = state.step > TOTAL ? TOTAL : state.step;
+var pct = state.step > TOTAL ? 100 : Math.round((done / TOTAL) * 100);
+var label = $('stepLabel');
+if (label) label.textContent = state.step > TOTAL ? 'Concluído' : 'Etapa ' + current + ' de ' + TOTAL;
+var fill = $('progressFill');
+if (fill) fill.style.width = pct + '%';
+var track = $('progressTrack');
+if (track) track.setAttribute('aria-valuenow', String(pct));
+}
+
+function renderStepper() {
+var ol = $('stepper');
+if (!ol) return;
+var html = '';
+for (var i = 1; i <= TOTAL; i++) {
+var isDone = state.completed.indexOf(i) !== -1;
+var isCurrent = state.step === i;
+var cls = isDone ? 'done' : (isCurrent ? 'current' : '');
+var content = isDone ? '✓' : String(i);
+var disabled = isDone ? '' : ' disabled';
+html += '<li class="step-item ' + (isCurrent ? 'current' : '') + '">' +
+'<button type="button" class="step-dot ' + cls + '" data-go="' + i + '" aria-label="Etapa ' + i + ': ' + STEP_NAMES[i - 1] + '"' + disabled + '>' + content + '</button>' +
+'<span class="step-label">' + STEP_NAMES[i - 1] + '</span></li>';
+}
+ol.innerHTML = html;
+qa('[data-go]', ol).forEach(function (btn) {
+btn.addEventListener('click', function () {
+var n = parseInt(btn.getAttribute('data-go'), 10);
+if (state.completed.indexOf(n) !== -1) goTo(n);
+});
+});
+}
+
+function fieldWrap(id, label, inputHtml, helpText, errText, extraClass) {
+return '<div class="field ' + (extraClass || '') + '" data-field="' + id + '">' +
+'<label for="' + id + '">' + label + '</label>' +
+inputHtml +
+(helpText ? '<p class="help">' + helpText + '</p>' : '') +
+'<p class="err" id="err-' + id + '">' + errText + '</p></div>';
+}
+
+function selectOpts(list, current, placeholder) {
+var h = '<option value="">' + (placeholder || 'Selecione') + '</option>';
+list.forEach(function (o) {
+h += '<option value="' + escapeHtml(o) + '"' + (current === o ? ' selected' : '') + '>' + escapeHtml(o) + '</option>';
+});
+return h;
+}
+
+function renderStep1() {
+var logoBlock =
+'<h3 class="block-title">Logo da empresa</h3>' +
+'<p class="block-desc">Envie a versão quadrada da marca para as comunicações do piloto.</p>' +
+'<div class="field" data-field="logo">' +
+'<div class="upload-body">' +
+'<div>' +
+'<div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-describedby="logoHelp" aria-label="Enviar logo da empresa">' +
+'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>' +
+'<div class="uz-main">Arraste o arquivo aqui ou clique para escolher</div>' +
+'</div>' +
+'<input type="file" id="logoInput" accept="image/png" hidden>' +
+'<p class="help" id="logoHelp">Somente PNG. A imagem precisa ser quadrada.</p>' +
+'<p class="err" id="err-logo"></p>' +
+'</div>' +
+'<div>' +
+'<div class="logo-preview" id="logoPreview">' + (fileDataUrl ? '<img src="' + fileDataUrl + '" alt="Pré-visualização da logo">' : 'Pré-visualização') + '</div>' +
+'<div class="logo-info" id="logoInfo">' + (state.logoName ? escapeHtml(state.logoName) + ' · ' + state.logoW + '×' + state.logoH + ' px' : 'Nenhum arquivo enviado.') + '</div>' +
+'</div>' +
+'</div>' +
+'<div class="logo-warn" id="logoWarn">Esta imagem não atende aos requisitos: envie um PNG quadrado com no mínimo 512×512 px.</div>' +
+'</div>';
+
+return '<section class="card-step" aria-labelledby="t1">' +
+'<h2 id="t1">Identificação da empresa</h2>' +
+'<p class="card-desc">Informe os dados oficiais. Use o CNPJ para preencher automaticamente.</p>' +
+'<div class="form-grid two">' +
+'<div class="field" data-field="cnpj">' +
+'<label for="cnpj">CNPJ</label>' +
+'<div class="input-row">' +
+'<input class="input" id="cnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="' + escapeHtml(state.cnpj) + '" autocomplete="off">' +
+'<button type="button" class="btn btn-small" id="btnBuscar">Buscar dados</button>' +
+'</div>' +
+'<p class="help">Digite os 14 dígitos; validamos os dois dígitos verificadores.</p>' +
+'<p class="err" id="err-cnpj">CNPJ inválido. Confira os 14 dígitos.</p>' +
+'</div>' +
+fieldWrap('razao', 'Razão social', '<input class="input" id="razao" type="text" placeholder="Ex.: Bluepoint Soluções Ltda." autocomplete="organization" value="' + escapeHtml(state.razao) + '">', 'Nome jurídico conforme o cartão do CNPJ.', 'Informe a razão social.') +
+fieldWrap('fantasia', 'Nome fantasia', '<input class="input" id="fantasia" type="text" placeholder="Ex.: Bluepoint" value="' + escapeHtml(state.fantasia) + '">', 'Nome pelo qual a empresa é conhecida pelos colaboradores (opcional).', '') +
+fieldWrap('setor', 'Setor de atuação (CNAE principal)', '<select class="input" id="setor">' + selectOpts(SETORES_OPCOES, state.setor) + '</select>', 'Escolha a atividade que mais representa a empresa.', 'Selecione o setor de atuação.') +
+fieldWrap('porte', 'Porte', '<select class="input" id="porte">' + selectOpts(PORTE_OPCOES, state.porte) + '</select>', 'Conforme o enquadramento no Simples ou faturamento anual.', 'Selecione o porte da empresa.') +
+fieldWrap('site', 'Site institucional', '<input class="input" id="site" type="url" placeholder="https://www.suaempresa.com.br" value="' + escapeHtml(state.site) + '">', 'Opcional. Use o endereço completo com https://.', '') +
+fieldWrap('telefone', 'Telefone institucional', '<input class="input" id="telefone" type="tel" inputmode="tel" placeholder="(11) 99999-9999" autocomplete="tel" value="' + escapeHtml(state.telefone) + '">', 'Opcional. Com DDD, 10 ou 11 dígitos.', 'Telefone deve ter 10 ou 11 dígitos.') +
+fieldWrap('endereco', 'Endereço sede', '<input class="input" id="endereco" type="text" placeholder="Rua, número, bairro, cidade/UF" autocomplete="street-address" value="' + escapeHtml(state.endereco) + '">', 'Endereço principal da empresa, usado para correspondência.', '', 'full') +
+'</div>' +
+logoBlock +
+'</section>';
+}
+
+function sectorsSum() {
+return state.setores.reduce(function (acc, s) { return acc + (parseInt(s.qtd, 10) || 0); }, 0);
+}
+
+function renderSectorLines() {
+var rows = state.setores.map(function (s, i) {
+return '<div class="line" data-idx="' + i + '">' +
+'<div class="field"><label class="field-label-sm" for="sec-nome-' + i + '">Nome do setor</label>' +
+'<input class="input" id="sec-nome-' + i + '" data-k="nome" data-i="' + i + '" type="text" placeholder="Ex.: Financeiro" value="' + escapeHtml(s.nome) + '"></div>' +
+'<div class="field"><label class="field-label-sm" for="sec-qtd-' + i + '">Colaboradores</label>' +
+'<input class="input" id="sec-qtd-' + i + '" data-k="qtd" data-i="' + i + '" type="number" min="0" step="1" placeholder="Ex.: 30" value="' + escapeHtml(s.qtd) + '"></div>' +
+'<div><button type="button" class="btn btn-remove" data-remove="' + i + '">Remover</button></div>' +
+'</div>';
+}).join('');
+return rows;
+}
+
+function renderStep2() {
+var total = parseInt(state.total, 10) || 0;
+var sum = sectorsSum();
+var ok = total > 0 && sum === total;
+var boxCls = ok ? 'good' : 'bad';
+var boxMsg = !total
+? 'Informe o total de colaboradores para conferir a soma.'
+: (ok ? 'Tudo certo.' : 'A soma não confere com o total informado.');
+return '<section class="card-step" aria-labelledby="t2">' +
+'<h2 id="t2">Estrutura organizacional</h2>' +
+'<p class="card-desc">Quantidade de pessoas e setores.</p>' +
+'<div class="form-grid two">' +
+fieldWrap('total', 'Total de colaboradores', '<input class="input" id="total" type="number" min="1" step="1" placeholder="Ex.: 240" value="' + escapeHtml(state.total) + '">', 'Quantidade de pessoas que participarão do piloto.', 'Informe um total de colaboradores (mínimo 1).') +
+'<div class="check-box ' + boxCls + '" id="sumBox" role="status" aria-live="polite">' +
+'<strong id="sumTitle">Soma dos setores: ' + sum + ' de ' + total + ' colaboradores.</strong>' +
+'<span id="sumMsg">' + boxMsg + '</span></div>' +
+'</div>' +
+'<h3 class="block-title">Setores</h3>' +
+'<p class="block-desc">Cadastre ao menos um setor. A soma dos colaboradores deve ser igual ao total.</p>' +
+'<div class="lines-head"><span class="field-label-sm">Nome do setor</span><span class="field-label-sm">Colaboradores</span><span></span></div>' +
+'<div class="sector-list" id="sectorList">' + renderSectorLines() + '</div>' +
+'<p class="err" id="err-setores" style="margin-top:8px"></p>' +
+'<div style="margin-top:12px"><button type="button" class="btn btn-secondary" id="btnAddSetor">Adicionar setor</button></div>' +
+'</section>';
+}
+
+function renderStep3() {
+return '<section class="card-step" aria-labelledby="t3">' +
+'<h2 id="t3">Contato e governança</h2>' +
+'<p class="card-desc">Quem acompanha o piloto e a proteção de dados.</p>' +
+'<h3 class="block-title">Responsável pelo piloto</h3>' +
+'<p class="block-desc">Pessoa que acompanha o dia a dia do programa na empresa.</p>' +
+'<div class="form-grid two">' +
+fieldWrap('respNome', 'Nome completo', '<input class="input" id="respNome" type="text" autocomplete="name" placeholder="Ex.: Camila Duarte" value="' + escapeHtml(state.respNome) + '">', '', 'Informe o nome do responsável.') +
+fieldWrap('respCargo', 'Cargo', '<input class="input" id="respCargo" type="text" placeholder="Ex.: Gerente de Pessoas" value="' + escapeHtml(state.respCargo) + '">', '', 'Informe o cargo.') +
+fieldWrap('respEmail', 'E-mail', '<input class="input" id="respEmail" type="email" autocomplete="email" placeholder="nome@empresa.com.br" value="' + escapeHtml(state.respEmail) + '">', '', 'Informe um e-mail válido.') +
+fieldWrap('respTel', 'Telefone', '<input class="input" id="respTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" value="' + escapeHtml(state.respTel) + '">', '', 'Telefone deve ter 10 ou 11 dígitos.') +
+'</div>' +
+'<h3 class="block-title">Encarregado de dados (DPO)</h3>' +
+'<p class="block-desc">Responsável pela proteção de dados pessoais na empresa.</p>' +
+'<div class="note-box">Obrigatório para empresas que já tratam dados pessoais.</div>' +
+'<div class="form-grid two">' +
+fieldWrap('dpoNome', 'Nome completo', '<input class="input" id="dpoNome" type="text" placeholder="Ex.: Juliana Paiva" value="' + escapeHtml(state.dpoNome) + '">', '', 'Informe o nome do DPO.') +
+fieldWrap('dpoEmail', 'E-mail', '<input class="input" id="dpoEmail" type="email" placeholder="dpo@empresa.com.br" value="' + escapeHtml(state.dpoEmail) + '">', '', 'Informe um e-mail válido.') +
+'</div>' +
+'</section>';
+}
+
+function radioQuestion(name, label, value, extraId, extraHtml) {
+return '<div class="field" data-field="' + name + '">' +
+'<span class="field-label">' + label + '</span>' +
+'<div class="radio-group" role="radiogroup" aria-label="' + label + '">' +
+'<label class="choice"><input type="radio" name="' + name + '" value="Sim"' + (value === 'Sim' ? ' checked' : '') + '> Sim</label>' +
+'<label class="choice"><input type="radio" name="' + name + '" value="Não"' + (value === 'Não' ? ' checked' : '') + '> Não</label>' +
+'</div>' +
+'<p class="err" id="err-' + name + '">Escolha Sim ou Não.</p>' +
+'</div>' + (extraHtml || '');
+}
+
+function renderStep4() {
+var canais = CANAIS.map(function (c) {
+return '<label class="check-row"><input type="checkbox" class="canal" value="' + c + '"' + (state.canais.indexOf(c) !== -1 ? ' checked' : '') + '><span>' + c + '</span></label>';
+}).join('');
+var showQual = state.bemestar === 'Sim';
+var showWhats = state.whatsRestrito === 'Sim';
+var qualHtml = '<div class="field reveal ' + (showQual ? 'show' : '') + '" id="qualWrap" data-field="bemestarQual">' +
+'<label for="bemestarQual">Qual programa?</label>' +
+'<input class="input" id="bemestarQual" type="text" placeholder="Ex.: Programa de Qualidade de Vida" value="' + escapeHtml(state.bemestarQual) + '">' +
+'<p class="err" id="err-bemestarQual">Informe o nome do programa.</p></div>';
+var descHtml = '<div class="field reveal ' + (showWhats ? 'show' : '') + '" id="descWrap" data-field="whatsDesc">' +
+'<label for="whatsDesc">Descreva a restrição</label>' +
+'<textarea class="input" id="whatsDesc" rows="3" placeholder="Ex.: WhatsApp corporativo só para comunicados de plantão">' + escapeHtml(state.whatsDesc) + '</textarea>' +
+'<p class="err" id="err-whatsDesc">Descreva a restrição.</p></div>';
+var dur = ['30', '60', '90', 'Outro'];
+var durOpts = dur.map(function (d) {
+var label = d === 'Outro' ? 'Outro' : d + ' dias';
+return '<option value="' + d + '"' + (state.duracao === d ? ' selected' : '') + '>' + label + '</option>';
+}).join('');
+return '<section class="card-step" aria-labelledby="t4">' +
+'<h2 id="t4">Contexto do piloto do sono</h2>' +
+'<p class="card-desc">Entender o que já existe ajuda a desenhar um piloto que se encaixa na rotina.</p>' +
+'<div class="form-grid">' +
+radioQuestion('bemestar', 'Já existe programa de bem-estar ou saúde ocupacional?', state.bemestar, 'qualWrap', qualHtml) +
+radioQuestion('whatsRestrito', 'Existe restrição de uso de WhatsApp corporativo?', state.whatsRestrito, 'descWrap', descHtml) +
+'<fieldset><legend>Canais de comunicação interna disponíveis</legend>' +
+'<div class="checks" style="margin-top:8px">' + canais + '</div></fieldset>' +
+'<div class="form-grid two">' +
+fieldWrap('inicio', 'Expectativa de início do piloto', '<input class="input" id="inicio" type="date" value="' + escapeHtml(state.inicio) + '">', '', 'Informe a data de início esperada.') +
+fieldWrap('duracao', 'Duração do piloto', '<select class="input" id="duracao">' + durOpts + '</select>', 'Recomendamos 60 ou 90 dias para medir mudanças reais.', '') +
+'</div>' +
+'</div>' +
+'</section>';
+}
+
+function summaryRows() {
+var logoName = state.logoName || '—';
+var sec = state.setores.length;
+var responsavel = state.respNome ? state.respNome + ' (' + state.respCargo + ')' : '—';
+var dpo = state.dpoNome || '—';
+var bem = state.bemestar === 'Sim' ? 'Sim' + (state.bemestarQual ? ' — ' + state.bemestarQual : '') : (state.bemestar || '—');
+var whats = state.whatsRestrito === 'Sim' ? 'Sim' : (state.whatsRestrito || '—');
+var canais = state.canais.length ? state.canais.join(', ') : '—';
+var dur = state.duracao === 'Outro' ? (state.duracaoOutro || 'Outro') : (state.duracao + ' dias');
+var rows = [
+['CNPJ', state.cnpj || '—'],
+['Razão social', state.razao || '—'],
+['Nome fantasia', state.fantasia || '—'],
+['Setor', state.setor || '—'],
+['Porte', state.porte || '—'],
+['Logo', logoName],
+['Colaboradores', state.total || '—'],
+['Setores', sec + ' cadastrado(s)'],
+['Responsável', responsavel],
+['DPO', dpo],
+['Programa de bem-estar', bem],
+['Restrição de WhatsApp', whats],
+['Canais', canais],
+['Duração do piloto', dur]
+];
+return rows.map(function (r) {
+return '<div class="sum-row"><span>' + r[0] + '</span><span>' + escapeHtml(r[1]) + '</span></div>';
+}).join('');
+}
+
+function renderStep5() {
+return '<section class="card-step" aria-labelledby="t5">' +
+'<h2 id="t5">Conformidade e consentimento</h2>' +
+'<p class="card-desc">Revise o resumo e confirme os aceites antes de enviar.</p>' +
+'<div class="form-grid">' +
+'<div class="field" data-field="aceite1">' +
+'<label class="check-row"><input type="checkbox" id="aceite1"' + (state.aceite1 ? ' checked' : '') + '><span>Aceito o termo de tratamento de dados, em que a empresa atua como controladora e a Morpheus como operadora.</span></label>' +
+'<p class="err" id="err-aceite1">Este aceite é obrigatório.</p></div>' +
+'<div class="field" data-field="aceite2">' +
+'<label class="check-row"><input type="checkbox" id="aceite2"' + (state.aceite2 ? ' checked' : '') + '><span>Autorizo o uso do logo e do nome da empresa nas comunicações do projeto.</span></label>' +
+'<p class="err" id="err-aceite2">Este aceite é obrigatório.</p></div>' +
+'<div class="field" data-field="aceite3">' +
+'<label class="check-row"><input type="checkbox" id="aceite3"' + (state.aceite3 ? ' checked' : '') + '><span>Declaro que a empresa comunicará os colaboradores sobre o programa.</span></label>' +
+'<p class="err" id="err-aceite3">Este aceite é obrigatório.</p></div>' +
+'</div>' +
+'<h3 class="block-title">Resumo do cadastro</h3>' +
+'<p class="block-desc">Confira os dados antes do envio. Você pode voltar e editar qualquer etapa.</p>' +
+'<div class="summary" id="summaryBox">' + summaryRows() + '</div>' +
+'</section>';
+}
+
+function renderStepContent() {
+var r = $('stepRoot');
+if (!r) return;
+var html = '';
+if (state.step === 1) html = renderStep1();
+else if (state.step === 2) html = renderStep2();
+else if (state.step === 3) html = renderStep3();
+else if (state.step === 4) html = renderStep4();
+else html = renderStep5();
+
+var last = state.step === TOTAL;
+html += '<div class="nav-bar">' +
+'<div class="nav-left">' +
+(state.step > 1 ? '<button type="button" class="btn btn-secondary" id="btnBack">Voltar</button>' : '') +
+'<button type="button" class="btn btn-small" id="btnClear">Limpar rascunho</button>' +
+'</div>' +
+'<div class="nav-right">' +
+'<button type="button" class="btn btn-primary big" id="btnNext">' + (last ? 'Enviar cadastro' : 'Continuar') + '</button>' +
+'</div></div>';
+r.innerHTML = html;
+bindStep();
+updateHeader();
+renderStepper();
+}
+
+function bindStep() {
+var sn = state.step;
+if (sn === 1) bindStep1();
+if (sn === 2) bindStep2();
+if (sn === 3) bindStep3();
+if (sn === 4) bindStep4();
+if (sn === 5) bindStep5();
+
+var back = $('btnBack');
+if (back) back.addEventListener('click', goBack);
+var clear = $('btnClear');
+if (clear) clear.addEventListener('click', clearDraft);
+var next = $('btnNext');
+if (next) next.addEventListener('click', goNext);
+}
+
+function bindTextField(id, key, transform) {
+var el = $(id);
+if (!el) return;
+var evt = el.tagName === 'SELECT' ? 'change' : 'input';
+el.addEventListener(evt, function () {
+var v = el.value;
+if (transform) { v = transform(v); el.value = v; }
+state[key] = v;
+clearFieldError(id);
+saveDraft();
+if (key === 'total' || key === 'setores') refreshSumBox();
+});
+}
+
+function bindStep1() {
+var cnpjEl = $('cnpj');
+if (cnpjEl) {
+cnpjEl.addEventListener('input', function () {
+cnpjEl.value = maskCnpj(cnpjEl.value);
+state.cnpj = cnpjEl.value;
+clearFieldError('cnpj');
+saveDraft();
+});
+}
+var btn = $('btnBuscar');
+if (btn) btn.addEventListener('click', buscarCnpj);
+bindTextField('razao', 'razao');
+bindTextField('fantasia', 'fantasia');
+bindTextField('setor', 'setor');
+bindTextField('porte', 'porte');
+bindTextField('site', 'site');
+bindTextField('endereco', 'endereco');
+var tel = $('telefone');
+if (tel) {
+tel.addEventListener('input', function () {
+tel.value = maskPhone(tel.value);
+state.telefone = tel.value;
+clearFieldError('telefone');
+saveDraft();
+});
+}
+bindLogoUpload();
+}
+
+function buscarCnpj() {
+var el = $('cnpj');
+var btn = $('btnBuscar');
+if (!el || !btn) return;
+if (!validCnpj(el.value)) {
+setFieldError('cnpj', 'CNPJ inválido. Confira os 14 dígitos.');
+toast('CNPJ inválido. Confira os dados.', 'error');
+el.focus();
+return;
+}
+btn.disabled = true;
+btn.textContent = 'Buscando...';
+setTimeout(function () {
+state.razao = 'Bluepoint Soluções Ltda.';
+state.fantasia = 'Bluepoint';
+state.setor = 'Tecnologia da Informação';
+state.porte = 'EPP';
+state.endereco = 'Av. Paulista, 1000, Bela Vista, São Paulo/SP';
+btn.disabled = false;
+btn.textContent = 'Buscar dados';
+renderStepContent();
+saveDraft();
+toast('Dados da empresa preenchidos a partir do CNPJ.', 'success');
+}, 900);
+}
+
+function bindLogoUpload() {
+var zone = $('uploadZone');
+var input = $('logoInput');
+if (!zone || !input) return;
+zone.addEventListener('click', function () { input.click(); });
+zone.addEventListener('keydown', function (e) {
+if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+});
+zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
+zone.addEventListener('drop', function (e) {
+e.preventDefault();
+zone.classList.remove('dragover');
+var f = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+if (f) processLogo(f);
+});
+input.addEventListener('change', function () {
+var f = input.files && input.files[0];
+if (f) processLogo(f);
+input.value = '';
+});
+}
+
+function processLogo(file) {
+var isPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+if (!isPng) {
+state.logoError = 'Tipo inválido: envie um arquivo PNG.';
+showLogoError();
+toast('Formato inválido. Envie um PNG.', 'error');
+return;
+}
+var reader = new FileReader();
+reader.onload = function (e) {
+var img = new Image();
+img.onload = function () {
+var w = img.naturalWidth, h = img.naturalHeight;
+state.logoName = file.name;
+state.logoW = w; state.logoH = h;
+fileDataUrl = e.target.result;
+state.logo = true;
+if (w !== h) {
+state.logoError = 'Proporção inválida: a imagem precisa ser quadrada (1:1).';
+} else if (w < 512 || h < 512) {
+state.logoError = 'Resolução baixa: use no mínimo 512×512 px.';
+} else {
+state.logoError = '';
+}
+updateLogoPreview();
+showLogoError();
+saveDraft();
+if (!state.logoError) toast('Logo enviada com sucesso.', 'success');
+else toast(state.logoError, 'error');
+};
+img.onerror = function () {
+state.logoError = 'Tipo inválido: o arquivo não é uma imagem PNG válida.';
+showLogoError();
+};
+img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+}
+
+function updateLogoPreview() {
+var prev = $('logoPreview');
+var info = $('logoInfo');
+if (prev) {
+prev.innerHTML = fileDataUrl && state.logoError === '' ? '<img src="' + fileDataUrl + '" alt="Pré-visualização da logo">' : (fileDataUrl ? '<img src="' + fileDataUrl + '" alt="Pré-visualização da logo">' : 'Pré-visualização');
+}
+if (info) {
+info.textContent = state.logoName ? state.logoName + ' · ' + state.logoW + '×' + state.logoH + ' px' : 'Nenhum arquivo enviado.';
+}
+}
+
+function showLogoError() {
+var err = $('err-logo');
+var warn = $('logoWarn');
+var wrap = q('[data-field="logo"]');
+if (state.logoError) {
+if (err) { err.textContent = state.logoError; err.classList.add('show'); }
+if (warn) warn.classList.add('show');
+if (wrap) wrap.classList.add('invalid');
+} else {
+if (err) { err.textContent = ''; err.classList.remove('show'); }
+if (warn) warn.classList.remove('show');
+if (wrap) wrap.classList.remove('invalid');
+}
+}
+
+function bindStep2() {
+var total = $('total');
+if (total) {
+total.addEventListener('input', function () {
+state.total = total.value;
+clearFieldError('total');
+saveDraft();
+refreshSumBox();
+});
+}
+var list = $('sectorList');
+if (list) {
+list.addEventListener('input', function (e) {
+var t = e.target;
+if (!t.dataset || t.dataset.i === undefined) return;
+var i = parseInt(t.dataset.i, 10);
+state.setores[i][t.dataset.k] = t.value;
+saveDraft();
+refreshSumBox();
+clearFieldError('setores');
+});
+list.addEventListener('click', function (e) {
+var b = e.target.closest('[data-remove]');
+if (!b) return;
+var i = parseInt(b.getAttribute('data-remove'), 10);
+if (state.setores.length <= 1) {
+toast('Deve sobrar pelo menos um setor.', 'error');
+return;
+}
+state.setores.splice(i, 1);
+saveDraft();
+renderStepContent();
+toast('Setor removido.', 'success');
+});
+}
+var add = $('btnAddSetor');
+if (add) {
+add.addEventListener('click', function () {
+state.setores.push({ nome: '', qtd: '' });
+saveDraft();
+renderStepContent();
+var inputs = qa('#sectorList input[data-k="nome"]');
+var last = inputs[inputs.length - 1];
+if (last) last.focus();
+});
+}
+}
+
+function refreshSumBox() {
+var box = $('sumBox');
+var title = $('sumTitle');
+var msg = $('sumMsg');
+if (!box || !title || !msg) return;
+var total = parseInt(state.total, 10) || 0;
+var sum = sectorsSum();
+var ok = total > 0 && sum === total;
+box.className = 'check-box ' + (ok ? 'good' : 'bad');
+title.textContent = 'Soma dos setores: ' + sum + ' de ' + total + ' colaboradores.';
+msg.textContent = !total ? 'Informe o total de colaboradores para conferir a soma.' : (ok ? 'Tudo certo.' : 'A soma não confere com o total informado.');
+}
+
+function bindStep3() {
+bindTextField('respNome', 'respNome');
+bindTextField('respCargo', 'respCargo');
+bindTextField('respEmail', 'respEmail');
+var rt = $('respTel');
+if (rt) rt.addEventListener('input', function () { rt.value = maskPhone(rt.value); state.respTel = rt.value; clearFieldError('respTel'); saveDraft(); });
+bindTextField('dpoNome', 'dpoNome');
+bindTextField('dpoEmail', 'dpoEmail');
+}
+
+function bindStep4() {
+qa('input[name="bemestar"]').forEach(function (r) {
+r.addEventListener('change', function () {
+state.bemestar = r.value;
+var w = $('qualWrap');
+if (w) w.classList.toggle('show', state.bemestar === 'Sim');
+clearFieldError('bemestar');
+saveDraft();
+});
+});
+qa('input[name="whatsRestrito"]').forEach(function (r) {
+r.addEventListener('change', function () {
+state.whatsRestrito = r.value;
+var w = $('descWrap');
+if (w) w.classList.toggle('show', state.whatsRestrito === 'Sim');
+clearFieldError('whatsRestrito');
+saveDraft();
+});
+});
+bindTextField('bemestarQual', 'bemestarQual');
+var wd = $('whatsDesc');
+if (wd) wd.addEventListener('input', function () { state.whatsDesc = wd.value; clearFieldError('whatsDesc'); saveDraft(); });
+qa('input.canal').forEach(function (c) {
+c.addEventListener('change', function () {
+var v = c.value;
+if (c.checked) { if (state.canais.indexOf(v) === -1) state.canais.push(v); }
+else state.canais = state.canais.filter(function (x) { return x !== v; });
+saveDraft();
+});
+});
+bindTextField('inicio', 'inicio');
+var dur = $('duracao');
+if (dur) dur.addEventListener('change', function () {
+state.duracao = dur.value;
+saveDraft();
+});
+}
+
+function bindStep5() {
+['aceite1', 'aceite2', 'aceite3'].forEach(function (k) {
+var el = $(k);
+if (!el) return;
+el.addEventListener('change', function () {
+state[k] = el.checked;
+clearFieldError(k);
+saveDraft();
+});
+});
+}
+
+function setFieldError(id, msg) {
+var err = $('err-' + id);
+var wrap = q('[data-field="' + id + '"]');
+if (err) {
+if (msg) err.textContent = msg;
+err.classList.add('show');
+}
+if (wrap) wrap.classList.add('invalid');
+var el = $(id);
+if (el && el.classList) el.classList.add('invalid');
+}
+
+function clearFieldError(id) {
+var err = $('err-' + id);
+var wrap = q('[data-field="' + id + '"]');
+if (err) err.classList.remove('show');
+if (wrap) wrap.classList.remove('invalid');
+var el = $(id);
+if (el && el.classList) el.classList.remove('invalid');
+}
+
+function focusFirstInvalid() {
+var first = q('.field.invalid input, .field.invalid select, .field.invalid textarea, .field.invalid .upload-zone, .field.invalid .check-row input, .field.invalid .radio-group input');
+if (!first) first = q('#err-setores.show') ? q('#sectorList input') : null;
+if (first && typeof first.focus === 'function') first.focus();
+}
+
+function validateStep(n) {
+var ok = true;
+var first = null;
+function fail(id, msg) {
+setFieldError(id, msg);
+ok = false;
+}
+if (n === 1) {
+if (!validCnpj(state.cnpj)) fail('cnpj', 'CNPJ inválido. Confira os 14 dígitos.');
+if (!state.razao.trim()) fail('razao', 'Informe a razão social.');
+if (!state.setor) fail('setor', 'Selecione o setor de atuação.');
+if (!state.porte) fail('porte', 'Selecione o porte da empresa.');
+if (state.telefone && !validPhone(state.telefone)) fail('telefone', 'Telefone deve ter 10 ou 11 dígitos.');
+if (!state.logo || !fileDataUrl) {
+state.logoError = state.logoError || 'Envie uma logo PNG quadrada (mínimo 512×512 px).';
+showLogoError();
+ok = false;
+} else if (state.logoError) {
+showLogoError();
+ok = false;
+}
+}
+if (n === 2) {
+var total = parseInt(state.total, 10);
+if (!total || total < 1) fail('total', 'Informe um total de colaboradores (mínimo 1).');
+var named = state.setores.filter(function (s) { return s.nome.trim() && (parseInt(s.qtd, 10) || 0) > 0; });
+if (named.length === 0) {
+var e2 = $('err-setores');
+if (e2) { e2.textContent = 'Preencha pelo menos um setor com nome e colaboradores.'; e2.classList.add('show'); }
+ok = false;
+} else {
+var e3 = $('err-setores');
+if (e3) { e3.classList.remove('show'); }
+}
+if (total && sectorsSum() !== total) {
+var e4 = $('err-setores');
+if (e4) { e4.textContent = 'A soma dos setores deve ser igual ao total de colaboradores.'; e4.classList.add('show'); }
+ok = false;
+}
+refreshSumBox();
+}
+if (n === 3) {
+if (!state.respNome.trim()) fail('respNome', 'Informe o nome do responsável.');
+if (!state.respCargo.trim()) fail('respCargo', 'Informe o cargo.');
+if (!validEmail(state.respEmail)) fail('respEmail', 'Informe um e-mail válido.');
+if (!validPhone(state.respTel)) fail('respTel', 'Telefone deve ter 10 ou 11 dígitos.');
+
+if (!state.dpoNome.trim()) fail('dpoNome', 'Informe o nome do DPO.');
+if (!validEmail(state.dpoEmail)) fail('dpoEmail', 'Informe um e-mail válido.');
+}
+if (n === 4) {
+if (!state.bemestar) {
+var e5 = $('err-bemestar'); if (e5) e5.classList.add('show');
+ok = false;
+}
+if (state.bemestar === 'Sim' && !state.bemestarQual.trim()) fail('bemestarQual', 'Informe o nome do programa.');
+if (!state.whatsRestrito) {
+var e6 = $('err-whatsRestrito'); if (e6) e6.classList.add('show');
+ok = false;
+}
+if (state.whatsRestrito === 'Sim' && !state.whatsDesc.trim()) fail('whatsDesc', 'Descreva a restrição.');
+if (!state.inicio) fail('inicio', 'Informe a data de início esperada.');
+}
+if (n === 5) {
+if (!state.aceite1) fail('aceite1', 'Este aceite é obrigatório.');
+if (!state.aceite2) fail('aceite2', 'Este aceite é obrigatório.');
+if (!state.aceite3) fail('aceite3', 'Este aceite é obrigatório.');
+}
+if (!ok) {
+toast('Revise os campos destacados.', 'error');
+setTimeout(focusFirstInvalid, 30);
+}
+return ok;
+}
+
+function markCompleted(n) {
+if (state.completed.indexOf(n) === -1) state.completed.push(n);
+}
+
+function goTo(n) {
+if (n < 1 || n > TOTAL) return;
+state.step = n;
+saveDraft();
+renderStepContent();
+window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goBack() {
+if (state.step > 1) goTo(state.step - 1);
+}
+
+function goNext() {
+if (!validateStep(state.step)) return;
+markCompleted(state.step);
+if (state.step < TOTAL) {
+goTo(state.step + 1);
+return;
+}
+submitAll();
+}
+
+function validateAll() {
+for (var i = 1; i <= TOTAL; i++) {
+if (!validateStep(i)) {
+state.step = i;
+renderStepContent();
+return false;
+}
+}
+return true;
+}
+
+function submitAll() {
+if (!validateAll()) return;
+state.completed = [1, 2, 3, 4, 5];
+state.step = TOTAL + 1;
+saveDraft();
+showSuccess();
+toast('Cadastro recebido com sucesso!', 'success');
+}
+
+function showSuccess() {
+var sr = $('stepRoot');
+var sc = $('successRoot');
+if (sr) sr.innerHTML = '';
+if (sc) {
+sc.innerHTML = '<section class="success-panel" aria-live="polite">' +
+'<div class="success-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+'<h2>Cadastro recebido com sucesso</h2>' +
+'<p>Obrigado por cuidar do sono da sua equipe. Sua organização está mais perto de um piloto que respeita a rotina de cada pessoa.</p>' +
+'<div class="next-note"><strong>Próximo passo:</strong> nossa equipe entrará em contato para agendar o lançamento do piloto.</div>' +
+'<button type="button" class="btn btn-primary big" id="btnNovo">Fazer novo cadastro</button>' +
+'</section>';
+var b = $('btnNovo');
+if (b) b.addEventListener('click', novoCadastro);
+}
+var nav = q('.stepper');
+if (nav) nav.innerHTML = '';
+var stepper = $('stepper');
+if (stepper) stepper.innerHTML = '';
+var label = $('stepLabel');
+if (label) label.textContent = 'Concluído';
+var fill = $('progressFill');
+if (fill) fill.style.width = '100%';
+var track = $('progressTrack');
+if (track) track.setAttribute('aria-valuenow', '100');
+}
+
+function novoCadastro() {
+clearDraftStorage();
+resetState();
+var sc = $('successRoot');
+if (sc) sc.innerHTML = '';
+renderStepContent();
+window.scrollTo({ top: 0, behavior: 'smooth' });
+toast('Novo cadastro iniciado.', 'success');
+}
+
+function clearDraft() {
+clearDraftStorage();
+resetState();
+var sc = $('successRoot');
+if (sc) sc.innerHTML = '';
+renderStepContent();
+window.scrollTo({ top: 0, behavior: 'smooth' });
+toast('Rascunho limpo. Formulário reiniciado.', 'success');
+}
+
+function init() {
+var restored = loadDraft();
+if (state.step > TOTAL) state.step = 1;
+renderStepContent();
+if (restored) toast('Rascunho restaurado. Você pode continuar de onde parou.', 'success');
+}
+
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', init);
+} else {
+init();
+}
+})();
+</script>
+</body>
+</html>

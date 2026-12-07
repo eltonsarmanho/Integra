@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnóstico Inicial do Sono — Programa INTEGRA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Skip artifact shell — fixed styles served beside every artifact.
+   Tokens, utilities and components (basecoat 1.0 markup, no CDN); artifacts
+   override --accent for their own identity. */
+:root {
+  color-scheme: light dark;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --text: #14171f;
+  --text-muted: #5b6472;
+  --border: rgba(20, 23, 31, 0.10);
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(20, 23, 31, 0.08);
+  --space: 16px;
+  --success: #0a7a35;
+  --danger: #c0262d;
+  --warning: #8a5300;
+}
+/* Theme resolution. Without data-theme the viewer's system preference decides,
+   as it always did. With it, the artifact's own choice wins in BOTH directions:
+   a page that hardcodes one palette must not be handed the opposite set of
+   tokens by the machine it happens to be opened on. The dark values appear
+   twice because a media query cannot be folded into a selector list.
+   The attribute sits inside :where() so these blocks keep the specificity of a
+   bare :root — the page's own <style> is linked after this file and must go on
+   overriding any token it wants, exactly as it could before. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+    --bg: #101318;
+    --surface: #181c23;
+    --text: #eef1f6;
+    --text-muted: #9aa4b2;
+    --border: rgba(238, 241, 246, 0.12);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --success: #4ade80;
+    --danger: #f87171;
+    --warning: #fbbf24;
+  }
+}
+:root:where([data-theme="dark"]) {
+  color-scheme: dark;
+  --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+  --bg: #101318;
+  --surface: #181c23;
+  --text: #eef1f6;
+  --text-muted: #9aa4b2;
+  --border: rgba(238, 241, 246, 0.12);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #fbbf24;
+}
+:root:where([data-theme="light"]) { color-scheme: light; }
+/* Pages generated before the shell had its own components still link the
+   basecoat CDN, which reads its own tokens and switches theme only on a
+   .dark class. Bridged to the shell's, whatever of it those pages use takes
+   the page's accent and follows the declared theme. Its --accent token is a
+   hover tint, renamed in its theme as --color-accent; the shell's --accent is
+   the brand colour, so the tint is derived from it here. */
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-contrast);
+  --secondary: color-mix(in srgb, var(--text) 7%, var(--surface));
+  --secondary-foreground: var(--text);
+  --muted: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --muted-foreground: var(--text-muted);
+  --color-accent: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --color-accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--accent);
+}
+* { box-sizing: border-box; }
+/* The reset the pages were written against: they all linked basecoat, which
+   ships Tailwind's. Its components now live here, so the reset does too. */
+*, ::before, ::after, ::backdrop { margin: 0; padding: 0; border: 0 solid; }
+/* Preflight's rule too: without it a component class that sets display
+   (.alert, .card, .btn…) beats the hidden attribute and shows the element. */
+[hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+.hidden { display: none !important; }
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+ol, ul, menu { list-style: none; }
+svg, video, canvas, iframe { display: block; vertical-align: middle; }
+button, input, select, textarea { color: inherit; background-color: transparent; border-radius: 0; }
+table { border-collapse: collapse; }
+hr { height: 0; color: inherit; border-top-width: 1px; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+
+.shell-container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+.shell-section { padding: calc(var(--space) * 2) 0; }
+.shell-grid { display: grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.shell-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: var(--space); }
+.shell-footer { padding: 24px 0 40px; color: var(--text-muted); font-size: 13px; }
+
+.shell-hero { padding: calc(var(--space) * 3) 0 calc(var(--space) * 2); }
+.shell-hero h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 0 0 10px; text-wrap: balance; }
+.shell-hero p { color: var(--text-muted); max-width: 60ch; margin: 0; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space);
+}
+
+.kpi { display: flex; flex-direction: column; gap: 4px; }
+.kpi .kpi-value { font-size: clamp(22px, 2.3vw, 28px); font-weight: 650; line-height: 1.1; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kpi .kpi-label { font-size: 13px; color: var(--text-muted); }
+.kpi .kpi-delta { font-size: 12.5px; font-weight: 600; }
+.kpi .kpi-delta.up { color: var(--success); }
+.kpi .kpi-delta.down { color: var(--danger); }
+
+table.shell-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.shell-table th {
+  text-align: left; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 600;
+}
+table.shell-table th, table.shell-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); }
+table.shell-table td.num, table.shell-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+.chart-box { width: 100%; min-height: 220px; }
+.chart-box svg { width: 100%; height: auto; display: block; }
+.chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 12.5px; color: var(--text-muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chart-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.muted { color: var(--text-muted); }
+.accent { color: var(--accent-text); }
+.shell-badge, .eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-text);
+}
+/* A pill keeps its content width inside flex and grid columns, which would
+   otherwise stretch it across the card; a centred parent still centres it. */
+.shell-badge, .eyebrow, .badge { width: fit-content; max-width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-fade { animation: shell-fade 400ms ease both; }
+  @keyframes shell-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+
+/* Layout and type utilities: what the pages kept spelling in style="".
+   Spacing and type sizes follow Tailwind's scale; there is no Tailwind. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: var(--space); }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 0; min-width: 0; }
+.cols-2, .cols-3, .cols-4, .cols-5 { display: grid; gap: var(--space); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) {
+  .cols-2, .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) { .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+.m-0 { margin: 0; }
+.mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; } .mt-6 { margin-top: 24px; }
+.mb-1 { margin-bottom: 4px; } .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; } .mb-4 { margin-bottom: 16px; } .mb-6 { margin-bottom: 24px; }
+.p-2 { padding: 8px; } .p-3 { padding: 12px; } .p-4 { padding: 16px; } .p-6 { padding: 24px; }
+.text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
+.text-lg { font-size: 18px; } .text-xl { font-size: 20px; line-height: 1.35; }
+.text-2xl { font-size: 24px; line-height: 1.25; } .text-3xl { font-size: 30px; line-height: 1.2; }
+.font-medium { font-weight: 500; } .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; }
+.text-right { text-align: right; } .text-center { text-align: center; }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.w-full { width: 100%; }
+.text-success { color: var(--success); } .text-danger { color: var(--danger); } .text-warning { color: var(--warning); }
+
+/* Components, with basecoat 1.0 markup (variants and sizes are data
+   attributes) and the shell tokens, so a page needs neither component CSS
+   nor a CSS framework. An older page that also links basecoat gets these
+   rules after it, over the same properties. */
+button, input, select, textarea { font: inherit; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: calc(var(--radius) - 2px);
+  background: var(--accent); color: var(--accent-contrast);
+  font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.btn[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.btn[data-variant="secondary"]:hover { background: color-mix(in srgb, var(--text) 14%, var(--surface)); }
+.btn[data-variant="outline"] { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn[data-variant="ghost"] { background: transparent; color: var(--text); }
+.btn[data-variant="outline"]:hover, .btn[data-variant="ghost"]:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.btn[data-variant="destructive"] { background: var(--danger); color: var(--bg); }
+.btn[data-variant="destructive"]:hover { background: color-mix(in srgb, var(--danger) 86%, var(--text)); }
+.btn[data-variant="link"] { height: auto; padding: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.btn[data-size="sm"] { height: 30px; padding: 0 10px; font-size: 13px; }
+.btn[data-size="lg"] { height: 42px; padding: 0 20px; font-size: 15px; }
+.btn[data-size="icon"] { width: 36px; padding: 0; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border: 1px solid transparent; border-radius: 999px; background: var(--accent); color: var(--accent-contrast);
+  font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.badge[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.badge[data-variant="outline"] { background: transparent; color: var(--text); border-color: var(--border); }
+.badge[data-variant="destructive"] { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+
+.alert {
+  display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.alert h2, .alert h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.alert p, .alert section { margin: 0; color: var(--text-muted); }
+.alert[data-variant="destructive"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); color: var(--danger); }
+
+.card {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.card > header, .card > section, .card > footer { padding: 0 20px; }
+.card > header { display: grid; gap: 4px; }
+.card > header h2, .card > header h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.card > header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+.card > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.input {
+  width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+textarea.input { min-height: 84px; resize: vertical; }
+.input::placeholder { color: var(--text-muted); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; }
+.field [role="alert"] { color: var(--danger); font-size: 13px; }
+
+dialog.dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  background: var(--surface); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
+dialog.dialog header { display: grid; gap: 4px; }
+dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+dialog.dialog header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.tabs { display: grid; gap: 12px; }
+.tabs > [role="tablist"] {
+  display: inline-flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto;
+  border-radius: var(--radius); background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+.tabs [role="tab"] {
+  padding: 6px 12px; border: 0; border-radius: calc(var(--radius) - 4px); background: transparent;
+  color: var(--text-muted); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tabs [role="tabpanel"][hidden] { display: none; }
+
+.accordion > details { border-bottom: 1px solid var(--border); }
+.accordion > details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 0; font-weight: 500; list-style: none; cursor: pointer;
+}
+.accordion > details > summary::-webkit-details-marker { display: none; }
+.accordion > details > summary::after { content: "+"; color: var(--text-muted); font-size: 18px; line-height: 1; }
+.accordion > details[open] > summary::after { content: "\2212"; }
+.accordion > details > :not(summary) { margin: 0 0 14px; color: var(--text-muted); }
+
+.toaster {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column-reverse; gap: 8px;
+  width: min(360px, calc(100vw - 32px)); pointer-events: none;
+}
+.toaster .toast { pointer-events: auto; transition: opacity 200ms ease, transform 200ms ease; }
+.toaster .toast[aria-hidden="true"] { opacity: 0; transform: translateY(8px); }
+.toaster .toast-content {
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); font-size: 13px;
+}
+.toaster .toast-content h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.toaster .toast-content p { margin: 0; color: var(--text-muted); }
+
+/* skipUI building blocks. */
+.skip-table-search { max-width: 320px; margin-bottom: 12px; }
+.skip-table-wrap { overflow-x: auto; }
+table.shell-table th[data-sort] { cursor: pointer; user-select: none; }
+table.shell-table th[aria-sort="ascending"]::after { content: " \25B2"; font-size: 9px; }
+table.shell-table th[aria-sort="descending"]::after { content: " \25BC"; font-size: 9px; }
+table.shell-table td.skip-table-empty { color: var(--text-muted); text-align: center; padding: 24px 0; }
+.skip-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.toaster .toast[data-type="success"] .toast-content { border-left: 3px solid var(--success); }
+.toaster .toast[data-type="error"] .toast-content { border-left: 3px solid var(--danger); }
+
+</style>
+<script>
+/* Skip artifact shell — fixed helpers served beside every artifact. */
+(function () {
+  "use strict";
+
+  var fmt = {
+    num: function (v, opts) { return new Intl.NumberFormat("pt-BR", opts || {}).format(v); },
+    brl: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v); },
+    pct: function (v) { return new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(v); },
+    compact: function (v) { return new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v); },
+    brlCompact: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 }).format(v); }
+  };
+
+  // axisLabels formats the five y-axis ticks in the unit the chart declared
+  // (percent, BRL or plain numbers), compact so long values never clip, with
+  // the fewest decimals that still print every tick exactly (1,5 mi, not 2 mi).
+  function axisLabels(format, ticks) {
+    function at(digits) {
+      var opts = { notation: "compact", maximumFractionDigits: digits };
+      if (format === "pct") opts = { style: "percent", maximumFractionDigits: digits };
+      else if (format === "brl") opts = { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: digits };
+      var nf = new Intl.NumberFormat("pt-BR", opts);
+      return ticks.map(function (t) { return nf.format(t); });
+    }
+    for (var digits = 0; digits < 2; digits++) {
+      if (at(digits).join("|") === at(digits + 1).join("|")) return at(digits);
+    }
+    return at(2);
+  }
+
+  // yAxisPad formats the ticks and measures the left padding they need from
+  // the longest one; drawYAxis then draws the grid and the labels.
+  function yAxisPad(format, max) {
+    var labels = axisLabels(format, [0, max / 4, max / 2, (max * 3) / 4, max]);
+    var longest = labels.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+    return { labels: labels, padL: Math.max(40, Math.round(longest * 6.2) + 14) };
+  }
+  function drawYAxis(svg, axis, W, padR, padT, plotH) {
+    for (var g = 0; g <= 4; g++) {
+      var gy = padT + plotH - (plotH * g) / 4;
+      svg.appendChild(svgEl("line", { x1: axis.padL, y1: gy, x2: W - padR, y2: gy, stroke: "currentColor", "stroke-opacity": 0.08 }));
+      var lbl = svgEl("text", { x: axis.padL - 8, y: gy + 4, "text-anchor": "end", "font-size": 10, fill: mutedColor() });
+      lbl.textContent = axis.labels[g];
+      svg.appendChild(lbl);
+    }
+  }
+
+  // xLabelStep: show every k-th category label so labels never overlap, and
+  // always the last one (counted back from the end).
+  function xLabelStep(labels, step) {
+    var longest = labels.reduce(function (m, l) { return Math.max(m, String(l).length); }, 0);
+    return Math.max(1, Math.ceil((longest * 6.4 + 8) / Math.max(step, 1)));
+  }
+  function drawXLabel(svg, text, x, y, W, edgeGuard) {
+    var anchor = "middle";
+    var half = String(text).length * 3.2;
+    if (edgeGuard && x - half < 4) anchor = "start";
+    if (edgeGuard && x + half > W - 4) anchor = "end";
+    var tx = svgEl("text", { x: x, y: y, "text-anchor": anchor, "font-size": 11, fill: mutedColor() });
+    tx.textContent = text;
+    svg.appendChild(tx);
+  }
+  // categoryLines fits a bar's category name in its slot: one line, two lines
+  // split at a space, or cut with "…". A bar without its name can't be read, so
+  // categories are never skipped; null when the slot is too narrow for that.
+  function categoryLines(text, slot) {
+    var fit = Math.floor((slot - 6) / 6.4);
+    var s = String(text);
+    if (fit < 4) return null;
+    if (s.length <= fit) return [s];
+    var cut = function (t) { return t.length <= fit ? t : t.slice(0, fit - 1).trimEnd() + "…"; };
+    var best = -1;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === " " && (best < 0 || Math.abs(s.length / 2 - i) < Math.abs(s.length / 2 - best))) best = i;
+    }
+    if (best < 0) return [cut(s)];
+    return [cut(s.slice(0, best)), cut(s.slice(best + 1))];
+  }
+  function legend(el, items) {
+    var box = document.createElement("div");
+    box.className = "chart-legend";
+    items.forEach(function (it) {
+      var row = document.createElement("span");
+      var dot = document.createElement("i");
+      dot.style.background = it.color;
+      row.appendChild(dot);
+      row.appendChild(document.createTextNode((it.label || "") + (it.value ? " " : "")));
+      if (it.value) {
+        var v = document.createElement("b");
+        v.textContent = it.value;
+        row.appendChild(v);
+      }
+      box.appendChild(row);
+    });
+    resolve(el).appendChild(box);
+  }
+  var seriesPalette = ["#1baf7a", "#eda100", "#e34948", "#4a3aa7", "#e87ba4", "#0ea5b7"];
+
+  // format accepts a function OR one of the fmt names ("num" | "brl" | "pct").
+  // A page's function may return nothing or throw: the chart prints its
+  // number instead of taking the rest of the page script down with it.
+  function coerceFormat(spec) {
+    if (typeof spec === "function") {
+      return function (v) {
+        try {
+          var out = spec(v);
+          return out == null ? "" : String(out);
+        } catch (e) {
+          return fmt.num(v);
+        }
+      };
+    }
+    if (typeof spec === "string" && fmt[spec]) return fmt[spec];
+    return function (v) { return fmt.num(v); };
+  }
+
+  function accent() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb";
+  }
+  function mutedColor() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim() || "#5b6472";
+  }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function frame(el, w, h) {
+    var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, role: "img" });
+    el = resolve(el);
+    el.innerHTML = "";
+    el.appendChild(svg);
+    return svg;
+  }
+
+  // maxOf guards the axis scale: empty values would give -Infinity (truthy,
+  // so "|| 1" can't catch it) and a non-positive max would flip the chart.
+  // finite reads a chart value as a number, 0 when it is not one (NaN,
+  // Infinity, a stray string), so one bad value cannot blank the axis.
+  function finite(v) {
+    var n = +v;
+    return isFinite(n) ? n : 0;
+  }
+
+  function maxOf(values) {
+    var m = values.length ? Math.max.apply(null, values.map(finite)) : 0;
+    return m > 0 ? m : 1;
+  }
+
+  // labelsFor pads or trims the category names to the n points drawn: pages
+  // pass labels and values of different lengths, and one throw here loses
+  // every section the page renders after the chart.
+  function labelsFor(cfg, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(cfg.labels && cfg.labels[i] != null ? String(cfg.labels[i]) : "");
+    return out;
+  }
+
+  // niceMax rounds the scale up so the four grid steps land on round values
+  // (1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 × 10^k) and the tick labels read exactly.
+  function niceMax(max) {
+    var raw = max / 4;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var res = raw / mag;
+    var steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    var nice = steps.filter(function (s) { return s >= res - 1e-9; })[0];
+    return nice * mag * 4;
+  }
+
+  // bar(el, {labels:[], values:[], color?, format?}) — vertical bar chart.
+  function bar(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 12;
+    var max = niceMax(maxOf(cfg.values));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = cfg.values.length;
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR;
+    var step = plotW / n, bw = Math.min(step * 0.62, 64);
+    var names = labels.map(function (l) { return categoryLines(l, step); });
+    var named = names.every(Boolean);
+    if (named && names.some(function (l) { return l.length > 1; })) padB = 42;
+    var plotH = H - padT - padB;
+    var color = cfg.color || accent();
+    var f = coerceFormat(cfg.format);
+    var every = xLabelStep(labels, step);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    cfg.values.forEach(function (v, i) {
+      var bh = Math.max(0, (finite(v) / max) * plotH);
+      var x = axis.padL + i * step + (step - bw) / 2;
+      var y = padT + plotH - bh;
+      var r = svgEl("rect", { x: x, y: y, width: bw, height: bh, rx: 4, fill: (cfg.colors && cfg.colors[i]) || color });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + f(v);
+      r.appendChild(t);
+      svg.appendChild(r);
+      if (named) {
+        names[i].forEach(function (text, li) {
+          drawXLabel(svg, text, x + bw / 2, padT + plotH + 18 + li * 13, W, false);
+        });
+      } else if ((n - 1 - i) % every === 0) {
+        drawXLabel(svg, labels[i], x + bw / 2, H - 10, W, false);
+      }
+    });
+  }
+
+  // line(el, {labels:[], values:[] | series:[{label, values, color?}], color?, format?})
+  // — one line, or several series on one scale with a legend under the chart.
+  function line(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 16;
+    var series = cfg.series && cfg.series.length
+      ? cfg.series
+      : [{ label: "", values: cfg.values || [], color: cfg.color }];
+    var all = [];
+    series.forEach(function (s) { all = all.concat(s.values || []); });
+    var max = niceMax(maxOf(all));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = series.reduce(function (m, s) { return Math.max(m, (s.values || []).length); }, 0);
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR, plotH = H - padT - padB;
+    var f = coerceFormat(cfg.format);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    var xs = labels.map(function (_, i) { return axis.padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1)); });
+    var every = xLabelStep(labels, n > 1 ? plotW / (n - 1) : plotW);
+    labels.forEach(function (label, i) {
+      if ((n - 1 - i) % every === 0) drawXLabel(svg, label, xs[i], H - 10, W, true);
+    });
+    var colors = series.map(function (s, si) {
+      return s.color || (si === 0 ? (cfg.color || accent()) : seriesPalette[(si - 1) % seriesPalette.length]);
+    });
+    series.forEach(function (s, si) {
+      var color = colors[si];
+      var pts = (s.values || []).map(function (v, i) { return [xs[i], padT + plotH - (finite(v) / max) * plotH]; });
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+      pts.forEach(function (p, i) {
+        var c = svgEl("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color });
+        var t = svgEl("title", {});
+        t.textContent = (s.label ? s.label + " · " : "") + labels[i] + ": " + f(s.values[i]);
+        c.appendChild(t);
+        svg.appendChild(c);
+      });
+    });
+    if (series.length > 1) {
+      legend(el, series.map(function (s, si) { return { label: s.label, color: colors[si] }; }));
+    }
+  }
+
+  // donut(el, {labels:[], values:[], colors?, format?, center?, centerLabel?, legend?})
+  // — donut with a short total in the centre (compact, in the declared unit)
+  // and, with legend: true, the labels and shares listed under it.
+  function donut(el, cfg) {
+    var W = 320, H = 280, cx = W / 2, cy = H / 2, R = 92, r = 58;
+    var svg = frame(el, W, H);
+    // At 100% of a wide container the donut outgrows the height pages give
+    // the box and spills over the next section: keep it at its own size.
+    svg.style.maxWidth = W + "px";
+    svg.style.margin = "0 auto";
+    var values = cfg.values.map(finite);
+    var labels = labelsFor(cfg, values.length);
+    var sum = values.reduce(function (a, b) { return a + b; }, 0);
+    var total = sum || 1;
+    var palette = cfg.colors || [accent()].concat(seriesPalette);
+    // The hover keeps the full value; the centre has room for a short one.
+    var full = coerceFormat(cfg.format);
+    var short = typeof cfg.format === "function" ? full : cfg.format === "brl" ? fmt.brlCompact : fmt.compact;
+    var a0 = -Math.PI / 2;
+    values.forEach(function (v, i) {
+      var a1 = a0 + (v / total) * Math.PI * 2;
+      var large = a1 - a0 > Math.PI ? 1 : 0;
+      var p = ["M", cx + R * Math.cos(a0), cy + R * Math.sin(a0),
+        "A", R, R, 0, large, 1, cx + R * Math.cos(a1), cy + R * Math.sin(a1),
+        "L", cx + r * Math.cos(a1), cy + r * Math.sin(a1),
+        "A", r, r, 0, large, 0, cx + r * Math.cos(a0), cy + r * Math.sin(a0), "Z"].join(" ");
+      var path = svgEl("path", { d: p, fill: palette[i % palette.length] });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + full(v) + " (" + fmt.pct(v / total) + ")";
+      path.appendChild(t);
+      svg.appendChild(path);
+      a0 = a1;
+    });
+    // A share chart has no total worth printing: without its own centre text
+    // the caption alone takes the middle.
+    var text = cfg.center != null ? String(cfg.center) : (cfg.format === "pct" ? "" : short(sum));
+    if (text) {
+      var size = text.length > 9 ? 14 : text.length > 7 ? 17 : 20;
+      var center = svgEl("text", { x: cx, y: cfg.centerLabel ? cy + 1 : cy + 6, "text-anchor": "middle", "font-size": size, "font-weight": 650, fill: "currentColor" });
+      center.textContent = text;
+      svg.appendChild(center);
+    }
+    if (cfg.centerLabel) {
+      var cap = svgEl("text", { x: cx, y: text ? cy + 19 : cy + 5, "text-anchor": "middle", "font-size": 11, fill: mutedColor() });
+      cap.textContent = cfg.centerLabel;
+      svg.appendChild(cap);
+    }
+    if (cfg.legend) {
+      legend(el, labels.map(function (label, i) {
+        return { label: label, color: palette[i % palette.length], value: fmt.pct(values[i] / total) };
+      }));
+    }
+  }
+
+  // ---- Page building blocks: what dashboards and small systems kept
+  // re-implementing — a searchable sortable table, a KPI row, tabs, toasts,
+  // dialogs, saved state and mock data. Every call is opt-in, so a page that
+  // brings its own versions keeps them.
+
+  function resolve(target) {
+    return typeof target === "string" ? document.querySelector(target) : target;
+  }
+
+  function node(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function isNumberColumn(col) {
+    return col.align === "right" || col.format === "num" || col.format === "brl" || col.format === "pct";
+  }
+
+  function cellText(col, row) {
+    var value = row[col.key];
+    if (value == null) return "";
+    return col.format ? coerceFormat(col.format)(value) : String(value);
+  }
+
+  function compareValues(a, b) {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), "pt-BR", { numeric: true });
+  }
+
+  // table(el, {columns, rows, search?, pageSize?, empty?, onRowClick?}) — a
+  // table.shell-table with sortable headers, an optional search box and
+  // pager. A column is {key, label, format?, align?, sortable? (true),
+  // render?(value, row) returning a Node (data set as text); a returned string
+  // is written with innerHTML, so only for fixed markup with no data}. Plain
+  // values are always set as text.
+  // Returns {setRows, rows}.
+  function table(target, cfg) {
+    var root = resolve(target);
+    var cols = cfg.columns || [];
+    var pageSize = cfg.pageSize || 0;
+    var state = { rows: (cfg.rows || []).slice(), query: "", key: null, dir: 1, page: 0 };
+    root.innerHTML = "";
+    if (cfg.search) {
+      var search = node("input", "input skip-table-search");
+      search.type = "search";
+      search.placeholder = typeof cfg.search === "string" ? cfg.search : "Buscar…";
+      search.setAttribute("aria-label", search.placeholder);
+      search.addEventListener("input", function () {
+        state.query = search.value.trim().toLowerCase();
+        state.page = 0;
+        draw();
+      });
+      root.appendChild(search);
+    }
+    var tableEl = node("table", "shell-table");
+    var headRow = node("tr");
+    var heads = cols.map(function (col) {
+      var th = node("th", isNumberColumn(col) ? "num" : "", col.label == null ? col.key : col.label);
+      th.scope = "col";
+      if (col.sortable !== false) {
+        var toggle = function () {
+          state.dir = state.key === col.key ? -state.dir : 1;
+          state.key = col.key;
+          draw();
+        };
+        th.setAttribute("data-sort", col.key);
+        th.tabIndex = 0;
+        th.addEventListener("click", toggle);
+        th.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+        });
+      }
+      headRow.appendChild(th);
+      return th;
+    });
+    var thead = node("thead");
+    var tbody = node("tbody");
+    var wrap = node("div", "skip-table-wrap");
+    var pager = node("div", "skip-pager");
+    thead.appendChild(headRow);
+    tableEl.appendChild(thead);
+    tableEl.appendChild(tbody);
+    wrap.appendChild(tableEl);
+    root.appendChild(wrap);
+    if (pageSize) root.appendChild(pager);
+
+    function visibleRows() {
+      var rows = state.rows;
+      if (state.query) {
+        rows = rows.filter(function (row) {
+          return cols.some(function (col) { return cellText(col, row).toLowerCase().indexOf(state.query) >= 0; });
+        });
+      }
+      if (state.key) {
+        var key = state.key, dir = state.dir;
+        rows = rows.slice().sort(function (a, b) { return dir * compareValues(a[key], b[key]); });
+      }
+      return rows;
+    }
+
+    function drawRow(row) {
+      var tr = node("tr");
+      cols.forEach(function (col) {
+        var td = node("td", isNumberColumn(col) ? "num" : "");
+        if (!col.render) {
+          td.textContent = cellText(col, row);
+        } else {
+          var content = col.render(row[col.key], row);
+          if (content instanceof Node) td.appendChild(content);
+          else td.innerHTML = content == null ? "" : String(content);
+        }
+        tr.appendChild(td);
+      });
+      // The row stays a row (no role) and takes focus, so a keyboard reaches
+      // the same action; keys pressed on a control inside a cell are its own.
+      if (cfg.onRowClick) {
+        tr.style.cursor = "pointer";
+        tr.tabIndex = 0;
+        tr.addEventListener("click", function () { cfg.onRowClick(row); });
+        tr.addEventListener("keydown", function (e) {
+          if (e.target !== tr || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          cfg.onRowClick(row);
+        });
+      }
+      return tr;
+    }
+
+    function pagerButton(label, disabled, step) {
+      var button = node("button", "btn", label);
+      button.type = "button";
+      button.setAttribute("data-variant", "outline");
+      button.setAttribute("data-size", "sm");
+      button.disabled = disabled;
+      button.addEventListener("click", function () { state.page += step; draw(); });
+      return button;
+    }
+
+    function draw() {
+      var rows = visibleRows();
+      heads.forEach(function (th, i) {
+        if (cols[i].key === state.key) th.setAttribute("aria-sort", state.dir > 0 ? "ascending" : "descending");
+        else th.removeAttribute("aria-sort");
+      });
+      var pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+      state.page = Math.min(state.page, pages - 1);
+      var shown = pageSize ? rows.slice(state.page * pageSize, (state.page + 1) * pageSize) : rows;
+      tbody.innerHTML = "";
+      if (!shown.length) {
+        var empty = node("td", "skip-table-empty", cfg.empty || "Nenhum registro encontrado.");
+        empty.colSpan = cols.length;
+        tbody.appendChild(node("tr")).appendChild(empty);
+      }
+      shown.forEach(function (row) { tbody.appendChild(drawRow(row)); });
+      if (!pageSize) return;
+      pager.innerHTML = "";
+      var from = rows.length ? state.page * pageSize + 1 : 0;
+      pager.appendChild(node("span", "", from + "–" + Math.min(rows.length, (state.page + 1) * pageSize) + " de " + rows.length));
+      var nav = node("div", "row gap-2");
+      nav.appendChild(pagerButton("Anterior", state.page === 0, -1));
+      nav.appendChild(pagerButton("Próxima", state.page >= pages - 1, 1));
+      pager.appendChild(nav);
+    }
+
+    draw();
+    return {
+      setRows: function (rows) { state.rows = rows.slice(); draw(); },
+      rows: visibleRows
+    };
+  }
+
+  // kpis(el, [{label, value, format?, delta?, hint?}]) — KPI cards in a
+  // responsive grid; delta is a fraction (0.12 renders as ▲ 12%).
+  function kpis(target, items) {
+    var root = resolve(target);
+    root.innerHTML = "";
+    root.classList.add("shell-grid");
+    items.forEach(function (item) {
+      var card = node("div", "panel kpi");
+      card.appendChild(node("span", "kpi-label", item.label));
+      // Large money values go compact ("R$ 27,5 mi"): the full amount does
+      // not fit a KPI card at four per row.
+      var kpiFormat = item.format === "brl" && Math.abs(item.value) >= 1e6 ? fmt.brlCompact : (item.format ? coerceFormat(item.format) : null);
+      card.appendChild(node("span", "kpi-value", kpiFormat ? kpiFormat(item.value) : String(item.value)));
+      if (typeof item.delta === "number") {
+        var up = item.delta >= 0;
+        card.appendChild(node("span", "kpi-delta " + (up ? "up" : "down"), (up ? "▲ " : "▼ ") + fmt.pct(Math.abs(item.delta))));
+      }
+      if (item.hint) card.appendChild(node("span", "kpi-label", item.hint));
+      root.appendChild(card);
+    });
+  }
+
+  // badge(text, variant?) — a .badge node for table cells and lists;
+  // variant is "secondary" | "outline" | "destructive" (default: primary).
+  function badge(text, variant) {
+    var el = node("span", "badge", text);
+    if (variant) el.setAttribute("data-variant", variant);
+    return el;
+  }
+
+  // tabs(el) — wires one .tabs block: [role=tab] buttons inside
+  // [role=tablist], each with aria-controls naming its [role=tabpanel].
+  function tabs(target) {
+    var root = resolve(target);
+    var buttons = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    function select(chosen) {
+      buttons.forEach(function (b) {
+        var on = b === chosen;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(b.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !on;
+      });
+    }
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { select(b); });
+      b.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        var next = buttons[(i + step + buttons.length) % buttons.length];
+        next.focus();
+        select(next);
+      });
+    });
+    select(buttons.filter(function (b) { return b.getAttribute("aria-selected") === "true"; })[0] || buttons[0]);
+  }
+
+  // toast(message, {type?: "success" | "error", title?, duration?}) — a
+  // .toast in a shared .toaster at the bottom of the page.
+  function toast(message, opts) {
+    opts = opts || {};
+    var toaster = document.querySelector(".toaster") || document.body.appendChild(node("div", "toaster"));
+    var item = node("div", "toast");
+    item.setAttribute("role", opts.type === "error" ? "alert" : "status");
+    item.setAttribute("aria-hidden", "true");
+    if (opts.type) item.setAttribute("data-type", opts.type);
+    var content = node("div", "toast-content");
+    var section = node("section");
+    if (opts.title) section.appendChild(node("h2", "", opts.title));
+    section.appendChild(node("p", "", message));
+    content.appendChild(section);
+    item.appendChild(content);
+    toaster.appendChild(item);
+    requestAnimationFrame(function () { item.setAttribute("aria-hidden", "false"); });
+    setTimeout(function () {
+      item.setAttribute("aria-hidden", "true");
+      setTimeout(function () { item.remove(); }, 400);
+    }, opts.duration || 3000);
+  }
+
+  // Dialogs are native <dialog class="dialog">: a [data-dialog-open="id"]
+  // anywhere opens one, a [data-dialog-close] inside closes it, and a click on
+  // its backdrop closes it too. Plain dialog.showModal()/close() still work.
+  document.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!(target instanceof Element)) return;
+    var opener = target.closest("[data-dialog-open]");
+    if (opener) {
+      var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
+      if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+      return;
+    }
+    var closer = target.closest("[data-dialog-close]");
+    if (closer && closer.closest("dialog")) {
+      closer.closest("dialog").close();
+      return;
+    }
+    if (target.tagName === "DIALOG" && target.classList.contains("dialog") && target.open) target.close();
+  });
+
+  // store(key, fallback) — JSON state in localStorage that never throws (a
+  // private window or a full quota falls back to memory): {get, set, update}.
+  function store(key, fallback) {
+    var memory;
+    // Set while the last write did not reach localStorage: what is stored
+    // there is older than memory until a write goes through again.
+    var unsaved = false;
+    var initial = function () { return fallback === undefined ? undefined : JSON.parse(JSON.stringify(fallback)); };
+    function get() {
+      if (!unsaved) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw != null) return JSON.parse(raw);
+        } catch (e) { /* storage unavailable: memory below */ }
+      }
+      return memory !== undefined ? memory : initial();
+    }
+    function set(value) {
+      memory = value;
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        unsaved = false;
+      } catch (e) {
+        unsaved = true;
+      }
+      return value;
+    }
+    return { get: get, set: set, update: function (fn) { return set(fn(get())); } };
+  }
+
+  // mock — seeded random data, so a page asks for 90 days of numbers in one
+  // line instead of writing them out; the same seed gives the same data.
+  var FIRST = ["Ana", "Bruno", "Carla", "Diego", "Eduarda", "Felipe", "Gabriela", "Henrique", "Isabela", "João",
+    "Larissa", "Marcos", "Natália", "Otávio", "Paula", "Rafael", "Sofia", "Thiago", "Vanessa", "Lucas"];
+  var LAST = ["Silva", "Santos", "Oliveira", "Souza", "Pereira", "Costa", "Rodrigues", "Almeida", "Nascimento", "Lima",
+    "Araújo", "Fernandes", "Carvalho", "Gomes", "Martins", "Rocha", "Ribeiro", "Barbosa"];
+  var INITIALS = "ABCDEFGHIJLMNOPRSTV".split("");
+  var CITIES = ["São Paulo, SP", "Rio de Janeiro, RJ", "Belo Horizonte, MG", "Curitiba, PR", "Porto Alegre, RS",
+    "Salvador, BA", "Recife, PE", "Fortaleza, CE", "Brasília, DF", "Goiânia, GO", "Campinas, SP", "Florianópolis, SC",
+    "Manaus, AM", "Belém, PA", "Vitória, ES", "Natal, RN"];
+
+  function createMock(seed) {
+    var state = seed >>> 0;
+    var names = 0;
+    function random() {
+      state = (state + 0x6d2b79f5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function int(min, max) { return min + Math.floor(random() * (max - min + 1)); }
+    function pick(list) { return list[Math.floor(random() * list.length)]; }
+    var mock = {
+      seed: function (value) { state = value >>> 0; names = 0; return mock; },
+      random: random,
+      int: int,
+      float: function (min, max, decimals) {
+        var factor = Math.pow(10, decimals == null ? 2 : decimals);
+        return Math.round((min + random() * (max - min)) * factor) / factor;
+      },
+      pick: pick,
+      chance: function (p) { return random() < p; },
+      // There are 360 first/last pairs. A page that draws until the name is
+      // new (do { … } while (used.has(name))) froze the tab past them, so
+      // later draws widen the space: a second surname after 200 (6,480), a
+      // middle initial after 4,000.
+      name: function () {
+        names++;
+        var middle = names > 4000 ? pick(INITIALS) + ". " : "";
+        return pick(FIRST) + " " + middle + (names > 200 ? pick(LAST) + " " : "") + pick(LAST);
+      },
+      city: function () { return pick(CITIES); },
+      // series(n, {start, trend, noise, min, decimals}) — a walk: each value
+      // moves by trend (fraction per step) plus up to ±noise of itself.
+      series: function (n, opts) {
+        opts = opts || {};
+        var value = opts.start == null ? 100 : opts.start;
+        var factor = Math.pow(10, opts.decimals || 0);
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          out.push(Math.max(opts.min == null ? 0 : opts.min, Math.round(value * factor) / factor));
+          value = value * (1 + (opts.trend || 0)) * (1 + (random() * 2 - 1) * (opts.noise == null ? 0.08 : opts.noise));
+        }
+        return out;
+      },
+      // dates(n, {end?, step?: "day" | "week" | "month"}) — ISO dates
+      // (YYYY-MM-DD), oldest first, ending at end (default: today).
+      dates: function (n, opts) {
+        opts = opts || {};
+        var end = opts.end ? new Date(opts.end) : new Date();
+        var out = [];
+        for (var i = n - 1; i >= 0; i--) {
+          var d = new Date(end.getTime());
+          if (opts.step === "month") d.setMonth(d.getMonth() - i);
+          else d.setDate(d.getDate() - i * (opts.step === "week" ? 7 : 1));
+          out.push(d.toISOString().slice(0, 10));
+        }
+        return out;
+      },
+      // rows(n, spec) — n objects; each spec value is a function(i), a list
+      // to pick from, or a constant.
+      rows: function (n, spec) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var row = {};
+          for (var key in spec) {
+            var value = spec[key];
+            row[key] = typeof value === "function" ? value(i) : Array.isArray(value) ? pick(value) : value;
+          }
+          out.push(row);
+        }
+        return out;
+      }
+    };
+    return mock;
+  }
+
+  window.skipShell = { fmt: fmt };
+  window.skipChart = { bar: bar, line: line, donut: donut };
+  window.skipUI = { table: table, kpis: kpis, badge: badge, tabs: tabs, toast: toast };
+  window.skipStore = store;
+  window.skipMock = createMock(20261022);
+})();
+
+</script>
+<style>
+:root {
+  --accent: #6B5B95;
+  --accent-contrast: #ffffff;
+  --lav: #D1C4E9;
+  --sage: #99A98F;
+  --sage-dark: #7D8C74;
+  --pink: #F8BBD0;
+  --pink-2: #F48FB1;
+  --brown-dark: #5D4037;
+  --body: #3E2723;
+  --page: #FAF8FC;
+  --grey: #9E9E9E;
+  --err: #C62828;
+  --ok: #558B2F;
+  --warn: #EF6C00;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--body);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.app-header {
+  position: sticky; top: 0; z-index: 30;
+  background: #fff; border-bottom: 1px solid var(--lav);
+  padding: 10px 16px;
+}
+.header-inner {
+  max-width: 1100px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo-header-img { height: 40px; width: auto; }
+.brand-title { font-size: 0.95rem; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; margin: 0; }
+.brand-sub { font-size: 0.8rem; color: var(--brown-dark); margin: 0; }
+.progress-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 180px; }
+.progress-label { font-size: 0.8rem; color: var(--brown-dark); text-align: right; font-weight: 600; }
+.progress-track { height: 8px; background: var(--lav); border-radius: 999px; overflow: hidden; }
+.progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width 0.4s ease; }
+
+main.container { max-width: 1100px; width: 100%; margin: 0 auto; padding: 20px 16px 32px; flex: 1; }
+
+.hero {
+  background: #fff; border: 1px solid var(--lav); border-radius: 16px;
+  padding: 24px; margin-bottom: 20px;
+}
+.pill {
+  display: inline-block; background: var(--lav); color: var(--accent);
+  font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: 999px;
+}
+.hero h1 { font-size: 1.7rem; margin: 10px 0 14px; color: var(--body); }
+.notice {
+  display: flex; gap: 12px; align-items: flex-start;
+  border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 0.92rem; line-height: 1.5;
+  border: 1px solid;
+}
+.notice svg { flex-shrink: 0; margin-top: 2px; }
+.notice-main { background: #FFF3E0; border-color: #FFCC80; color: #5D4037; }
+.notice-priv { background: #F1F8E9; border-color: #C5E1A5; color: #33691E; }
+
+.resume-box {
+  margin-top: 14px; border: 1px dashed var(--accent); background: #F7F4FC;
+  border-radius: 12px; padding: 14px; display: none;
+}
+.resume-box.show { display: block; }
+.resume-box h2 { font-size: 1rem; margin: 0 0 4px; color: var(--accent); }
+.resume-box p { margin: 0 0 10px; font-size: 0.88rem; color: var(--brown-dark); }
+
+.btn {
+  font: inherit; font-weight: 600; font-size: 0.92rem; padding: 10px 18px;
+  border-radius: 10px; border: 1px solid transparent; cursor: pointer;
+  background: var(--accent); color: var(--accent-contrast);
+  transition: filter 0.15s, transform 0.1s;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: scale(0.98); }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--pink-2); outline-offset: 2px;
+}
+.btn-secondary { background: #fff; color: var(--accent); border-color: var(--lav); }
+.btn-ghost { background: transparent; color: var(--brown-dark); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.step-card {
+  background: #fff; border: 1px solid var(--lav); border-radius: 16px;
+  padding: 22px; box-shadow: 0 2px 10px rgba(107,91,149,0.06);
+}
+.step-badge {
+  display: inline-block; font-size: 0.75rem; font-weight: 700; color: var(--accent);
+  background: var(--lav); padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+}
+.step-card h2 { margin: 0 0 4px; font-size: 1.4rem; color: var(--body); }
+.step-sub { margin: 0 0 18px; color: var(--brown-dark); font-size: 0.95rem; }
+
+.q { border-top: 1px solid #EDE7F6; padding: 16px 0; }
+.q:first-of-type { border-top: none; padding-top: 4px; }
+.q-label { font-weight: 600; margin: 0 0 4px; color: var(--body); font-size: 0.98rem; }
+.q-help { margin: 0 0 10px; font-size: 0.85rem; color: var(--brown-dark); }
+.q-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--grey); }
+.q-error { display: none; color: var(--err); font-size: 0.85rem; margin-top: 6px; font-weight: 600; }
+.q.has-error .q-error { display: block; }
+.q.has-error input[type="text"], .q.has-error input[type="tel"], .q.has-error input[type="time"], .q.has-error select, .q.has-error textarea {
+  border-color: var(--err) !important;
+}
+
+.field-input, select.field-input, textarea.field-input {
+  width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--lav);
+  border-radius: 10px; background: #fff; color: var(--body); max-width: 360px;
+}
+textarea.field-input { max-width: 100%; min-height: 70px; }
+.field-input:focus { border-color: var(--accent); }
+
+.choice-group { display: flex; flex-direction: column; gap: 8px; }
+.choice-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--lav); border-radius: 10px; background: #fff; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.choice-row:hover { background: #F7F4FC; }
+.choice-row input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+.choice-row:has(input:checked) { border-color: var(--accent); background: #F3EEFA; }
+
+.choice-inline { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice-inline .choice-row { padding: 8px 12px; }
+
+.conditional { margin-top: 12px; padding: 12px; background: #FBF9FE; border-radius: 10px; border-left: 3px solid var(--accent); display: none; }
+.conditional.show { display: block; }
+
+.time-pair { display: flex; gap: 12px; flex-wrap: wrap; }
+.time-pair label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--brown-dark); font-weight: 600; }
+
+.alert-box {
+  background: #FFF3E0; border: 1px solid #FFCC80; border-radius: 12px; padding: 12px 14px;
+  font-size: 0.9rem; line-height: 1.5; color: #5D4037; margin-bottom: 8px;
+}
+.intro-box {
+  background: #F7F4FC; border: 1px solid var(--lav); border-radius: 12px; padding: 14px; font-size: 0.92rem; line-height: 1.55; margin-bottom: 16px;
+}
+
+.score-panel {
+  background: #F7F4FC; border: 1px solid var(--lav); border-radius: 12px;
+  padding: 16px; margin-bottom: 18px; text-align: center;
+}
+.score-label { font-size: 0.8rem; font-weight: 700; color: var(--brown-dark); text-transform: uppercase; letter-spacing: 0.05em; }
+.score-value { font-size: 2.2rem; font-weight: 700; color: var(--accent); margin: 4px 0; }
+.score-sub { font-size: 0.88rem; color: var(--body); margin: 0; }
+.score-note { font-size: 0.78rem; color: var(--brown-dark); margin: 8px 0 0; }
+
+.ess-item { border-top: 1px solid #EDE7F6; padding: 14px 0; }
+.ess-item:first-of-type { border-top: none; }
+.ess-title { font-weight: 600; margin: 0 0 8px; }
+.ess-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ess-scale .choice-row { justify-content: center; flex-direction: column; text-align: center; padding: 8px 4px; font-size: 0.85rem; }
+
+.step-nav {
+  display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #EDE7F6;
+}
+
+.done-panel { text-align: center; padding: 24px 12px; display: none; }
+.done-panel.show { display: block; }
+.done-icon {
+  width: 72px; height: 72px; border-radius: 50%; background: var(--ok); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px;
+}
+.done-panel h2 { color: var(--body); margin: 0 0 8px; }
+.done-panel p { color: var(--brown-dark); margin: 4px 0; line-height: 1.55; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0; }
+.summary-card { border: 1px solid var(--lav); border-radius: 12px; padding: 14px; background: #fff; }
+.summary-card .k { font-size: 0.78rem; color: var(--brown-dark); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.summary-card .v { font-size: 1.3rem; font-weight: 700; color: var(--accent); margin-top: 4px; }
+
+.toast-container { position: fixed; right: 16px; bottom: 16px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: #fff; border-left: 4px solid var(--accent); box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+  padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; max-width: 320px; color: var(--body);
+}
+.toast.error { border-left-color: var(--err); }
+.toast.success { border-left-color: var(--ok); }
+
+.app-footer { margin-top: auto; border-top: 1px solid var(--lav); background: #fff; padding: 20px 16px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.footer-logos { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.footer-divider { width: 1px; height: 32px; background: var(--lav); }
+.footer-logo { display: block; width: auto; object-fit: contain; }
+.footer-logo-integra { height: 40px; max-width: 120px; }
+.footer-logo-morpheus { height: 56px; max-width: 90px; }
+.footer-legal { margin: 0; font-size: 0.8rem; line-height: 1.5; color: var(--brown-dark); text-align: center; }
+
+@media (max-width: 640px) {
+  .app-footer { padding: 16px 12px 12px; }
+  .footer-logos { flex-direction: column; gap: 14px; }
+  .footer-divider { display: none; }
+  .footer-logo-integra { height: 36px; }
+  .footer-logo-morpheus { height: 48px; }
+  .hero h1 { font-size: 1.4rem; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .ess-scale { grid-template-columns: repeat(2, 1fr); }
+  .progress-wrap { min-width: 0; width: 100%; }
+  .header-inner { flex-direction: column; align-items: flex-start; }
+  .progress-label { text-align: left; }
+  .step-card { padding: 16px; }
+  .step-nav .btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  .app-header, .hero, .step-nav, .resume-box, .app-footer, .toast-container, .btn, .done-panel .btn-row { display: none !important; }
+  body { background: #fff; }
+  .step-card, .summary-card { border: none !important; box-shadow: none !important; }
+  .done-panel { display: block !important; }
+  main.container { padding: 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <img src="img/mia.png" alt="Logo do Projeto INTEGRA" class="logo-header-img" loading="lazy">
+      <div>
+        <p class="brand-title">PROGRAMA INTEGRA</p>
+        <p class="brand-sub">Fase 1: Sono · Diagnóstico Inicial (T0)</p>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <span class="progress-label" id="stepLabel">Etapa 1 de 5</span>
+      <div class="progress-track" role="progressbar" aria-label="Progresso do diagnóstico" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" id="progressBar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <section class="hero" id="hero">
+    <h1>Diagnóstico Inicial do Sono</h1>
+
+    <div class="notice notice-main" role="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E65100" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div><strong>Aviso principal.</strong> Este instrumento não é um exame clínico e não produz diagnóstico. As respostas geram orientação educativa e, quando indicado, recomendação de procurar avaliação profissional.</div>
+    </div>
+    <div class="notice notice-priv" role="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#558B2F" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div><strong>Aviso de privacidade.</strong> Participação voluntária. Suas respostas individuais não são acessadas pela sua empresa, ela visualiza apenas indicadores agregados. Você pode interromper o preenchimento a qualquer momento, sem penalidade.</div>
+    </div>
+
+    <div class="resume-box" id="resumeBox" role="status">
+      <h2>Você tem um preenchimento em andamento</h2>
+      <p>Salvo em <span id="resumeDate">—</span></p>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btnResume">Retomar preenchimento</button>
+        <button type="button" class="btn btn-secondary" id="btnFresh">Começar do zero</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="step-card" id="formWrap">
+    <span class="step-badge" id="stepBadge">Etapa 1 de 5</span>
+    <h2 id="stepTitle">Consentimento e Contexto</h2>
+    <p class="step-sub" id="stepSub">Antes de começar, confirme sua participação e o contexto de trabalho.</p>
+
+    <!-- MÓDULO 0 -->
+    <div class="step" data-step="0">
+      <div class="q" data-q="Q01">
+        <p class="q-label" for="cpf">Q01 · CPF do participante</p>
+        <p class="q-help">Usado apenas para identificação interna e vinculação ao seu cadastro. Não é exibido para a sua empresa.</p>
+        <input class="field-input" id="cpf" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+        <p class="q-note">Em relatórios aparece mascarado como ***.999.999-**.</p>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q02">
+        <p class="q-label" for="phone">Q02 · Telefone celular (WhatsApp)</p>
+        <p class="q-help">Usado para enviar o convite e as interações do programa pelo WhatsApp. Não é exibido para a sua empresa.</p>
+        <input class="field-input" id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="(00) 00000-0000" maxlength="15">
+        <p class="q-note">Em relatórios aparece mascarado como **99-**99.</p>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q03">
+        <p class="q-label">Q03 · Você tem algum diagnóstico de sono informado por profissional de saúde?</p>
+        <div class="choice-inline" role="radiogroup">
+          <label class="choice-row"><input type="radio" name="q03" value="Não"> Não</label>
+          <label class="choice-row"><input type="radio" name="q03" value="Sim"> Sim</label>
+        </div>
+        <div class="conditional" id="q03cond">
+          <label class="q-label" for="q03diag">Qual diagnóstico?</label>
+          <select class="field-input" id="q03diag">
+            <option value="">Selecione</option>
+            <option>Insônia crônica</option>
+            <option>Insônia de curto prazo</option>
+            <option>Apneia obstrutiva do sono</option>
+            <option>Apneia central do sono</option>
+            <option>Hipersonia (sonolência excessiva diurna)</option>
+            <option>Narcolepsia</option>
+            <option>Síndrome das pernas inquietas</option>
+            <option>Transtorno do ritmo circadiano — atraso de fase</option>
+            <option>Transtorno do ritmo circadiano por trabalho em turnos</option>
+            <option>Parassonias (sonambulismo, terror noturno, pesadelos)</option>
+            <option>Ronco primário</option>
+            <option>Bruxismo do sono</option>
+            <option>Outro</option>
+            <option>Prefiro não informar</option>
+          </select>
+          <p class="q-error">Selecione o diagnóstico informado.</p>
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q04">
+        <p class="q-label">Q04 · Qual é o seu turno de trabalho habitual?</p>
+        <p class="q-help">Marque todos os turnos que se aplicam à sua rotina.</p>
+        <div class="choice-inline">
+          <label class="choice-row"><input type="checkbox" name="q04" value="Manhã"> Manhã</label>
+          <label class="choice-row"><input type="checkbox" name="q04" value="Tarde"> Tarde</label>
+          <label class="choice-row"><input type="checkbox" name="q04" value="Noite"> Noite</label>
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q05">
+        <p class="q-label">Q05 · Li e aceito o Termo de Participação e Tratamento de Dados.</p>
+        <div class="choice-inline">
+          <label class="choice-row"><input type="radio" name="q05" value="Sim"> Sim, li e aceito</label>
+          <label class="choice-row"><input type="radio" name="q05" value="Não"> Não aceito</label>
+        </div>
+        <p class="q-error">É necessário aceitar o termo para participar do diagnóstico.</p>
+      </div>
+      <div class="q" data-q="Q06">
+        <p class="q-label">Q06 · Autorizo o contato pelo WhatsApp para as interações do programa.</p>
+        <div class="choice-inline">
+          <label class="choice-row"><input type="radio" name="q06" value="Sim"> Sim</label>
+          <label class="choice-row"><input type="radio" name="q06" value="Não"> Não</label>
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q07">
+        <p class="q-label">Q07 · Horário que prefere responder mensagens.</p>
+        <p class="q-help">Marque todos os horários em que você pode responder mensagens.</p>
+        <div class="choice-inline">
+          <label class="choice-row"><input type="checkbox" name="q07" value="Manhã (6h–12h)"> Manhã (6h–12h)</label>
+          <label class="choice-row"><input type="checkbox" name="q07" value="Tarde (12h–18h)"> Tarde (12h–18h)</label>
+          <label class="choice-row"><input type="checkbox" name="q07" value="Noite (18h–22h)"> Noite (18h–22h)</label>
+          <label class="choice-row"><input type="checkbox" name="q07" value="Indiferente"> Indiferente</label>
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+    </div>
+
+    <!-- MÓDULO 1 -->
+    <div class="step" data-step="1" hidden>
+      <div class="q" data-q="Q08">
+        <p class="q-label">Q08 · Em dias úteis, que horas você costuma dormir e acordar?</p>
+        <div class="int-time-row">
+          <label class="int-label" style="margin:0" for="Q08d">Dormir</label>
+          <input class="int-input" type="time" id="Q08d" data-qid="Q08" data-sub="sleep">
+          <label class="int-label" style="margin:0" for="Q08a">Acordar</label>
+          <input class="int-input" type="time" id="Q08a" data-qid="Q08" data-sub="wake">
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q09">
+        <p class="q-label">Q09 · No fim de semana, que horas você costuma dormir e acordar?</p>
+        <div class="int-time-row">
+          <label class="int-label" style="margin:0" for="Q09d">Dormir</label>
+          <input class="int-input" type="time" id="Q09d" data-qid="Q09" data-sub="sleep">
+          <label class="int-label" style="margin:0" for="Q09a">Acordar</label>
+          <input class="int-input" type="time" id="Q09a" data-qid="Q09" data-sub="wake">
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q10">
+        <p class="q-label">Q10 · Quanto tempo você leva, em média, para adormecer?</p>
+        <div class="choice-group" id="q10"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q11">
+        <p class="q-label">Q11 · Com que frequência você acorda durante a noite?</p>
+        <div class="choice-group" id="q11"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q12">
+        <p class="q-label">Q12 · Em que horário você costuma consumir a última cafeína do dia (café, energético, refrigerante)?</p>
+        <div class="choice-group" id="q12"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q13">
+        <p class="q-label">Q13 · Quantas doses de cafeína você consome por dia, em média?</p>
+        <div class="choice-group" id="q13"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q14">
+        <p class="q-label">Q14 · Quanto tempo você passa usando telas (celular, computador, TV) antes de se preparar para dormir?</p>
+        <div class="choice-group" id="q14"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+    </div>
+
+    <!-- MÓDULO 2 (Etapa 3) -->
+    <div class="step" data-step="2" hidden>
+      <div class="q" data-q="Q15">
+        <p class="q-label">Q15 · Como você avalia a qualidade do seu sono em geral?</p>
+        <div class="choice-inline" id="q15"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q16">
+        <p class="q-label">Q16 · Como você costuma se sentir ao acordar?</p>
+        <div class="choice-inline" id="q16"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q17">
+        <p class="q-label">Q17 · Na última semana, em quantas manhãs você acordou com sensação de descanso?</p>
+        <div class="choice-group" id="q17"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <p class="q-label" style="margin-top:18px;color:var(--accent)">Repercussões diurnas</p>
+      <div class="q" data-q="Q18">
+        <p class="q-label">Q18 · Qual estado de humor melhor descreve a maior parte dos seus dias?</p>
+        <div class="choice-inline" id="q18"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q19">
+        <p class="q-label">Q19 · Como você avalia sua clareza mental e capacidade de concentração no trabalho?</p>
+        <div class="choice-inline" id="q19"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+    </div>
+
+    <!-- MÓDULO 3 (Etapa 4) -->
+    <div class="step" data-step="3" hidden>
+      <div class="q" data-q="Q20">
+        <p class="q-label">Q20 · Você costuma acordar antes do horário desejado e tem dificuldade para voltar a dormir?</p>
+        <div class="choice-inline" id="q20"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q21">
+        <p class="q-label">Q21 · Como você avalia a luminosidade do seu ambiente de dormir?</p>
+        <div class="choice-inline" id="q21"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q22">
+        <p class="q-label">Q22 · Como você avalia o ruído do seu ambiente de dormir?</p>
+        <div class="choice-inline" id="q22"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q23">
+        <p class="q-label">Q23 · Alguma destas condições se aplica à sua rotina?</p>
+        <p class="q-help">Marque todas que se aplicarem.</p>
+        <div class="choice-group" id="q23">
+          <label class="choice-row"><input type="checkbox" name="q23" value="Filhos pequenos"> Filhos pequenos</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Cuidado de familiares"> Cuidado de familiares</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Trabalho em turno noturno"> Trabalho em turno noturno</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Duas ou mais jornadas"> Duas ou mais jornadas</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Faço uso de Medicações"> Faço uso de Medicações</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Outros (informar)"> Outros (informar)</label>
+          <label class="choice-row"><input type="checkbox" name="q23" value="Nenhuma das opções"> Nenhuma das opções</label>
+        </div>
+        <div class="conditional" id="q23cond">
+          <label class="q-label" for="q23_outros">Descreva outros fatores</label>
+          <input class="field-input" id="q23_outros" type="text" placeholder="Ex.: uso de medicação contínua, escala 12x36">
+          <p class="q-error">Descreva os fatores informados em 'Outros'.</p>
+        </div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q24">
+        <p class="q-label">Q24 · Antes de dormir, você tem pensamentos recorrentes ou dificuldade de desconectar do trabalho?</p>
+        <div class="choice-inline" id="q24"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <p class="q-label" style="margin-top:18px;color:var(--accent)">Segurança e sinais de alerta</p>
+      <div class="q" data-q="Q25">
+        <p class="q-label">Q25 · Alguém já relatou que você ronca intensamente?</p>
+        <div class="choice-inline" id="q25"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+      <div class="q" data-q="Q26">
+        <p class="q-label">Q26 · Alguém já observou pausas na sua respiração enquanto você dormia, ou você já acordou com sensação de sufocamento ou engasgo?</p>
+        <div class="choice-inline" id="q26"></div>
+        <p class="q-error">Responda esta pergunta para continuar.</p>
+      </div>
+    </div>
+
+    <!-- MÓDULO 4 (Etapa 5) -->
+    <div class="step" data-step="4" hidden>
+      <div class="intro-box">A Escala de Sonolência de Epworth avalia a propensão habitual a cochilar em situações cotidianas. A versão brasileira validada deve ser aplicada integralmente, respeitando instruções, opções de resposta, licença e condições de reprodução. A interpretação das faixas de pontuação é responsabilidade da equipe científica do programa.</div>
+      <p class="q-label">Para cada situação abaixo, indique a chance de você cochilar ou adormecer, considerando sua rotina recente.</p>
+      <p class="q-help">0 = nenhuma chance / 1 = pequena chance / 2 = chance moderada / 3 = grande chance</p>
+      <div id="essList"></div>
+      <div class="score-panel" id="essPanel">
+        <div class="score-label">Pontuação total</div>
+        <div class="score-value" id="essScore">0 de 24</div>
+        <p class="score-sub" id="essAnswered">0 de 8 situações respondidas</p>
+        <p class="score-note">A pontuação total é calculada automaticamente pelo sistema. Ela não é repetida nos check-ins diários e não representa diagnóstico.</p>
+      </div>
+    </div>
+
+    <nav class="step-nav">
+      <button type="button" class="btn btn-secondary" id="btnBack">Voltar</button>
+      <button type="button" class="btn" id="btnNext">Continuar</button>
+    </nav>
+  </section>
+
+  <section class="done-panel step-card" id="donePanel">
+    <div class="done-icon" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <h2>Diagnóstico enviado</h2>
+    <p>Obrigado por participar. Suas respostas foram registradas e vão ajudar a personalizar sua jornada de sono.</p>
+    <p>Você receberá pelo WhatsApp o convite para os check-ins diários. Poderá interromper a participação a qualquer momento.</p>
+    <div class="summary-grid">
+      <div class="summary-card"><div class="k">Módulos concluídos</div><div class="v" id="sumModules">0 de 5</div></div>
+      <div class="summary-card"><div class="k">Epworth</div><div class="v" id="sumEpworth">0 de 24</div></div>
+      <div class="summary-card"><div class="k">Data de hoje</div><div class="v" id="sumDate">—</div></div>
+    </div>
+    <div class="btn-row" style="justify-content:center">
+      <button type="button" class="btn" id="btnPrint">Imprimir comprovante</button>
+      <button type="button" class="btn btn-secondary" id="btnCopy">Copiar resumo</button>
+      <button type="button" class="btn btn-ghost" id="btnNewRun">Novo preenchimento</button>
+    </div>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  <div class="footer-logos">
+    <img class="footer-logo footer-logo-integra" src="img/logo_integra.png" alt="Logo INTEGRA" loading="lazy">
+    <span class="footer-divider"></span>
+    <img class="footer-logo footer-logo-morpheus" src="img/logo_morpheus.png" alt="Logo MORPHEUS" loading="lazy">
+  </div>
+  <p class="footer-legal">Programa INTEGRA · Fase 1: Sono · Seus dados são tratados conforme a LGPD · Este instrumento não produz diagnóstico.</p>
+</footer>
+
+<div class="toast-container" id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "integra_sono_t0_v6";
+  var TTL_MS = 3 * 24 * 60 * 60 * 1000;
+  var TOTAL_STEPS = 5;
+  var ESS_ITEMS = [
+    "Sentado lendo",
+    "Assistindo televisão",
+    "Sentado, inativo, em local público",
+    "Como passageiro em veículo por uma hora, sem parar",
+    "Deitado para descansar à tarde, quando as circunstâncias permitem",
+    "Sentado conversando com alguém",
+    "Sentado tranquilamente após o almoço, sem álcool",
+    "Em veículo parado temporariamente no trânsito"
+  ];
+  var CHOICES = {
+    q10: ["Menos de 15 minutos", "De 15 a 30 minutos", "De 30 a 60 minutos", "Mais de 1 hora"],
+    q11: ["Nunca", "1 a 2 vezes por semana", "3 a 4 vezes por semana", "Quase todas as noites"],
+    q12: ["Não consumo", "Antes das 12h", "Entre 12h e 18h", "Após 18h", "Após 20h"],
+    q13: ["Nenhuma", "1 a 2", "3 a 4", "5 ou mais"],
+    q14: ["Menos de 30 minutos", "De 30 a 60 minutos", "De 1 a 2 horas", "Mais de 2 horas"],
+    q15: ["Boa", "Razoável", "Ruim"],
+    q16: ["Descansado", "Um pouco cansado", "Muito cansado"],
+    q17: ["Nenhuma", "1 a 2 manhãs", "3 a 4 manhãs", "5 ou mais manhãs"],
+    q18: ["Bem-disposto", "Tranquilo", "Irritado", "Desanimado"],
+    q19: ["Boa", "Oscilando", "Difícil"],
+    q20: ["Nunca", "Às vezes", "Frequentemente", "Sempre"],
+    q21: ["Adequada", "Um pouco clara", "Muito clara"],
+    q22: ["Silencioso", "Ruído moderado", "Muito ruidoso"],
+    q24: ["Nunca", "Às vezes", "Frequentemente", "Sempre"],
+    q25: ["Não", "Não sei", "Sim, ocasionalmente", "Sim, frequentemente"],
+    q26: ["Não", "Não sei", "Sim"]
+  };
+
+  var state = { step: 0, data: {}, savedAt: null };
+  var els = {};
+
+  function $(id) { return document.getElementById(id); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function toast(msg, type) {
+    var c = $("toasts");
+    if (!c) return;
+    var t = document.createElement("div");
+    t.className = "toast " + (type || "");
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3800);
+  }
+
+  function renderChoices(containerId, name, options, type) {
+    var box = $(containerId);
+    if (!box) return;
+    box.innerHTML = "";
+    options.forEach(function (opt) {
+      var lab = document.createElement("label");
+      lab.className = "choice-row";
+      var inp = document.createElement("input");
+      inp.type = type || "radio";
+      inp.name = name;
+      inp.value = opt;
+      lab.appendChild(inp);
+      lab.appendChild(document.createTextNode(" " + opt));
+      box.appendChild(lab);
+    });
+  }
+
+  function buildRadios() {
+    Object.keys(CHOICES).forEach(function (key) {
+      var target = $(key);
+      if (!target) return;
+      var isMulti = false;
+      renderChoices(key, key, CHOICES[key], "radio");
+    });
+    var essList = $("essList");
+    if (essList) {
+      essList.innerHTML = "";
+      ESS_ITEMS.forEach(function (txt, i) {
+        var id = "ess" + (i + 1);
+        var wrap = document.createElement("div");
+        wrap.className = "ess-item q";
+        wrap.setAttribute("data-q", "ESS-0" + (i + 1));
+        var title = document.createElement("p");
+        title.className = "ess-title";
+        title.textContent = "ESS-0" + (i + 1) + " · " + txt;
+        var scale = document.createElement("div");
+        scale.className = "ess-scale";
+        scale.setAttribute("role", "radiogroup");
+        for (var v = 0; v <= 3; v++) {
+          var lab = document.createElement("label");
+          lab.className = "choice-row";
+          var inp = document.createElement("input");
+          inp.type = "radio";
+          inp.name = id;
+          inp.value = String(v);
+          lab.appendChild(inp);
+          lab.appendChild(document.createTextNode(" " + v));
+          scale.appendChild(lab);
+        }
+        var err = document.createElement("p");
+        err.className = "q-error";
+        err.textContent = "Responda esta pergunta para continuar.";
+        wrap.appendChild(title);
+        wrap.appendChild(scale);
+        wrap.appendChild(err);
+        essList.appendChild(wrap);
+      });
+    }
+  }
+
+  function setValue(name, value) {
+    var inputs = $$('input[name="' + name + '"]');
+    inputs.forEach(function (i) {
+      if (i.type === "checkbox") i.checked = Array.isArray(value) && value.indexOf(i.value) > -1;
+      else i.checked = value === i.value;
+    });
+  }
+
+  function getValue(name) {
+    var inputs = $$('input[name="' + name + '"]');
+    if (!inputs.length) return null;
+    if (inputs[0].type === "checkbox") {
+      return inputs.filter(function (i) { return i.checked; }).map(function (i) { return i.value; });
+    }
+    var sel = inputs.filter(function (i) { return i.checked; })[0];
+    return sel ? sel.value : null;
+  }
+
+  function collectAll() {
+    var d = {};
+    d.cpf = ($("cpf") || {}).value || "";
+    d.phone = ($("phone") || {}).value || "";
+    d.q03 = getValue("q03");
+    d.q03diag = ($("q03diag") || {}).value || "";
+    d.q04 = getValue("q04") || [];
+    d.q05 = getValue("q05");
+    d.q06 = getValue("q06");
+    d.q07 = getValue("q07") || [];
+    d.q08 = { sleep: ($("Q08d") || {}).value || "", wake: ($("Q08a") || {}).value || "" };
+    d.q09 = { sleep: ($("Q09d") || {}).value || "", wake: ($("Q09a") || {}).value || "" };
+    ["q10", "q11", "q12", "q13", "q14", "q15", "q16", "q17", "q18", "q19", "q20", "q21", "q22", "q24", "q25", "q26"].forEach(function (k) {
+      d[k] = getValue(k);
+    });
+    d.q23 = getValue("q23") || [];
+    d.q23_outros = ($("q23_outros") || {}).value || "";
+    for (var i = 1; i <= 8; i++) d["ess" + i] = getValue("ess" + i);
+    return d;
+  }
+
+  function applyAll(d) {
+    if (!d) return;
+    if ($("cpf")) $("cpf").value = d.cpf || "";
+    if ($("phone")) $("phone").value = d.phone || "";
+    setValue("q03", d.q03);
+    if ($("q03diag")) $("q03diag").value = d.q03diag || "";
+    setValue("q04", d.q04);
+    setValue("q05", d.q05);
+    setValue("q06", d.q06);
+    setValue("q07", d.q07);
+    var q08 = (d.q08 && typeof d.q08 === "object") ? d.q08 : { sleep: "", wake: "" };
+    if ($("Q08d")) $("Q08d").value = q08.sleep || "";
+    if ($("Q08a")) $("Q08a").value = q08.wake || "";
+    var q09 = (d.q09 && typeof d.q09 === "object") ? d.q09 : { sleep: "", wake: "" };
+    if ($("Q09d")) $("Q09d").value = q09.sleep || "";
+    if ($("Q09a")) $("Q09a").value = q09.wake || "";
+    ["q10", "q11", "q12", "q13", "q14", "q15", "q16", "q17", "q18", "q19", "q20", "q21", "q22", "q24", "q25", "q26"].forEach(function (k) {
+      setValue(k, d[k]);
+    });
+    setValue("q23", d.q23);
+    if ($("q23_outros")) $("q23_outros").value = d.q23_outros || "";
+    for (var i = 1; i <= 8; i++) setValue("ess" + i, d["ess" + i]);
+    syncConditionals();
+    updateEss();
+  }
+
+  function saveDraft() {
+    state.data = collectAll();
+    state.savedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        data: state.data, step: state.step, savedAt: state.savedAt
+      }));
+    } catch (e) { /* storage indisponível: ignora */ }
+    updateProgress();
+  }
+
+  function loadDraft() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      if (!obj || !obj.savedAt) return null;
+      if (Date.now() - new Date(obj.savedAt).getTime() > TTL_MS) {
+        localStorage.removeItem(STORAGE_KEY);
+        return null;
+      }
+      if (!obj.data || !hasAnswers(obj.data)) return null;
+      return obj;
+    } catch (e) { return null; }
+  }
+
+  function hasAnswers(d) {
+    return Object.keys(d).some(function (k) {
+      var v = d[k];
+      if (Array.isArray(v)) return v.length > 0;
+      return v !== null && v !== "" && v !== undefined;
+    });
+  }
+
+  function clearDraft() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+
+  function formatDate(iso) {
+    if (!iso) return "—";
+    try {
+      return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return iso; }
+  }
+
+  function validCPF(raw) {
+    var c = (raw || "").replace(/\D/g, "");
+    if (c.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(c)) return false;
+    var sum = 0, i;
+    for (i = 0; i < 9; i++) sum += parseInt(c.charAt(i), 10) * (10 - i);
+    var d1 = (sum * 10) % 11; if (d1 === 10) d1 = 0;
+    if (d1 !== parseInt(c.charAt(9), 10)) return false;
+    sum = 0;
+    for (i = 0; i < 10; i++) sum += parseInt(c.charAt(i), 10) * (11 - i);
+    var d2 = (sum * 10) % 11; if (d2 === 10) d2 = 0;
+    return d2 === parseInt(c.charAt(10), 10);
+  }
+
+  function maskCPF(v) {
+    var d = v.replace(/\D/g, "").slice(0, 11);
+    if (d.length > 9) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, "$1.$2.$3-$4");
+    if (d.length > 6) return d.replace(/(\d{3})(\d{3})(\d{1,3})/, "$1.$2.$3");
+    if (d.length > 3) return d.replace(/(\d{3})(\d{1,3})/, "$1.$2");
+    return d;
+  }
+
+  function maskPhone(v) {
+    var d = v.replace(/\D/g, "").slice(0, 11);
+    if (d.length > 10) return d.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+    if (d.length > 6) return d.replace(/(\d{2})(\d{4})(\d{0,4})/, "($1) $2-$3");
+    if (d.length > 2) return d.replace(/(\d{2})(\d{0,5})/, "($1) $2");
+    return d;
+  }
+
+  function validPhone(raw) {
+    var d = (raw || "").replace(/\D/g, "");
+    return d.length === 10 || d.length === 11;
+  }
+
+  function essScore() {
+    var total = 0, answered = 0;
+    for (var i = 1; i <= 8; i++) {
+      var v = getValue("ess" + i);
+      if (v !== null) { answered++; total += parseInt(v, 10); }
+    }
+    return { total: total, answered: answered };
+  }
+
+  function updateEss() {
+    var s = essScore();
+    if ($("essScore")) $("essScore").textContent = s.total + " de 24";
+    if ($("essAnswered")) $("essAnswered").textContent = s.answered + " de 8 situações respondidas";
+    if ($("sumEpworth")) $("sumEpworth").textContent = s.total + " de 24";
+  }
+
+  function syncConditionals() {
+    var q03Yes = getValue("q03") === "Sim";
+    var cond = $("q03cond");
+    if (cond) cond.classList.toggle("show", q03Yes);
+    if (!q03Yes && $("q03diag")) $("q03diag").value = "";
+
+    var q23 = getValue("q23") || [];
+    var outros = q23.indexOf("Outros (informar)") > -1;
+    var c23 = $("q23cond");
+    if (c23) c23.classList.toggle("show", outros);
+    if (!outros && $("q23_outros")) $("q23_outros").value = "";
+  }
+
+  function enforceExclusive23(changed) {
+    var boxes = $$('input[name="q23"]');
+    var none = boxes.filter(function (b) { return b.value === "Nenhuma das opções"; })[0];
+    if (!none) return;
+    if (changed && changed.value === "Nenhuma das opções" && changed.checked) {
+      boxes.forEach(function (b) { if (b !== none) b.checked = false; });
+    } else if (changed && changed.value !== "Nenhuma das opções" && changed.checked) {
+      none.checked = false;
+    }
+  }
+
+  function clearErrors(step) {
+    var root = document.querySelector('.step[data-step="' + step + '"]');
+    if (!root) return;
+    $$(".q", root).forEach(function (q) {
+      q.classList.remove("has-error");
+      var inputs = $$("input,select,textarea", q);
+      inputs.forEach(function (i) { i.removeAttribute("aria-invalid"); });
+    });
+  }
+
+  function markError(qEl, msgOverride) {
+    qEl.classList.add("has-error");
+    var inputs = $$("input,select,textarea", qEl);
+    inputs.forEach(function (i) { i.setAttribute("aria-invalid", "true"); });
+    if (msgOverride) {
+      var err = qEl.querySelector(".q-error");
+      if (err && err.parentNode) err.textContent = msgOverride;
+    }
+  }
+
+  function validateStep(step) {
+    var root = document.querySelector('.step[data-step="' + step + '"]');
+    if (!root) return { ok: true };
+    clearErrors(step);
+    var firstBad = null;
+
+    function fail(qEl, msg) {
+      markError(qEl, msg);
+      if (!firstBad) firstBad = qEl;
+    }
+
+    if (step === 0) {
+      var cpfQ = $("cpf").closest(".q");
+      if (!validCPF($("cpf").value)) fail(cpfQ, $("cpf").value ? "CPF inválido. Verifique os dígitos." : null);
+      var phoneQ = $("phone").closest(".q");
+      if (!validPhone($("phone").value)) fail(phoneQ, "Informe um telefone com 10 ou 11 dígitos.");
+      if (!getValue("q03")) fail(document.querySelector('[data-q="Q03"]'));
+      else if (getValue("q03") === "Sim" && !$("q03diag").value) fail($("q03cond"), "Selecione o diagnóstico informado.");
+      if (!getValue("q04") || getValue("q04").length === 0) fail(document.querySelector('[data-q="Q04"]'));
+      if (!getValue("q05")) fail(document.querySelector('[data-q="Q05"]'));
+      else if (getValue("q05") === "Não") fail(document.querySelector('[data-q="Q05"]'), "É necessário aceitar o termo para participar do diagnóstico.");
+      if (!getValue("q06")) fail(document.querySelector('[data-q="Q06"]'));
+      if (!getValue("q07") || getValue("q07").length === 0) fail(document.querySelector('[data-q="Q07"]'));
+    }
+    if (step === 1) {
+      if (!$("Q08d").value || !$("Q08a").value) fail(document.querySelector('[data-q="Q08"]'));
+      if (!$("Q09d").value || !$("Q09a").value) fail(document.querySelector('[data-q="Q09"]'));
+      ["Q10:q10", "Q11:q11", "Q12:q12", "Q13:q13", "Q14:q14"].forEach(function (pair) {
+        var p = pair.split(":");
+        if (!getValue(p[1])) fail(document.querySelector('[data-q="' + p[0] + '"]'));
+      });
+    }
+    if (step === 2) {
+      ["Q15:q15", "Q16:q16", "Q17:q17", "Q18:q18", "Q19:q19"].forEach(function (pair) {
+        var p = pair.split(":");
+        if (!getValue(p[1])) fail(document.querySelector('[data-q="' + p[0] + '"]'));
+      });
+    }
+    if (step === 3) {
+      ["Q20:q20", "Q21:q21", "Q22:q22", "Q24:q24"].forEach(function (pair) {
+        var p = pair.split(":");
+        if (!getValue(p[1])) fail(document.querySelector('[data-q="' + p[0] + '"]'));
+      });
+      var q23 = getValue("q23") || [];
+      if (q23.length === 0) fail(document.querySelector('[data-q="Q23"]'));
+      else if (q23.indexOf("Outros (informar)") > -1 && !($("q23_outros").value || "").trim()) {
+        fail($("q23cond"), "Descreva os fatores informados em 'Outros'.");
+      }
+      if (!getValue("q25")) fail(document.querySelector('[data-q="Q25"]'));
+      if (!getValue("q26")) fail(document.querySelector('[data-q="Q26"]'));
+    }
+    if (step === 4) {
+      for (var i = 1; i <= 8; i++) {
+        if (getValue("ess" + i) === null) fail(document.querySelector('[data-q="ESS-0' + i + '"]'));
+      }
+    }
+
+    if (firstBad) {
+      var input = $$("input,select,textarea", firstBad)[0];
+      if (input && input.focus) input.focus();
+      firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
+      toast("Revise os campos destacados para continuar.", "error");
+      return { ok: false, el: firstBad };
+    }
+    return { ok: true };
+  }
+
+  function stepComplete(step) {
+    var res = validateStep(step);
+    clearErrors(step);
+    return res.ok;
+  }
+
+  function showStep(n) {
+    if (n < 0) n = 0;
+    if (n > TOTAL_STEPS - 1) n = TOTAL_STEPS - 1;
+    state.step = n;
+    $$(".step").forEach(function (s) {
+      s.hidden = parseInt(s.getAttribute("data-step"), 10) !== n;
+    });
+    var titles = [
+      ["Consentimento e Contexto", "Antes de começar, confirme sua participação e o contexto de trabalho."],
+      ["Hábitos e Rotina de Sono", "Descreva como costuma ser sua rotina de sono na maior parte das semanas."],
+      ["Qualidade percebida, recuperação e repercussões diurnas", "Como você avalia a qualidade do seu sono, a sensação ao acordar e as repercussões no seu dia."],
+      ["Contexto pessoal, ambiente e sinais de alerta", "Ambiente de descanso, demandas da rotina e perguntas de segurança."],
+      ["Escala de Sonolência de Epworth", "Avalie a chance de cochilar em cada situação do cotidiano."]
+    ];
+    if ($("stepTitle")) $("stepTitle").textContent = titles[n][0];
+    if ($("stepSub")) $("stepSub").textContent = titles[n][1];
+    if ($("stepBadge")) $("stepBadge").textContent = "Etapa " + (n + 1) + " de " + TOTAL_STEPS;
+    if ($("stepLabel")) $("stepLabel").textContent = "Etapa " + (n + 1) + " de " + TOTAL_STEPS;
+    var back = $("btnBack");
+    var next = $("btnNext");
+    if (back) back.disabled = n === 0;
+    var essPanel = $("essPanel");
+    if (essPanel) essPanel.hidden = n !== TOTAL_STEPS - 1;
+    if (next) next.textContent = n === TOTAL_STEPS - 1 ? "Enviar diagnóstico" : "Continuar";
+    updateProgress();
+    var card = $("formWrap");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function updateProgress() {
+    var pct = Math.round(((state.step + 1) / TOTAL_STEPS) * 100);
+    if ($("progressFill")) $("progressFill").style.width = pct + "%";
+    if ($("progressBar")) $("progressBar").setAttribute("aria-valuenow", String(pct));
+  }
+
+  function showDone() {
+    var hero = $("hero");
+    var form = $("formWrap");
+    var nav = document.querySelector(".step-nav");
+    if (hero) hero.hidden = true;
+    if (form) form.hidden = true;
+    if (nav) nav.hidden = true;
+    var done = $("donePanel");
+    if (done) done.classList.add("show");
+    var completed = 0;
+    for (var i = 0; i < TOTAL_STEPS; i++) if (stepComplete(i)) completed++;
+    if ($("sumModules")) $("sumModules").textContent = completed + " de " + TOTAL_STEPS;
+    updateEss();
+    if ($("sumDate")) $("sumDate").textContent = new Date().toLocaleDateString("pt-BR");
+  }
+
+  function maskedCPF(raw) {
+    var d = (raw || "").replace(/\D/g, "");
+    if (d.length !== 11) return "***.***.***-**";
+    return "***." + d.slice(3, 6) + "." + d.slice(6, 9) + "-**";
+  }
+
+  function maskedPhone(raw) {
+    var d = (raw || "").replace(/\D/g, "");
+    if (d.length < 10) return "**-**";
+    return "**" + d.slice(-2) + "-**" + d.slice(-5, -2) + "";
+  }
+
+  function buildSummaryText() {
+    var d = collectAll();
+    var completed = 0;
+    for (var i = 0; i < TOTAL_STEPS; i++) if (stepComplete(i)) completed++;
+    var s = essScore();
+    return [
+      "Diagnóstico Inicial do Sono — Programa INTEGRA",
+      "Data: " + new Date().toLocaleDateString("pt-BR"),
+      "CPF: " + maskedCPF(d.cpf),
+      "Telefone: " + maskedPhone(d.phone),
+      "Pontuação Epworth: " + s.total + " de 24",
+      "Módulos concluídos: " + completed + " de " + TOTAL_STEPS,
+      "Este instrumento não produz diagnóstico."
+    ].join("\n");
+  }
+
+  function copySummary() {
+    var text = buildSummaryText();
+    var ok = function () { toast("Resumo copiado para a área de transferência.", "success"); };
+    var fail = function () { toast("Não foi possível copiar o resumo. Tente novamente.", "error"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, fail);
+    } else {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        var success = document.execCommand("copy");
+        document.body.removeChild(ta);
+        success ? ok() : fail();
+      } catch (e) { fail(); }
+    }
+  }
+
+  function resetAll() {
+    $$('input[type="radio"], input[type="checkbox"]').forEach(function (i) { i.checked = false; });
+    $$("input[type='text'], input[type='tel'], input[type='time'], select, textarea").forEach(function (i) {
+      if (i.tagName === "SELECT") i.selectedIndex = 0; else i.value = "";
+    });
+    syncConditionals();
+    updateEss();
+    clearErrors(state.step);
+    state.data = {};
+    showStep(0);
+  }
+
+  function bindEvents() {
+    var cpf = $("cpf");
+    if (cpf) cpf.addEventListener("input", function () { cpf.value = maskCPF(cpf.value); saveDraft(); });
+    var phone = $("phone");
+    if (phone) phone.addEventListener("input", function () { phone.value = maskPhone(phone.value); saveDraft(); });
+
+    document.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t) return;
+      if (t.name === "q03") syncConditionals();
+      if (t.name === "q23") {
+        enforceExclusive23(t);
+        syncConditionals();
+      }
+      if (t.name && t.name.indexOf("ess") === 0) updateEss();
+      if (t.closest && t.closest(".q")) t.closest(".q").classList.remove("has-error");
+      saveDraft();
+    });
+    document.addEventListener("input", function (e) {
+      var t = e.target;
+      if (!t) return;
+
+      if (t.closest && t.closest(".q")) t.closest(".q").classList.remove("has-error");
+      saveDraft();
+    });
+
+    var back = $("btnBack");
+    if (back) back.addEventListener("click", function () { saveDraft(); showStep(state.step - 1); });
+
+    var next = $("btnNext");
+    if (next) next.addEventListener("click", function () {
+      if (state.step < TOTAL_STEPS - 1) {
+        if (!stepComplete(state.step)) { validateStep(state.step); return; }
+        saveDraft();
+        showStep(state.step + 1);
+      } else {
+        for (var i = 0; i < TOTAL_STEPS; i++) {
+          if (!stepComplete(i)) { showStep(i); validateStep(i); return; }
+        }
+        clearDraft();
+        showDone();
+        toast("Envio concluído. Obrigado por participar.", "success");
+      }
+    });
+
+    var resume = $("btnResume");
+    if (resume) resume.addEventListener("click", function () {
+      var draft = loadDraft();
+      if (draft) {
+        applyAll(draft.data);
+        showStep(draft.step || 0);
+        var box = $("resumeBox");
+        if (box) box.classList.remove("show");
+        toast("Preenchimento retomado de onde parou.", "success");
+      }
+    });
+
+    var fresh = $("btnFresh");
+    if (fresh) fresh.addEventListener("click", function () {
+      clearDraft();
+      resetAll();
+      var box = $("resumeBox");
+      if (box) box.classList.remove("show");
+      toast("Preenchimento reiniciado do zero.", "success");
+    });
+
+    var copy = $("btnCopy");
+    if (copy) copy.addEventListener("click", copySummary);
+
+    var printBtn = $("btnPrint");
+    if (printBtn) printBtn.addEventListener("click", function () { window.print(); });
+
+    var newRun = $("btnNewRun");
+    if (newRun) newRun.addEventListener("click", function () {
+      clearDraft();
+      var done = $("donePanel");
+      if (done) done.classList.remove("show");
+      var hero = $("hero");
+      if (hero) hero.hidden = false;
+      var form = $("formWrap");
+      if (form) form.hidden = false;
+      var nav = document.querySelector(".step-nav");
+      if (nav) nav.hidden = false;
+      resetAll();
+    });
+  }
+
+  function init() {
+    buildRadios();
+    bindEvents();
+    var draft = loadDraft();
+    if (draft) {
+      var box = $("resumeBox");
+      if (box) {
+        box.classList.add("show");
+        var dateEl = $("resumeDate");
+        if (dateEl) dateEl.textContent = formatDate(draft.savedAt);
+      }
+    }
+    showStep(0);
+    syncConditionals();
+    updateEss();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
