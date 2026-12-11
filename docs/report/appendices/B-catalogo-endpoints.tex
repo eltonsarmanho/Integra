@@ -1,5 +1,5 @@
 \chapter{Catálogo de Endpoints}\label{ap:endpoints}
-Gerado automaticamente de \caminho{docs/api/openapi.yaml} (OpenAPI 3.1.0, versão 0.1.0, status DRAFT). Prefixo \texttt{…/wa} = \caminho{/api/v1/integrations/whatsapp}. Idem.\ = exige \texttt{Idempotency-Key}. Detalhes de schemas, exemplos e descrições estão no próprio OpenAPI.
+Gerado automaticamente de \caminho{docs/api/openapi.yaml} (OpenAPI 3.1.0, versão 0.2.0, status DRAFT). Prefixo \texttt{…/wa} = \caminho{/api/v1/integrations/whatsapp}. Idem.\ = exige \texttt{Idempotency-Key}. Detalhes de schemas, exemplos e descrições estão no próprio OpenAPI.
 
 {\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -13,15 +13,11 @@ Gerado automaticamente de \caminho{docs/api/openapi.yaml} (OpenAPI 3.1.0, versã
 \texttt{GET} & \caminho{…/wa/participants/{participant_ref}/journey}\newline{\scriptsize Obter jornada e próximo passo permitido} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
 \texttt{GET} & \caminho{…/wa/participants/{participant_ref}/preferences}\newline{\scriptsize Obter preferências de mensagens} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
 \texttt{PATCH} & \caminho{…/wa/participants/{participant_ref}/preferences}\newline{\scriptsize Atualizar preferências} & \caminho{wa.preferences.write} & --- & 200, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
-\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/consents/status}\newline{\scriptsize Obter status de consentimento e aviso vigente} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
-\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/consents}\newline{\scriptsize Registrar manifestação de consentimento} & \caminho{wa.consents.write} & sim & 201, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/consents/status}\newline{\scriptsize Obter o estado do consentimento} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/participants/{participant_ref}/pause}\newline{\scriptsize Pausar participação imediatamente} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/participants/{participant_ref}/resume}\newline{\scriptsize Retomar participação} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/participants/{participant_ref}/withdraw}\newline{\scriptsize Sair do programa (revogação)} & \caminho{wa.consents.write} & sim & 200, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
-\texttt{GET} & \caminho{…/wa/participants/{participant_ref}/assessments/active}\newline{\scriptsize Obter avaliação ativa e ponto de retomada} & \caminho{wa.participants.read} & --- & 200, 204, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
-\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/assessments}\newline{\scriptsize Iniciar avaliação autorizada (T0/T1)} & \caminho{wa.assessments.write} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
-\texttt{PUT} & \caminho{…/wa/assessments/{assessment_ref}/answers/{question_code}}\newline{\scriptsize Registrar/atualizar resposta} & \caminho{wa.assessments.write} & sim & 200, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
-\texttt{POST} & \caminho{…/wa/assessments/{assessment_ref}/complete}\newline{\scriptsize Concluir módulo ou avaliação} & \caminho{wa.assessments.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{…/wa/participants/{participant_ref}/form-links}\newline{\scriptsize Gerar link de uso único para formulário web (T1 ou retomada do T0)} & \caminho{wa.forms.links} & sim & 201, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{GET} & \caminho{…/wa/participants/{participant_ref}/checkins/next}\newline{\scriptsize Obter próximo check-in permitido} & \caminho{wa.participants.read} & --- & 200, 204, 400, 401, 403, 404, 409, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/participants/{participant_ref}/checkins}\newline{\scriptsize Responder check-in} & \caminho{wa.checkins.write} & sim & 201, 400, 401, 403, 404, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/checkins/{checkin_ref}/skip}\newline{\scriptsize Registrar check-in pulado (sem penalidade)} & \caminho{wa.checkins.write} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
@@ -37,6 +33,24 @@ Gerado automaticamente de \caminho{docs/api/openapi.yaml} (OpenAPI 3.1.0, versã
 \texttt{GET} & \caminho{…/wa/participants/{participant_ref}/insights/weekly}\newline{\scriptsize Obter panorama semanal individual} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{GET} & \caminho{…/wa/events}\newline{\scriptsize Consumir eventos de domínio (outbox) por cursor} & \caminho{wa.participants.read} & --- & 200, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{POST} & \caminho{…/wa/participants/{participant_ref}/data-requests}\newline{\scriptsize Registrar requisição de titular (LGPD art. 18)} & \caminho{wa.dsr.write} & sim & 200, 201, 400, 401, 403, 404, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/sessions}\newline{\scriptsize Trocar o token do link por sessão do participante} & \caminho{---} & --- & 201, 400, 401, 410, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/participant/consent/notice}\newline{\scriptsize Obter a versão vigente do Termo de Consentimento} & \caminho{---} & --- & 200, 401, 404, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/consent/steps/{step}/viewed}\newline{\scriptsize Registrar etapa do Termo visualizada} & \caminho{---} & sim & 204, 400, 401, 403, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/consent}\newline{\scriptsize Registrar o aceite do Termo com CPF e três aceites} & \caminho{---} & sim & 201, 400, 401, 403, 409, 412, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/participant/consent/receipt}\newline{\scriptsize Obter o comprovante do consentimento} & \caminho{---} & --- & 200, 401, 404, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/consent/withdraw}\newline{\scriptsize Revogar o consentimento pela web} & \caminho{---} & sim & 200, 400, 401, 403, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/participant/assessments/current}\newline{\scriptsize Obter a sessão de preenchimento do T0 ou do T1} & \caminho{---} & --- & 200, 401, 403, 404, 410, 429, 500 \\\addlinespace[2pt]
+\texttt{PUT} & \caminho{/api/v1/participant/assessments/{assessment_ref}/modules/{module_code}}\newline{\scriptsize Gravar e validar um módulo inteiro} & \caminho{---} & sim & 200, 400, 401, 403, 404, 409, 410, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/assessments/{assessment_ref}/restart}\newline{\scriptsize Começar o formulário do zero} & \caminho{---} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/participant/assessments/{assessment_ref}/complete}\newline{\scriptsize Concluir o T0 ou o T1 e obter o resumo} & \caminho{---} & sim & 200, 400, 401, 403, 404, 409, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/participant/access-history}\newline{\scriptsize Obter o histórico de acessos aos dados do próprio participante} & \caminho{---} & --- & 200, 401, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/onboarding/company/sessions}\newline{\scriptsize Trocar o token de cadastro por sessão do responsável pela empresa} & \caminho{---} & --- & 201, 400, 401, 410, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/onboarding/company/draft}\newline{\scriptsize Obter o rascunho do cadastro} & \caminho{---} & --- & 200, 401, 410, 429, 500 \\\addlinespace[2pt]
+\texttt{PUT} & \caminho{/api/v1/onboarding/company/draft/steps/{step}}\newline{\scriptsize Gravar e validar uma etapa do cadastro (1 a 4)} & \caminho{---} & sim & 200, 400, 401, 403, 410, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/onboarding/company/cnpj-lookup/{cnpj}}\newline{\scriptsize Consulta assistida de dados cadastrais pelo CNPJ} & \caminho{---} & --- & 200, 401, 404, 422, 429, 500, 503 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/onboarding/company/logo}\newline{\scriptsize Enviar a logo da empresa (PNG 1:1, mínimo 512×512)} & \caminho{---} & sim & 201, 400, 401, 403, 410, 422, 429, 500 \\\addlinespace[2pt]
+\texttt{GET} & \caminho{/api/v1/onboarding/company/commitment-term}\newline{\scriptsize Obter a versão vigente do Termo de Compromisso de Vedação de Acesso Individual} & \caminho{---} & --- & 200, 401, 404, 429, 500 \\\addlinespace[2pt]
+\texttt{POST} & \caminho{/api/v1/onboarding/company/submit}\newline{\scriptsize Enviar o cadastro com os aceites e a decisão sobre o Termo de Compromisso} & \caminho{---} & sim & 201, 400, 401, 403, 409, 410, 412, 422, 429, 500 \\\addlinespace[2pt]
 \texttt{GET} & \caminho{/health/live}\newline{\scriptsize Liveness do processo} & \caminho{---} & --- & 200, 429 \\\addlinespace[2pt]
 \texttt{GET} & \caminho{/health/ready}\newline{\scriptsize Readiness (inclui banco)} & \caminho{---} & --- & 200, 503, 429 \\\addlinespace[2pt]
 \end{xltabular}}

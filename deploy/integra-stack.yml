@@ -1,0 +1,93 @@
+# Stack Docker Swarm do INTEGRA. Reaproveita a rede overlay `easypanel` e o Traefik existentes.
+# O PostgreSQL é uma instância própria (nunca o banco do n8n), sem porta publicada, em rede interna.
+# Roteamento: Traefik com provedor Docker (rótulos no contêiner, não no serviço).
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: integra_owner
+      POSTGRES_DB: integra
+      POSTGRES_PASSWORD_FILE: /run/secrets/integra_db_owner_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale-provider=icu --icu-locale=pt-BR"
+    secrets: [integra_db_owner_password]
+    volumes:
+      - integra_pgdata:/var/lib/postgresql
+    networks: [integra_internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U integra_owner -d integra"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 512M, cpus: "0.50"}
+        reservations: {memory: 192M}
+      restart_policy: {condition: on-failure, delay: 10s}
+
+  api:
+    image: integra-api:${INTEGRA_VERSION}
+    environment:
+      INTEGRA_ENV: production
+      INTEGRA_DATABASE_URL_FILE: /run/secrets/integra_database_url
+      INTEGRA_KEK_FILE: /run/secrets/integra_kek
+      INTEGRA_HMAC_KEYS_FILE: /run/secrets/integra_hmac_keys
+      INTEGRA_PUBLIC_BASE_URL: https://${INTEGRA_HOST}
+      INTEGRA_SESSION_COOKIE_SECURE: "true"
+      INTEGRA_ADMIN_MFA_REQUIRED: "${INTEGRA_ADMIN_MFA_REQUIRED:-true}"
+    secrets: [integra_database_url, integra_kek, integra_hmac_keys]
+    networks: [integra_internal, easypanel]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=easypanel
+      - traefik.http.routers.integra-api.rule=Host(`${INTEGRA_HOST}`) && (PathPrefix(`/api`) || Path(`/healthz`))
+      - traefik.http.routers.integra-api.entrypoints=https
+      - traefik.http.routers.integra-api.tls=true
+      - traefik.http.routers.integra-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.integra-api.priority=20
+      - traefik.http.services.integra-api.loadbalancer.server.port=8000
+      - traefik.http.routers.integra-api-http.rule=Host(`${INTEGRA_HOST}`)
+      - traefik.http.routers.integra-api-http.entrypoints=http
+      - traefik.http.routers.integra-api-http.middlewares=integra-redirect
+      - traefik.http.middlewares.integra-redirect.redirectscheme.scheme=https
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 384M, cpus: "0.50"}
+        reservations: {memory: 128M}
+      restart_policy: {condition: on-failure, delay: 10s}
+
+  web:
+    image: integra-web:${INTEGRA_VERSION}
+    networks: [easypanel]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=easypanel
+      - traefik.http.routers.integra-web.rule=Host(`${INTEGRA_HOST}`)
+      - traefik.http.routers.integra-web.entrypoints=https
+      - traefik.http.routers.integra-web.tls=true
+      - traefik.http.routers.integra-web.tls.certresolver=letsencrypt
+      - traefik.http.routers.integra-web.priority=10
+      - traefik.http.services.integra-web.loadbalancer.server.port=8080
+    deploy:
+      replicas: 1
+      resources:
+        limits: {memory: 64M, cpus: "0.25"}
+      restart_policy: {condition: on-failure, delay: 10s}
+
+networks:
+  integra_internal:
+    driver: overlay
+    internal: true
+    attachable: true
+  easypanel:
+    external: true
+
+volumes:
+  integra_pgdata:
+
+secrets:
+  integra_db_owner_password: {external: true}
+  integra_database_url: {external: true}
+  integra_kek: {external: true}
+  integra_hmac_keys: {external: true}

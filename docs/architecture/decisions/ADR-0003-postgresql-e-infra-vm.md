@@ -1,6 +1,6 @@
 # ADR-0003 — PostgreSQL próprio em container na VM existente
 
-Status: PROPOSED · 2026-12-07
+Status: APPROVED (plano aprovado pelo responsável em 2026-12-11) · 2026-12-07
 
 ## Contexto
 VM (ver `docs/audit/VM_INVENTORY.md`) já possui Docker 29 (Swarm), Easypanel, Traefik 3.7 em 80/443 e um PostgreSQL 18 do n8n. Não há PostgreSQL no host.

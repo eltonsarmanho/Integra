@@ -1,6 +1,6 @@
 # ADR-0002 — Stack backend
 
-Status: PROPOSED · 2026-12-07
+Status: APPROVED (plano aprovado pelo responsável em 2026-12-11) · 2026-12-07
 
 ## Decisão
 Python 3.12 · FastAPI (OpenAPI nativo) · Pydantic v2 (schemas estritos, `extra="forbid"` contra mass assignment) · SQLAlchemy 2.x (Core/ORM tipado) · Alembic (migrations revisadas, sem autogenerate cego) · psycopg 3 · Uvicorn · pytest + coverage · Ruff · mypy (strict progressivo) · pre-commit · structlog (JSON com redaction) · argon2-cffi · cryptography (AES-GCM) · Schemathesis (contract/fuzz contra OpenAPI). Versões consultadas em 2026-12-07 estão em `docs/audit/REPOSITORY_BASELINE.md` §3 e serão fixadas por lock (`uv`).

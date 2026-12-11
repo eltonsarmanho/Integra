@@ -3,7 +3,7 @@
 \texttt{schema.\allowbreak{}tabela})}{Entidades (ordem alfabética por schema.tabela)}}\label{md-1-entidades-ordem-alfabuxe9tica-por-schematabela}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2781}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4304}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0992}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1923}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2724}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4383}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0992}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1901}}@{}}
 \toprule\noalign{}
 \bfseries Entidade &\bfseries Significado de negócio &\bfseries Cl. &\bfseries Módulo dono \\
 \midrule\noalign{}
@@ -17,23 +17,27 @@ Assessments \\
 assessment.answer\_\allowbreak{}option & Opção(ões) escolhida(s) em resposta de
 escolha & SAUDE & Assessments \\
 \addlinespace[3pt]
-assessment.assessment & Avaliação de um timepoint (T0 Scan, T1
-reavaliação) para uma matrícula & SAUDE & Assessments \\
+assessment.assessment & Scan de um timepoint (T0, T1) para uma
+matrícula, com o estado final & SAUDE & Assessments \\
 \addlinespace[3pt]
 assessment.assessment\_\allowbreak{}part & Aplicação de uma versão de instrumento
-dentro de uma avaliação (ex.: Scan, ESS) & SAUDE & Assessments \\
+dentro de uma sessão de preenchimento (Scan T0 v9, ESS) & SAUDE &
+Assessments \\
+\addlinespace[3pt]
+assessment.assessment\_\allowbreak{}session & Sessão de preenchimento: tentativa com
+módulo atual, rascunho e expiração de 3 dias & SAUDE & Assessments \\
 \addlinespace[3pt]
 assessment.display\_\allowbreak{}rule & Regra que exibe um item conforme a opção
 escolhida em outro & NEG & Assessments \\
 \addlinespace[3pt]
-assessment.instrument & Instrumento (Scan T0/\allowbreak{}T1, Epworth) e situação de
-licença & NEG & Assessments \\
+assessment.instrument & Instrumento (Scan T0/\allowbreak{}T1, Epworth), titular e
+situação de licença & NEG & Assessments \\
 \addlinespace[3pt]
 assessment.instrument\_\allowbreak{}version & Versão aprovada e imutável de um
-instrumento & NEG & Assessments \\
+instrumento, com responsável científico & NEG & Assessments \\
 \addlinespace[3pt]
-assessment.item & Pergunta com código estável, tipo de resposta e
-dimensão & NEG & Assessments \\
+assessment.item & Pergunta com código estável (Q01 a Q25, \mbox{ESS-01} a
+\mbox{ESS-08}), tipo de resposta e destino da gravação & NEG & Assessments \\
 \addlinespace[3pt]
 assessment.item\_\allowbreak{}option & Opção de resposta com código estável e valor
 numérico & NEG & Assessments \\
@@ -47,23 +51,36 @@ assessment.module\_\allowbreak{}progress & Progresso do participante por bloco
 assessment.score & Escore calculado (ex.: total ESS 0--24) ou marcado
 incompleto & SAUDE & Assessments \\
 \addlinespace[3pt]
-audit.analytics\_\allowbreak{}event & Evento de produto (scan\_\allowbreak{}started \ldots{}
-reassessment\_\allowbreak{}completed) & PESS & Audit \& Observability \\
+assessment.scoring\_\allowbreak{}rule & Regra de pontuação versionada com o
+instrumento (ex.: soma dos 8 itens da ESS) & NEG & Assessments \\
+\addlinespace[3pt]
+audit.access\_\allowbreak{}event & Acesso permitido ou bloqueado (perfil, campanha,
+recorte, resultado, motivo), inclusive tentativa de acesso individual &
+PESS & Audit \& Observability \\
+\addlinespace[3pt]
+audit.analytics\_\allowbreak{}event & Evento de produto (os 32 nomes da seção 10 do
+PRD 2.3) & PESS & Audit \& Observability \\
 \addlinespace[3pt]
 audit.audit\_\allowbreak{}event & Registro de quem fez o quê, quando e em que escopo,
 sem conteúdo & PESS & Audit \& Observability \\
 \addlinespace[3pt]
-campaign.campaign & Ciclo do programa em uma empresa (datas, fuso, k,
-catálogos) & NEG & Campaigns \\
+campaign.campaign & Campanha do programa (tema, data prevista, duração,
+fuso, estado de conformidade, catálogos) & NEG & Campaigns \\
 \addlinespace[3pt]
 campaign.campaign\_\allowbreak{}instrument & Versões de instrumento aplicadas em cada
 timepoint da campanha & NEG & Campaigns \\
 \addlinespace[3pt]
 campaign.enrollment & Matrícula de um participante numa campanha, com
-setor congelado & PESS & Campaigns \\
+setor obrigatório e congelado & PESS & Campaigns \\
 \addlinespace[3pt]
-campaign.invitation & Convite com token (link) para uma matrícula & TEC
-& Campaigns \\
+campaign.form\_\allowbreak{}link & Link de uso único (24 h) para T1 ou retomada do
+T0, pedido pelo bot & TEC & Campaigns \\
+\addlinespace[3pt]
+campaign.invite & Convite individual do colaborador, por campanha e
+setor, com hash do token & TEC & Campaigns \\
+\addlinespace[3pt]
+campaign.link\_\allowbreak{}session & Sessão web do colaborador obtida pela troca do
+token & TEC & Campaigns \\
 \addlinespace[3pt]
 checkin.answer & Resposta a item de check-in & SAUDE & Check-ins \\
 \addlinespace[3pt]
@@ -125,17 +142,17 @@ Identity \& Access \\
 iam.user\_\allowbreak{}account & Usuário administrativo (INTEGRA, científico,
 assistencial, gestor) & PESS & Identity \& Access \\
 \addlinespace[3pt]
-identity.contact\_\allowbreak{}lookup & HMAC de telefone/\allowbreak{}e-mail/\allowbreak{}CPF para busca por
-tenant & IDENT & Participants (cofre) \\
+identity.contact\_\allowbreak{}lookup & HMAC versionado de CPF e telefone para busca
+e deduplicação por tenant & IDENT & Participants (cofre) \\
 \addlinespace[3pt]
-identity.participant\_\allowbreak{}identity & Identificadores diretos cifrados do
-participante & IDENT & Participants (cofre) \\
+identity.participant\_\allowbreak{}identity & CPF e telefone cifrados do participante
+(sem nome) & IDENT & Participants (cofre) \\
 \addlinespace[3pt]
 insights.aggregate\_\allowbreak{}indicator & Indicador agregado por
 campanha/\allowbreak{}período/\allowbreak{}setor com supressão & NEG & Insights \\
 \addlinespace[3pt]
-insights.computation\_\allowbreak{}run & Execução do job de agregação (k e regras
-aplicados) & TEC & Insights \\
+insights.computation\_\allowbreak{}run & Execução do job de agregação (limiar fixo 10
+e regras aplicadas) & TEC & Insights \\
 \addlinespace[3pt]
 insights.indicator\_\allowbreak{}definition & Definição de indicador do painel
 corporativo & NEG & Insights \\
@@ -173,11 +190,15 @@ org.company\_\allowbreak{}logo & Metadados do logo validado & NEG & Organization
 org.company\_\allowbreak{}size & Lista de portes (MEI\ldots Grande) & NEG &
 Organizations \\
 \addlinespace[3pt]
-org.contract\_\allowbreak{}acceptance & Aceite contratual da empresa a uma versão de
-termo & NEG & Organizations \\
+org.commitment\_\allowbreak{}signature\_\allowbreak{}event & Assinatura, recusa, suspensão ou
+rescisão do Termo de Compromisso por campanha & NEG & Organizations \\
 \addlinespace[3pt]
-org.contract\_\allowbreak{}term\_\allowbreak{}version & Versão de termo contratual (DPA, marca,
-comunicação) & NEG & Organizations \\
+org.contract\_\allowbreak{}acceptance & Um dos três aceites contratuais da empresa no
+cadastro & NEG & Organizations \\
+\addlinespace[3pt]
+org.contract\_\allowbreak{}term\_\allowbreak{}version & Versão de termo contratual (tratamento de
+dados, marca, comunicação, Termo de Compromisso) & NEG &
+Organizations \\
 \addlinespace[3pt]
 org.department & Setor da empresa com número de colaboradores & NEG &
 Organizations \\
@@ -185,14 +206,27 @@ Organizations \\
 org.pilot\_\allowbreak{}channel & Canais escolhidos pela empresa para divulgar o
 piloto & NEG & Organizations \\
 \addlinespace[3pt]
-org.pilot\_\allowbreak{}context & Contexto do piloto informado no cadastro & NEG &
+org.pilot\_\allowbreak{}context & Contexto do piloto: programa de bem-estar,
+restrição de WhatsApp, início e duração esperados & NEG &
 Organizations \\
+\addlinespace[3pt]
+org.registration\_\allowbreak{}draft & Rascunho do cadastro da empresa salvo no
+servidor & PESS & Organizations \\
+\addlinespace[3pt]
+org.registration\_\allowbreak{}invite & Link de cadastro emitido pelo admin INTEGRA &
+TEC & Organizations \\
+\addlinespace[3pt]
+org.registration\_\allowbreak{}session & Sessão do responsável durante o cadastro &
+TEC & Organizations \\
+\addlinespace[3pt]
+org.v\_\allowbreak{}commitment\_\allowbreak{}current (view) & Estado atual do Termo de Compromisso
+por campanha & NEG & Organizations \\
 \addlinespace[3pt]
 participant.contact\_\allowbreak{}window & Janela semanal em que o participante
 aceita mensagens & PESS & Participants \\
 \addlinespace[3pt]
-participant.participant & Participante pseudônimo (sem identificadores
-diretos) & PESS & Participants \\
+participant.participant & Participante pseudônimo com setor, faixa
+etária, turno, horário preferido e fuso & PESS & Participants \\
 \addlinespace[3pt]
 participant.preference & Janela de sono, desaceleração e frequência &
 PESS & Participants \\
@@ -203,8 +237,14 @@ horário & PESS & Participants \\
 participant.status\_\allowbreak{}history & Histórico de pausa, retomada e saída &
 PESS & Participants \\
 \addlinespace[3pt]
-privacy.consent\_\allowbreak{}event & Manifestação do titular (concessão, recusa,
-revogação), imutável & PESS & Privacy \& Consent \\
+privacy.consent\_\allowbreak{}event & Manifestação do titular por finalidade
+(concessão, recusa, revogação), imutável & PESS & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.consent\_\allowbreak{}receipt & Comprovante do aceite com CPF mascarado,
+versão, etapas, data e hora e hash & IDENT & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.consent\_\allowbreak{}step\_\allowbreak{}view & Etapa do Termo visualizada durante o
+aceite & TEC & Privacy \& Consent \\
 \addlinespace[3pt]
 privacy.data\_\allowbreak{}subject\_\allowbreak{}request & Pedido de direito do titular e seu
 prazo & PESS & Privacy \& Consent \\
@@ -212,11 +252,14 @@ prazo & PESS & Privacy \& Consent \\
 privacy.notice & Aviso de privacidade (identidade) & NEG & Privacy \&
 Consent \\
 \addlinespace[3pt]
-privacy.notice\_\allowbreak{}version & Texto versionado e publicado do aviso & NEG &
-Privacy \& Consent \\
+privacy.notice\_\allowbreak{}step & Etapa (1 a 8) de uma versão do Termo de
+Consentimento & NEG & Privacy \& Consent \\
 \addlinespace[3pt]
-privacy.notice\_\allowbreak{}version\_\allowbreak{}purpose & Finalidades cobertas por versão de
-aviso & NEG & Privacy \& Consent \\
+privacy.notice\_\allowbreak{}version & Texto versionado e publicado do Termo de
+Consentimento & NEG & Privacy \& Consent \\
+\addlinespace[3pt]
+privacy.notice\_\allowbreak{}version\_\allowbreak{}purpose & Aceites exigidos por versão do Termo
+& NEG & Privacy \& Consent \\
 \addlinespace[3pt]
 privacy.purpose & Finalidade de tratamento & NEG & Privacy \& Consent \\
 \addlinespace[3pt]
@@ -244,7 +287,7 @@ insights.v\_\allowbreak{}company\_\allowbreak{}indicator (view) & Indicadores vi
 alfabética)}\label{md-2-campos-de-neguxf3cio-relevantes-ordem-alfabuxe9tica}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1671}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2479}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2986}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1858}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1834}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2398}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2927}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1006}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1834}}@{}}
 \toprule\noalign{}
 \bfseries Campo &\bfseries Onde &\bfseries Significado &\bfseries Cl. &\bfseries Módulo dono \\
 \midrule\noalign{}
@@ -256,6 +299,9 @@ PARTIAL /\allowbreak{} NO & SAUDE & Experiments \\
 \addlinespace[3pt]
 adult\_\allowbreak{}attested\_\allowbreak{}at & participant.participant & Momento em que a
 maioridade foi atestada (\mbox{RS-17}) & PESS & Participants \\
+\addlinespace[3pt]
+age\_\allowbreak{}band & participant.participant & Faixa etária (T0 Q02). A faixa
+menor de 18 anos nunca é gravada (\mbox{CONF-26}) & PESS & Participants \\
 \addlinespace[3pt]
 answer\_\allowbreak{}state & assessment.answer, checkin.answer & ANSWERED, SKIPPED
 (pulou), DECLINED (prefere não responder), NOT\_\allowbreak{}APPLICABLE (regra não
@@ -270,6 +316,21 @@ channel & várias & Canal de origem: WHATSAPP ou WEB & TEC & vários \\
 cnpj & org.company & CNPJ (14 dígitos) da empresa & NEG &
 Organizations \\
 \addlinespace[3pt]
+compliance\_\allowbreak{}status & campaign.campaign & Projeção do Termo de
+Compromisso: PENDING, IN\_\allowbreak{}FORCE, SUSPENDED, RESCINDED, DECLINED & NEG &
+Campaigns \\
+\addlinespace[3pt]
+cpf\_\allowbreak{}ct /\allowbreak{} phone\_\allowbreak{}ct & identity.participant\_\allowbreak{}identity & CPF (aceite do
+Termo) e telefone (T0 Q04) cifrados com \mbox{AES-256}-GCM & IDENT &
+Participants (cofre) \\
+\addlinespace[3pt]
+cpf\_\allowbreak{}masked & privacy.consent\_\allowbreak{}receipt & CPF no formato
+\caminho{***.999.999-**}, única cópia mascarada
+persistida & IDENT & Privacy \& Consent \\
+\addlinespace[3pt]
+current\_\allowbreak{}module\_\allowbreak{}code & assessment.assessment\_\allowbreak{}session & Módulo exato da
+retomada (M0 a M4) & SAUDE & Assessments \\
+\addlinespace[3pt]
 code (item/\allowbreak{}opção) & assessment.item, item\_\allowbreak{}option, checkin.* & Código
 estável, nunca o rótulo (\mbox{CONF-14}) & NEG & Assessments /\allowbreak{} Check-ins \\
 \addlinespace[3pt]
@@ -282,14 +343,23 @@ conteúdo aprovado (prova de imutabilidade) & TEC & vários \\
 decision & privacy.consent\_\allowbreak{}event & GRANTED, DENIED, REVOKED & PESS &
 Privacy \& Consent \\
 \addlinespace[3pt]
-department\_\allowbreak{}id & campaign.enrollment & Setor do participante na campanha
-(congelado, \mbox{OQ-DB-08}) & PESS & Campaigns \\
+department\_\allowbreak{}id & participant.participant, campaign.enrollment,
+campaign.invite & Setor do participante, obrigatório e vindo do convite.
+Na matrícula fica congelado (\mbox{OQ-DB-08}) & PESS & Participants /\allowbreak{}
+Campaigns \\
 \addlinespace[3pt]
 dimension\_\allowbreak{}code & assessment.item & Dimensão do Scan (15 + 6 do PRD) &
 NEG & Assessments \\
 \addlinespace[3pt]
-duration\_\allowbreak{}days & campaign.campaign & Duração do ciclo (default 30,
-\mbox{CONF-03}) & NEG & Campaigns \\
+duration\_\allowbreak{}days & campaign.campaign & Duração da campanha (30, 60 ou 90
+dias no PRD, limitada a 84 pelo caso de uso enquanto \mbox{CONF-25} estiver
+aberto) & NEG & Campaigns \\
+\addlinespace[3pt]
+eligible\_\allowbreak{}n & insights.aggregate\_\allowbreak{}indicator & População elegível do
+recorte (restrita, sem grant para a empresa) & NEG & Insights \\
+\addlinespace[3pt]
+event\_\allowbreak{}type (compromisso) & org.commitment\_\allowbreak{}signature\_\allowbreak{}event & SIGNED,
+DECLINED, SUSPENDED, RESCINDED & NEG & Organizations \\
 \addlinespace[3pt]
 end\_\allowbreak{}reason & campaign.enrollment & Motivo do fim da matrícula & PESS &
 Campaigns \\
@@ -300,8 +370,16 @@ NOT\_\allowbreak{}YET\_\allowbreak{}KNOWN (\mbox{OQ-DB-05}) & NEG & Content \\
 evidence\_\allowbreak{}ref & privacy.consent\_\allowbreak{}event & Id da mensagem do provedor que
 prova a manifestação, sem conteúdo & PESS & Privacy \& Consent \\
 \addlinespace[3pt]
-exclusive & item\_\allowbreak{}option & Opção que exclui as demais (ex.: "Nenhuma das
-opções") & NEG & Assessments /\allowbreak{} Check-ins \\
+exclusive & item\_\allowbreak{}option & Opção que exclui as demais ("Nenhuma das
+opções" em Q22, "Indiferente" em Q06) & NEG & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+expires\_\allowbreak{}at (sessão) & assessment.assessment\_\allowbreak{}session & Prazo de
+retomada do rascunho, no máximo 3 dias após o início & SAUDE &
+Assessments \\
+\addlinespace[3pt]
+free\_\allowbreak{}text & assessment.answer\_\allowbreak{}option & Texto de "Outros (informar)" em
+Q22, limitado e nunca agregado nem enviado ao LLM & SAUDE &
+Assessments \\
 \addlinespace[3pt]
 final\_\allowbreak{}decision & experiment.experiment & KEEP, ADAPT, TRY\_\allowbreak{}OTHER &
 SAUDE & Experiments \\
@@ -310,11 +388,12 @@ goal\_\allowbreak{}days & experiment.experiment & Meta de dias: 3, 5 ou 7 & SAUD
 Experiments \\
 \addlinespace[3pt]
 hmac /\allowbreak{} hmac\_\allowbreak{}key\_\allowbreak{}version & identity.contact\_\allowbreak{}lookup & \mbox{HMAC-SHA-256} do
-identificador e versão da chave & IDENT & Participants (cofre) \\
+CPF ou do telefone e versão da chave, único por tenant & IDENT &
+Participants (cofre) \\
 \addlinespace[3pt]
-k\_\allowbreak{}threshold /\allowbreak{} k\_\allowbreak{}applied & campaign.campaign, insights.* & Limiar
-mínimo de respondentes para exibir célula (≥ 5, default 10) & NEG &
-Campaigns /\allowbreak{} Insights \\
+k\_\allowbreak{}applied & insights.* & Limiar de respondentes usado no cálculo, fixo
+em 10 (\caminho{app.k_min()}, \mbox{ADR-0012}). Não há k
+configurável & NEG & Insights \\
 \addlinespace[3pt]
 kek\_\allowbreak{}version /\allowbreak{} wrapped\_\allowbreak{}dek & identity.participant\_\allowbreak{}identity,
 iam.mfa\_\allowbreak{}totp & Versão da chave-mestra e chave de dados cifrada & TEC &
@@ -337,12 +416,17 @@ Integration API \\
 period\_\allowbreak{}type & insights.* & WEEK ou CYCLE (períodos fixos, \mbox{ADR-0009}) &
 NEG & Insights \\
 \addlinespace[3pt]
-phone\_\allowbreak{}ct & identity.participant\_\allowbreak{}identity & Telefone cifrado
-(\mbox{AES-256}-GCM) & IDENT & Participants (cofre) \\
+preferred\_\allowbreak{}contact\_\allowbreak{}periods & participant.participant & Horário
+preferido para mensagens (T0 Q06), com "Indiferente" exclusivo & PESS &
+Participants \\
 \addlinespace[3pt]
-purpose\_\allowbreak{}code & privacy.* & Finalidade (exemplos propostos:
-PROGRAM\_\allowbreak{}PARTICIPATION, HEALTH\_\allowbreak{}DATA, WHATSAPP\_\allowbreak{}CONTACT) & NEG & Privacy
-\& Consent \\
+profile\_\allowbreak{}field /\allowbreak{} storage\_\allowbreak{}target & assessment.item & Destino da
+resposta: ANSWER (saúde), PARTICIPANT\_\allowbreak{}PROFILE (contexto) ou
+IDENTITY\_\allowbreak{}VAULT (CPF e telefone) & NEG & Assessments \\
+\addlinespace[3pt]
+purpose\_\allowbreak{}code & privacy.* & Aceite ou finalidade: TERMS, VOLUNTARINESS,
+WHATSAPP\_\allowbreak{}CONTACT (quarto aceite pendente em \mbox{CONF-22}) & NEG & Privacy \&
+Consent \\
 \addlinespace[3pt]
 reason\_\allowbreak{}text & content.personalization\_\allowbreak{}rule & Explicação exibida ao
 participante & NEG & Content \\
@@ -364,8 +448,18 @@ sleep\_\allowbreak{}window\_\allowbreak{}start /\allowbreak{} \_\allowbreak{}end
 de sono (horário local, cruza meia-noite se início \textgreater{} fim) &
 PESS & Participants \\
 \addlinespace[3pt]
-suppression & insights.aggregate\_\allowbreak{}indicator & NONE, PRIMARY (\textless{}
-k), COMPLEMENTARY (evita dedução) & NEG & Insights \\
+result /\allowbreak{} reason\_\allowbreak{}code & audit.access\_\allowbreak{}event & ALLOWED ou BLOCKED, com
+motivo (ex.: \caminho{commitment_required},
+\caminho{aggregate_scope_blocked}) & PESS & Audit \&
+Observability \\
+\addlinespace[3pt]
+suppression /\allowbreak{} suppression\_\allowbreak{}reason & insights.aggregate\_\allowbreak{}indicator &
+NONE, PRIMARY (\textless{} 10), COMPLEMENTARY (evita dedução), com o
+motivo registrado na própria célula & NEG & Insights \\
+\addlinespace[3pt]
+token\_\allowbreak{}sha256 & org.registration\_\allowbreak{}invite, campaign.invite,
+campaign.form\_\allowbreak{}link, sessões & Hash do token do link. O token nunca é
+gravado & TEC & Organizations /\allowbreak{} Campaigns \\
 \addlinespace[3pt]
 tenant\_\allowbreak{}id & todas as tabelas de tenant & Empresa dona do dado (=
 org.company.id), base do RLS & TEC & todos \\
@@ -383,7 +477,12 @@ trigger\_\allowbreak{}definition & safety.rule & Condição estruturada (conceit
 opções, escores) que dispara o alerta & NEG & Safety \& Referrals \\
 \addlinespace[3pt]
 value\_\allowbreak{}* & *.answer & Valor tipado da resposta, nulo quando estado ≠
-ANSWERED & SAUDE & Assessments /\allowbreak{} Check-ins \\
+ANSWERED. Em Q07 e Q08, \caminho{value_time} é o
+horário de dormir e \caminho{value_time_end} o de
+acordar & SAUDE & Assessments /\allowbreak{} Check-ins \\
+\addlinespace[3pt]
+work\_\allowbreak{}shifts & participant.participant & Turno habitual (T0 Q05), lista
+sujeita a \mbox{CONF-29} & PESS & Participants \\
 \end{longtable}
 }
 

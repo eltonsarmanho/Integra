@@ -108,6 +108,20 @@ Legenda da coluna "Achado": ID resolvido em
 \caminho{SQL_DER_REVIEW.md} ou CONF/OQ relacionada.
 "---" = conversão mecânica.
 
+Nota da versão 0.2.0: as seções 2 a 5 descrevem o mapeamento feito na
+0.1.0 a partir do MySQL. Quando o destino mudou com o PRD 2.3, vale
+\caminho{POSTGRESQL_DESIGN.md} 0.2.0 e a §6. As
+mudanças que afetam este trecho são:
+\caminho{k_threshold} removido (limiar fixo 10),
+\caminho{display_name_ct} e
+\caminho{email_ct} removidos do cofre (o nome não é
+coletado), \caminho{campaign.invitation} substituída por
+\caminho{campaign.invite} e
+\caminho{resolve_invitation} substituída por
+\caminho{resolve_invite},
+\caminho{resolve_form_link} e
+\caminho{resolve_link_session}.
+
 \Needspace{8\baselineskip}
 \subsection{\texorpdfstring{\texttt{empresa} (l. 14--41) →
 \texttt{org.\allowbreak{}company} (+ \texttt{org.\allowbreak{}pilot\_\allowbreak{}context},
@@ -1315,4 +1329,348 @@ bloqueada) \\
 \mbox{SQL-B05} & §1 (verify\_\allowbreak{}schema) \\
 \end{longtable}
 }
+
+\section{Rascunho PostgreSQL V2 →
+modelo-alvo}\label{md-6-rascunho-postgresql-v2--modelo-alvo}
+
+Origem:
+\caminho{Doc/Rascunho/V2/codigo-gerado_postgree.sql}
+(700 linhas, 31 tabelas, linhas citadas como l. N). O arquivo continua
+sendo \textbf{rascunho auditado} e não é editado: as correções ficam no
+modelo-alvo de \caminho{POSTGRESQL_DESIGN.md} 0.2.0.
+Achados SQL2-xx:
+\caminho{docs/audit/V2_DELTA_REVIEW.md} §4.
+
+\Needspace{8\baselineskip}
+\subsection{Tabela a tabela}\label{md-61-tabela-a-tabela}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0270}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1556}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3461}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4713}}@{}}
+\toprule\noalign{}
+\bfseries \# &\bfseries Tabela V2 (l.) &\bfseries Destino no modelo-alvo &\bfseries Principais ajustes \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \caminho{empresa} (4) &
+\caminho{org.company} +
+\caminho{org.pilot_context} + lookups & Enums viram
+lookup ou CHECK (SQL2-01). Setor e porte NOT NULL.
+\caminho{duracao_dias} sai da empresa e vira
+\caminho{org.pilot_context.planned_duration_*} e
+\caminho{campaign.campaign.duration_days} (SQL2-21).
+Endereço estruturado. \caminho{registration_invite_id}
+e estado \caminho{PENDING_REVIEW} \\
+\addlinespace[3pt]
+2 & \caminho{logo_empresa} (31) &
+\caminho{org.company_logo} & Sem cascata. Hash em
+\caminho{bytea}. Origem do envio (convite de cadastro ou
+usuário) \\
+\addlinespace[3pt]
+3 & \caminho{setor_empresa} (51) &
+\caminho{org.department} &
+\caminho{headcount > 0} sem default e soma igual ao
+total por constraint trigger diferido (SQL2-18). Sem cascata \\
+\addlinespace[3pt]
+4 & \caminho{contato_empresa} (65) &
+\caminho{org.company_contact} & Responsável com cargo e
+telefone obrigatórios. DPO obrigatório no envio \\
+\addlinespace[3pt]
+5 & \caminho{aceite_lgpd} (84) &
+\caminho{org.contract_acceptance} +
+\caminho{org.contract_term_version} +
+\caminho{org.commitment_signature_event} & Três
+aceites contratuais append-only com versão imutável. Termo de
+Compromisso com estados (SQL2-07). Sem IP e user-agent (\mbox{OQ-LGPD-06}) \\
+\addlinespace[3pt]
+6 & \caminho{config_piloto} (99) &
+\caminho{org.pilot_context} & Sim/\allowbreak{}Não sem default. Data
+de início e duração esperada obrigatórias \\
+\addlinespace[3pt]
+7 & \caminho{config_piloto_canal} (115) &
+\caminho{org.pilot_channel} +
+\caminho{org.communication_channel} & Enum vira lookup.
+Sem cascata \\
+\addlinespace[3pt]
+8 & \caminho{ciclo_piloto} (126) &
+\caminho{campaign.campaign} &
+\caminho{theme_code}, data prevista, duração de 1 a 90
+dias sem default (SQL2-21), \caminho{compliance_status}
+e gate de ativação (\mbox{ADR-0012}). Sem cascata \\
+\addlinespace[3pt]
+9 & \caminho{colaborador} (147) &
+\caminho{participant.participant} +
+\caminho{identity.participant_identity} +
+\caminho{identity.contact_lookup} +
+\caminho{integration.participant_ref} &
+\caminho{cpf_hash} e telefone em claro saem da tabela
+operacional e vão para o cofre, com HMAC versionado único por tenant
+(SQL2-02, SQL2-03). Setor obrigatório e fuso (SQL2-09, SQL2-20) \\
+\addlinespace[3pt]
+10 & \caminho{colaborador_horario_pref} (165) &
+\caminho{participant.participant.preferred_contact_periods}
++ \caminho{participant.contact_window} & "Indiferente"
+exclusivo (\mbox{CONF-30}). Sem cascata \\
+\addlinespace[3pt]
+11 & \caminho{identificacao_pii} (173) &
+\caminho{identity.participant_identity} & Sem
+\caminho{nome_exibicao} e sem e-mail (PRD 2.3). DEK e
+versão da KEK. Schema próprio com papel exclusivo. Sem cascata
+(SQL2-04) \\
+\addlinespace[3pt]
+12 & \caminho{consentimento} (186) &
+\caminho{privacy.consent_event} +
+\caminho{privacy.notice_version} +
+\caminho{privacy.notice_step} +
+\caminho{privacy.consent_step_view} +
+\caminho{privacy.consent_receipt} & Log append-only por
+finalidade, sem \caminho{revogado_em} mutável, com
+etapas e comprovante (SQL2-05) \\
+\addlinespace[3pt]
+13 & \caminho{colaborador_ciclo} (204) &
+\caminho{campaign.enrollment} & FK composta de setor,
+NOT NULL e RESTRICT no lugar de \caminho{SET NULL}
+(SQL2-09). Vínculo com o convite \\
+\addlinespace[3pt]
+14 & \caminho{pergunta} (230) &
+\caminho{assessment.instrument} +
+\caminho{instrument_version} +
+\caminho{module} + \caminho{item} +
+\caminho{display_rule} +
+\caminho{scoring_rule} & Versão imutável, licença,
+responsável científico e regra de pontuação (SQL2-12).
+\caminho{storage_target} separa saúde, contexto e
+identificação \\
+\addlinespace[3pt]
+15 & \caminho{opcao_resposta} (258) &
+\caminho{assessment.item_option} & Código estável.
+\caminho{exclusive} imposto por constraint trigger
+(SQL2-19). \caminho{requires_text} para "Outros" \\
+\addlinespace[3pt]
+16 & \caminho{avaliacao} (276) &
+\caminho{assessment.assessment} +
+\caminho{assessment.assessment_session} +
+\caminho{assessment_part} +
+\caminho{module_progress} +
+\caminho{score} & Sessão com módulo atual e
+\caminho{expires_at} de 3 dias (SQL2-17).
+\caminho{epworth_total} vira
+\caminho{assessment.score} derivado dos 8 itens
+(SQL2-13) \\
+\addlinespace[3pt]
+17 & \caminho{resposta} (303) &
+\caminho{assessment.answer} &
+\caminho{answer_state} (SQL2-16).
+\caminho{TIME_RANGE} grava o par dormir e acordar
+(SQL2-11) \\
+\addlinespace[3pt]
+18 & \caminho{resposta_opcao} (330) &
+\caminho{assessment.answer_option} & FK composta
+opção--item. \caminho{free_text} limitado para
+"Outros" \\
+\addlinespace[3pt]
+19 & \caminho{item_checkin} (346) &
+\caminho{checkin.catalog_version} +
+\caminho{checkin.item} +
+\caminho{checkin.display_rule} & Catálogo versionado e
+imutável. \caminho{nivel_escada} e
+\caminho{dimensao} aguardam o catálogo científico
+(\mbox{OQ-SCI-06}) \\
+\addlinespace[3pt]
+20 & \caminho{opcao_checkin} (373) &
+\caminho{checkin.item_option} & Código estável \\
+\addlinespace[3pt]
+21 & \caminho{checkin} (386) &
+\caminho{checkin.checkin} & Vínculo com a matrícula por
+FK composta e \caminho{timezone_snapshot} (SQL2-20).
+Campos de motor de engajamento
+(\caminho{nivel_atencao},
+\caminho{sondas_disparadas}, contadores de dias) ficam
+fora do MVP até o catálogo de check-ins (\mbox{OQ-SCI-06}, \mbox{CONF-32}) \\
+\addlinespace[3pt]
+22 & \caminho{resposta_checkin} (425) &
+\caminho{checkin.answer} +
+\caminho{checkin.answer_option} &
+\caminho{pulado} vira
+\caminho{answer_state} (SQL2-16) \\
+\addlinespace[3pt]
+23 & \caminho{alerta_seguranca} (461) &
+\caminho{safety.safety_event} +
+\caminho{safety.rule} +
+\caminho{safety.referral} & Tenant e FKs compostas, sem
+cascata, encaminhamento com estado (SQL2-14). Schema com papel
+exclusivo \\
+\addlinespace[3pt]
+24 & \caminho{microconteudo} (488) &
+\caminho{content.content_item} +
+\caminho{content.content_version} +
+\caminho{content.theme} & Versão com evidência,
+responsável científico e aprovação \\
+\addlinespace[3pt]
+25 & \caminho{video_mia} (503) & \textbf{fora do MVP} &
+Não previsto no PRD 2.3 (\mbox{CONF-32}, \mbox{OQ-PROD-10}) \\
+\addlinespace[3pt]
+26 & \caminho{conteudo_enviado} (525) &
+\caminho{content.delivery} & Referência a
+\caminho{video_mia} removida.
+\caminho{omitido} e
+\caminho{motivo_omissao} aguardam \mbox{CONF-32} \\
+\addlinespace[3pt]
+27 & \caminho{experimento} (549) &
+\caminho{experiment.experiment} +
+\caminho{experiment.daily_log} +
+\caminho{experiment.template} & Estrutura do PRD US5.1 e
+US5.2. Métricas antes e durante (\caminho{media_antes},
+\caminho{delta_metrica}) não são gravadas: são
+derivadas dos check-ins quando o catálogo existir \\
+\addlinespace[3pt]
+28 & \caminho{silencio} (593) & \textbf{fora do MVP} &
+\mbox{CONF-32}, \mbox{OQ-PROD-10} \\
+\addlinespace[3pt]
+29 & \caminho{feedback_qualitativo} (622) &
+\textbf{fora do MVP} & \mbox{CONF-32}, \mbox{OQ-PROD-10}. Texto gerado não é
+armazenado \\
+\addlinespace[3pt]
+30 & \caminho{feedback_snapshot} (658) & \textbf{fora
+do MVP} & \mbox{CONF-32}, \mbox{OQ-PROD-10} \\
+\addlinespace[3pt]
+31 & \caminho{indicador_agregado} (680) &
+\caminho{insights.aggregate_indicator} +
+\caminho{insights.computation_run} +
+\caminho{insights.indicator_definition} & FKs compostas
+com o tenant (SQL2-15). Célula abaixo de 10 gravada como suprimida e
+registrada, em vez de rejeitada pelo CHECK (SQL2-10). Supressão
+complementar no job \\
+\end{longtable}
+}
+
+Tabelas do modelo-alvo sem origem no V2:
+\caminho{iam.*},
+\caminho{org.registration_invite},
+\caminho{org.registration_session},
+\caminho{org.registration_draft},
+\caminho{campaign.campaign_instrument},
+\caminho{campaign.invite},
+\caminho{campaign.form_link},
+\caminho{campaign.link_session},
+\caminho{participant.preference},
+\caminho{participant.reminder_setting},
+\caminho{participant.status_history},
+\caminho{privacy.purpose},
+\caminho{privacy.notice},
+\caminho{privacy.notice_version_purpose},
+\caminho{privacy.data_subject_request},
+\caminho{content.personalization_rule},
+\caminho{safety.care_access_grant},
+\caminho{integration.*} (inclui
+\caminho{ai_interaction}),
+\caminho{audit.audit_event},
+\caminho{audit.access_event} e
+\caminho{audit.analytics_event} (SQL2-08).
+
+\Needspace{8\baselineskip}
+\subsection{Onde cada achado SQL2 é
+corrigido}\label{md-62-onde-cada-achado-sql2-uxe9-corrigido}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0628}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5209}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4163}}@{}}
+\toprule\noalign{}
+\bfseries Achado &\bfseries Correção no modelo-alvo &\bfseries Referência \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+SQL2-01 & Nenhum \caminho{ENUM} nativo: CHECK para
+estados e lookup para listas editáveis & \mbox{TDD-001} §5.7 \\
+\addlinespace[3pt]
+SQL2-02 & \mbox{HMAC-SHA-256} com chave versionada fora do banco, unicidade por
+tenant & \caminho{identity.contact_lookup}, \mbox{ADR-0006} \\
+\addlinespace[3pt]
+SQL2-03 & Telefone só cifrado no cofre, localizado por HMAC &
+\caminho{identity.participant_identity},
+\caminho{identity.contact_lookup} \\
+\addlinespace[3pt]
+SQL2-04 & Cofre em schema próprio, sem nome, com versão de KEK e sem
+cascata & \caminho{identity.participant_identity},
+\mbox{TDD-001} §5.12 \\
+\addlinespace[3pt]
+SQL2-05 & Consentimento append-only com versão imutável, etapas,
+comprovante e reconsentimento por evento novo &
+\caminho{privacy.*}, \mbox{ADR-0010} \\
+\addlinespace[3pt]
+SQL2-06 & 14 schemas por módulo, RLS \caminho{ENABLE} +
+\caminho{FORCE}, papéis dedicados & \mbox{TDD-001} §5.2 a
+§5.4 \\
+\addlinespace[3pt]
+SQL2-07 & Termo de Compromisso versionado com eventos SIGNED, DECLINED,
+SUSPENDED, RESCINDED e gate de ativação &
+\caminho{org.commitment_signature_event},
+\caminho{campaign.campaign}, \mbox{ADR-0012} \\
+\addlinespace[3pt]
+SQL2-08 & Evento de acesso, auditoria, interação IA e eventos de
+analytics & \caminho{audit.access_event},
+\caminho{audit.audit_event},
+\caminho{integration.ai_interaction},
+\caminho{audit.analytics_event} \\
+\addlinespace[3pt]
+SQL2-09 & Setor obrigatório com FK composta e RESTRICT &
+\caminho{participant.participant},
+\caminho{campaign.enrollment},
+\caminho{campaign.invite} \\
+\addlinespace[3pt]
+SQL2-10 & Supressão gravada na célula, com motivo, e bloqueio auditado
+do recorte & \caminho{insights.aggregate_indicator},
+\caminho{audit.access_event} \\
+\addlinespace[3pt]
+SQL2-11 & \caminho{TIME_RANGE} com
+\caminho{value_time} e
+\caminho{value_time_end} &
+\caminho{assessment.answer} \\
+\addlinespace[3pt]
+SQL2-12 & Versão, licença, responsável científico, regra de pontuação e
+imutabilidade & \caminho{assessment.instrument*},
+\caminho{assessment.scoring_rule} \\
+\addlinespace[3pt]
+SQL2-13 & Escore derivado no caso de uso, só com os 8 itens válidos &
+\caminho{assessment.score},
+\caminho{assessment.scoring_rule} \\
+\addlinespace[3pt]
+SQL2-14 & Tenant, FKs compostas, sem cascata e encaminhamento com estado
+& \caminho{safety.safety_event},
+\caminho{safety.referral} \\
+\addlinespace[3pt]
+SQL2-15 & FKs \caminho{(x_id, tenant_id)} em indicador
+e execução & \caminho{insights.*} \\
+\addlinespace[3pt]
+SQL2-16 & \caminho{answer_state} em avaliação e
+check-in & \caminho{assessment.answer},
+\caminho{checkin.answer} \\
+\addlinespace[3pt]
+SQL2-17 & Sessão de preenchimento com módulo atual e expiração. Rascunho
+do cadastro no servidor &
+\caminho{assessment.assessment_session},
+\caminho{org.registration_draft} \\
+\addlinespace[3pt]
+SQL2-18 & \caminho{headcount > 0} e soma igual ao total
+por constraint trigger diferido &
+\caminho{org.department},
+\caminho{org.company} \\
+\addlinespace[3pt]
+SQL2-19 & Constraint trigger de exclusividade &
+\caminho{assessment.answer_option},
+\caminho{participant.participant} (Q06) \\
+\addlinespace[3pt]
+SQL2-20 & Fuso do participante e check-in ligado à matrícula &
+\caminho{participant.participant.timezone},
+\caminho{checkin.checkin} \\
+\addlinespace[3pt]
+SQL2-21 & Duração limitada, sem default, tema e estado de conformidade &
+\caminho{campaign.campaign} \\
+\end{longtable}
+}
+
+Cascatas: as 35 \caminho{ON DELETE CASCADE} do V2 são
+todas removidas. A única cascata do modelo-alvo continua sendo
+\caminho{iam.session} (efêmera), e o verificador
+pós-migration falha com qualquer outra (TDD-001 §17.3).
 

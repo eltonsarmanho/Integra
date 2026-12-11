@@ -3,71 +3,122 @@
 Alembic}\label{md-171-ordem-das-revisuxf5es-alembic}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0754}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.7711}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1535}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0754}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.7818}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1428}}@{}}
 \toprule\noalign{}
 \bfseries Rev. &\bfseries Conteúdo &\bfseries Pré-requisito \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-0001 & schemas, \caminho{app.*} (funções, domínio
-\caminho{iana_tz}, collation
+0001 & schemas, \caminho{app.*} (funções,
+\caminho{k_min()}, domínios
+\caminho{iana_tz}, \caminho{e164},
+\caminho{sha256}, collation
 \caminho{ci_ai}), \caminho{REVOKE} em
 \caminho{public}, default privileges & papéis existentes
 (bootstrap) \\
 \addlinespace[3pt]
 0002 & \caminho{iam.*} & 0001 \\
 \addlinespace[3pt]
-0003 & \caminho{org.*} + lookups & 0002
-(\caminho{accepted_by_user_id}) \\
+0003 & \caminho{org} de plataforma: lookups,
+\caminho{contract_term_version},
+\caminho{registration_invite},
+\caminho{registration_session},
+\caminho{registration_draft} & 0002 \\
 \addlinespace[3pt]
-0004 & catálogos globais:
-\caminho{privacy.purpose/notice/notice_version/_purpose},
-\caminho{assessment.instrument…display_rule},
+0004 & \caminho{org} do tenant:
+\caminho{company} (com constraint trigger da soma de
+setores), \caminho{company_logo},
+\caminho{department},
+\caminho{company_contact},
+\caminho{pilot_context},
+\caminho{pilot_channel},
+\caminho{contract_acceptance} & 0003 \\
+\addlinespace[3pt]
+0005 & catálogos globais:
+\caminho{privacy.purpose/notice/notice_version/notice_step/notice_version_purpose},
+\caminho{assessment.instrument…display_rule} +
+\caminho{scoring_rule},
 \caminho{checkin.catalog_version…display_rule},
 \caminho{content.theme/content_item/content_version/personalization_rule},
 \caminho{experiment.template},
 \caminho{safety.rule},
 \caminho{insights.indicator_definition} & 0002 \\
 \addlinespace[3pt]
-0005 & \caminho{participant.*},
+0006 & \caminho{campaign.campaign} (sem
+\caminho{k_threshold}, com
+\caminho{compliance_status} e trigger de ativação),
+\caminho{campaign.campaign_instrument},
+\caminho{org.commitment_signature_event}, view
+\caminho{org.v_commitment_current} & 0004, 0005 \\
+\addlinespace[3pt]
+0007 & \caminho{campaign.invite},
+\caminho{campaign.link_session} (FKs para participante
+e \caminho{form_link} adiadas),
+\caminho{resolve_invite()},
+\caminho{resolve_link_session()} & 0006 \\
+\addlinespace[3pt]
+0008 & \caminho{participant.*},
 \caminho{identity.*},
-\caminho{integration.participant_ref}, funções de
-resolução & 0003 \\
+\caminho{integration.participant_ref},
+\caminho{resolve_contact()},
+\caminho{match_cpf()},
+\caminho{resolve_participant_ref()}, FKs adiadas
+\caminho{invite.participant_id} e
+\caminho{link_session.participant_id} & 0007 \\
 \addlinespace[3pt]
-0006 & \caminho{campaign.*} & 0003, 0004, 0005 \\
+0009 & \caminho{campaign.enrollment},
+\caminho{campaign.form_link},
+\caminho{resolve_form_link()}, FK adiada
+\caminho{link_session.form_link_id} & 0008 \\
 \addlinespace[3pt]
-0007 & \caminho{privacy.consent_event},
+0010 & \caminho{privacy.consent_step_view},
+\caminho{privacy.consent_receipt},
+\caminho{privacy.consent_event},
 \caminho{privacy.data_subject_request}, view
-\caminho{v_consent_current} & 0005 \\
+\caminho{v_consent_current} & 0007, 0008, 0005 \\
 \addlinespace[3pt]
-0008 & \caminho{assessment.assessment…score} & 0006 \\
+0011 & \caminho{assessment.assessment},
+\caminho{assessment_session},
+\caminho{assessment_part},
+\caminho{module_progress},
+\caminho{answer},
+\caminho{answer_option},
+\caminho{score} & 0009 \\
 \addlinespace[3pt]
-0009 & \caminho{checkin.checkin},
+0012 & \caminho{checkin.checkin},
 \caminho{checkin.answer},
-\caminho{checkin.answer_option} & 0006 \\
+\caminho{checkin.answer_option} & 0009 \\
 \addlinespace[3pt]
-0010 & \caminho{content.delivery},
+0013 & \caminho{content.delivery},
 \caminho{experiment.experiment},
-\caminho{experiment.daily_log} & 0006 \\
+\caminho{experiment.daily_log} & 0009 \\
 \addlinespace[3pt]
-0011 & \caminho{safety.safety_event},
+0014 & \caminho{safety.safety_event},
 \caminho{safety.referral},
-\caminho{safety.care_access_grant} & 0008, 0009 \\
+\caminho{safety.care_access_grant} & 0011, 0012 \\
 \addlinespace[3pt]
-0012 & \caminho{insights.computation_run},
+0015 & \caminho{insights.computation_run},
 \caminho{insights.aggregate_indicator}, view
 \caminho{v_company_indicator} & 0006 \\
 \addlinespace[3pt]
-0013 & \caminho{integration.idempotency_key},
+0016 & \caminho{integration.idempotency_key},
 \caminho{outbox_event},
 \caminho{consumer_cursor},
-\caminho{ai_interaction} & 0005 \\
+\caminho{ai_interaction} & 0008 \\
 \addlinespace[3pt]
-0014 & \caminho{audit.audit_event},
-\caminho{audit.analytics_event} & 0001 \\
+0017 & \caminho{audit.audit_event},
+\caminho{audit.access_event},
+\caminho{audit.analytics_event} & 0009 \\
 \end{longtable}
 }
+
+Os ciclos de referência (convite ↔ participante e sessão web ↔ link de
+formulário) são resolvidos com FKs criadas por
+\caminho{ALTER TABLE … ADD CONSTRAINT} na revisão do
+alvo. Nenhuma tabela fica sem RLS entre revisões. Como não há banco em
+produção, as revisões 0001 a 0017 substituem a numeração da 0.1.0 sem
+migração de dados.
 
 Regras: cada revisão cria tabela \textbf{já} com RLS, políticas, grants
 e triggers (nunca tabela sem RLS em revisão intermediária), com uma
@@ -80,7 +131,7 @@ naming convention do SQLAlchemy.
 \section{Seeds idempotentes}\label{md-172-seeds-idempotentes}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3758}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2818}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3425}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3447}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3330}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3223}}@{}}
 \toprule\noalign{}
 \bfseries Seed &\bfseries Quando &\bfseries Mecanismo \\
 \midrule\noalign{}
@@ -89,15 +140,32 @@ naming convention do SQLAlchemy.
 \endlastfoot
 Lookups técnicos (\caminho{iam.role},
 \caminho{org.company_size},
-\caminho{org.activity_sector},
-\caminho{org.communication_channel}) & migration de
-dados na revisão do módulo &
+\caminho{org.activity_sector} com os 10 setores do PRD
+§6.2, \caminho{org.communication_channel}) & migration
+de dados na revisão do módulo &
 \caminho{INSERT … ON CONFLICT (code) DO UPDATE} só de
 \caminho{label/ordinal/active} \\
 \addlinespace[3pt]
-\caminho{privacy.purpose} & após \mbox{OQ-LGPD-02} & idem, com
-códigos propostos marcados \caminho{active=false} até
-aprovação \\
+\caminho{privacy.purpose}
+(\caminho{TERMS},
+\caminho{VOLUNTARINESS},
+\caminho{WHATSAPP_CONTACT}) & após validação jurídica
+das bases legais (D8 da revisão V2) & idem, com
+\caminho{active=false} até aprovação. O quarto aceite só
+após \mbox{CONF-22} \\
+\addlinespace[3pt]
+Termo de Consentimento (8 etapas) e Termo de Compromisso (8 cláusulas) &
+após aprovação de Produto e Jurídico (\mbox{CONF-22}, \mbox{OQ-PROD-08}, \mbox{OQ-LGPD-18}) &
+versão \caminho{DRAFT} com
+\caminho{body_sha256} e
+\caminho{parameters} →\allowbreak{} publicação. Mesmo hash = no-op \\
+\addlinespace[3pt]
+Catálogo T0 v9 (\caminho{SCAN_T0} 9.0 e
+\caminho{ESS} 1.0,
+\caminho{POSTGRESQL_DESIGN.md} §18) & \textbf{somente
+após aprovação científica} e decisão de \mbox{CONF-24}, \mbox{CONF-26}, \mbox{CONF-29} e
+\mbox{CONF-33}. A ESS também depende da licença (\mbox{OQ-SCI-01}) & como os demais
+catálogos científicos. Itens pendentes não entram na versão publicada \\
 \addlinespace[3pt]
 Catálogos científicos (Scan, ESS, check-ins, conteúdos, regras de
 safety, indicadores) & \textbf{somente após aprovação científica}
@@ -135,9 +203,15 @@ fora da matriz (UPDATE/DELETE em append-only, qualquer grant de
 (8) tabelas append-only sem trigger
 \caminho{forbid_mutation}, (9) função
 \caminho{SECURITY DEFINER} sem
-\caminho{search_path} fixo ou (10) objeto no schema
-\caminho{public}. Substitui o bloco SELECT do DDL MySQL
-(SQL-B05). Executado no CI, após cada deploy e após cada restore.
+\caminho{search_path} fixo, (10) objeto no schema
+\caminho{public}, (11) tipo
+\caminho{ENUM} criado em qualquer schema (SQL2-01), (12)
+campanha cujo \caminho{compliance_status} diverge de
+\caminho{org.v_commitment_current} ou (13) linha de
+\caminho{insights.*} com
+\caminho{k_applied <> 10}. Substitui o bloco SELECT do
+DDL MySQL (SQL-B05). Executado no CI, após cada deploy e após cada
+restore.
 
 \section{Backup e restore}\label{md-174-backup-e-restore}
 

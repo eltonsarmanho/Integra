@@ -1,30 +1,35 @@
-% Redesenho em TikZ do bloco Mermaid de docs/privacy/DATA_INVENTORY.md §8. mermaid-sha: 2b3a3745121a
+% Redesenho em TikZ do bloco Mermaid de docs/privacy/DATA_INVENTORY.md §8. mermaid-sha: 8b22f4b28a0b
 \begin{figure}[H]\centering
 \begin{adjustbox}{max width=\linewidth,max totalheight=0.78\textheight}
 \begin{tikzpicture}
-\node[externo] (emp)    at (0,0)      {Empresa:\\lista de telefones};
-\node[interno] (adm)    at (5,0)      {Admin};
-\node[restrito](vault)  at (9.8,0)    {identity:\\cifrado + HMAC};
-\node[interno] (col)    at (0,-2.4)   {Colaborador};
-\node[externo] (wa)     at (5,-2.4)   {WhatsApp / Meta};
-\node[externo] (bot)    at (9.8,-2.4) {Bot (2º dev)};
-\node[sistema] (api)    at (16,-2.4)  {API};
-\node[externo] (bk)     at (21.2,-2.4){Destino externo};
-\node[interno] (priv)   at (9.8,-4.9) {privacy:\\consent\_event};
-\node[interno] (health) at (16,-4.9)  {assessment / checkin /\\experiment:\\pseudonimizados};
-\node[restrito](saf)    at (21.2,-4.9){safety};
-\node[interno] (job)    at (16,-7.4)  {Job de agregados};
-\node[interno] (pub)    at (11,-7.4)  {insights.published};
-\node[interno] (empv)   at (6,-7.4)   {Painel Empresa};
-\node[interno] (assist) at (21.2,-7.4){Profissional\\assistencial\\(com grant)};
-\draw[seta] (emp) -- node[rotulo,above]{canal seguro} (adm);
-\draw[seta] (adm) -- (vault);
+\node[interno] (adm)    at (0,0)      {Admin INTEGRA};
+\node[externo] (emp)    at (5,0)      {Empresa:\\distribui convites};
+\node[interno] (col)    at (10,0)     {Colaborador};
+\node[sistema] (web)    at (15,0)     {Formulários web};
+\node[externo] (wa)     at (10,-2.6)  {WhatsApp / Meta};
+\node[externo] (bot)    at (5,-2.6)   {Bot (2º dev)};
+\node[sistema] (api)    at (15,-2.6)  {API};
+\node[externo] (bk)     at (20.5,-2.6){Destino externo};
+\node[restrito](vault)  at (20.5,0)   {identity: CPF e\\telefone cifrados\\+ HMAC};
+\node[interno] (priv)   at (20.5,-5.2){privacy:\\consent\_event\\e comprovante};
+\node[interno] (health) at (15,-5.2)  {assessment / checkin /\\experiment:\\pseudonimizados};
+\node[restrito](saf)    at (10,-5.2)  {safety};
+\node[interno] (ori)    at (5,-5.2)   {Orientação aprovada\\ao participante};
+\node[interno] (job)    at (15,-7.8)  {Job de agregados\\n $\geq$ 10};
+\node[interno] (pub)    at (10,-7.8)  {insights.published};
+\node[interno] (empv)   at (5,-7.8)   {Painel Empresa\\(compromisso vigente)};
+\draw[seta] (adm) -- node[rotulo,above]{convites por setor} (emp);
+\draw[seta] (emp) -- node[rotulo,above]{link individual} (col);
+\draw[seta] (col) -- node[rotulo,above]{Termo, T0, T1} (web);
+\draw[seta] (web) -- (api);
+\draw[seta] (api) -- (vault);
 \draw[seta] (col) -- (wa); \draw[seta] (wa) -- (bot);
-\draw[seta] (bot) -- node[rotulo,above]{participant\_ref +\\respostas estruturadas} (api);
+\draw[seta] (bot.south) |- ++(0,-1) -| node[rotulo,below,pos=0.25]{participant\_ref + check-ins e palavras-chave} (api.south west);
+\draw[seta] (api) -- (priv);
 \draw[retorno] (api) -- node[rotulo,above]{backup age} (bk);
-\draw[seta] (api) -- (priv); \draw[seta] (api) -- (health);
+\draw[seta] (api) -- (health);
+\draw[seta] (health) -- (saf); \draw[seta] (saf) -- (ori);
 \draw[seta] (health) -- (job); \draw[seta] (job) -- (pub); \draw[seta] (pub) -- (empv);
-\draw[seta] (health) -- (saf); \draw[seta] (saf) -- (assist);
 \end{tikzpicture}
 \end{adjustbox}
 \caption{Fluxo resumido dos dados pessoais (vermelho indica acesso restrito e tracejado indica componente externo)}\label{fig:fluxo-dados}

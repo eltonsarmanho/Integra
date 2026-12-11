@@ -6,24 +6,31 @@
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Prazo por categoria, configurado em tabela versionada (não em código
-  espalhado). Qualquer mudança exige PR e aprovação do DPO.
+  Prazo por categoria, configurado em tabela versionada e não em código
+  espalhado. Qualquer mudança exige PR e aprovação do DPO da
+  controladora.
 \item
   Ação explícita por categoria: \textbf{ELIMINAR}, \textbf{ANONIMIZAR}
-  (só após teste de reidentificação) ou \textbf{BLOQUEAR} (indisponível
-  para uso operacional, com acesso auditado e só para defesa/obrigação
-  legal).
+  (só depois de teste de reidentificação) ou \textbf{BLOQUEAR}
+  (indisponível para uso operacional, com acesso auditado e só para
+  defesa ou obrigação legal).
 \item
   Sem \caminho{ON DELETE CASCADE} sobre evidências
-  (consentimento, auditoria, DSR), conforme SQL-A07.
+  (consentimento, comprovante, Termo de Compromisso, eventos de acesso,
+  auditoria, pedidos de titular), conforme SQL-A07 e SQL2.
 \item
-  Eliminação de identidade = apagar linhas do cofre (DEK destruída →
-  crypto-shredding). Dados pseudonimizados restantes perdem o vínculo
-  direto, mas \textbf{não} viram anônimos automaticamente.
+  Eliminação de identidade significa apagar as linhas do cofre (CPF e
+  telefone) e destruir a DEK (crypto-shredding). Os dados
+  pseudonimizados restantes perdem o vínculo direto, mas \textbf{não} se
+  tornam anônimos automaticamente.
 \item
-  Toda execução do sweeper registra contagens por categoria na auditoria
-  (sem conteúdo). O modo dry-run é obrigatório na primeira execução de
-  cada política.
+  Toda execução do sweeper registra na auditoria as contagens por
+  categoria, sem conteúdo. O modo dry-run é obrigatório na primeira
+  execução de cada política.
+\item
+  Depois do ciclo, a controladora recebe apenas séries agregadas (n ≥
+  10) para o PGR. Nenhum dado individual é devolvido ou entregue à
+  empresa no encerramento.
 \end{enumerate}
 
 \Needspace{8\baselineskip}
@@ -31,92 +38,119 @@
 {[}PROPOSTA{]}}\label{md-2-tabela-de-retenuxe7uxe3o-proposta}
 
 Marcos: \textbf{FC} = fim do ciclo do participante (T1 ou data de
-término), \textbf{FT} = fim do tratamento (saída, eliminação ou fim do
-programa) e \textbf{FCT} = fim do contrato com a empresa.
+término, no máximo 12 semanas depois do início), \textbf{FT} = fim do
+tratamento (saída, eliminação ou fim do programa) e \textbf{FCT} = fim
+do contrato com a empresa.
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2067}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2018}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1878}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2224}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1814}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2001}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2007}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1850}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2212}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1929}}@{}}
 \toprule\noalign{}
 \bfseries Categoria &\bfseries Prazo proposto &\bfseries Ação ao fim &\bfseries Justificativa técnica &\bfseries Validar \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Convites não aceitos (telefone cifrado + HMAC) & 30 dias após fechamento
-da janela de adesão & ELIMINAR & Sem relação com o titular & Jurídico \\
+Convites não aceitos (hash do token, setor) & 30 dias após o fim da
+janela de adesão & ELIMINAR & Sem relação com o titular & Produto \\
 \addlinespace[3pt]
-Identidade do participante (telefone, apelido) & FC + 90 dias
-(DSR/\allowbreak{}encerramento) ou imediato em pedido de eliminação & ELIMINAR
-(crypto-shredding) & Contato não necessário após o ciclo & Jurídico \\
+Links de formulário e de cadastro (hash, prazo, estado) & Expiração + 30
+dias & ELIMINAR & Investigação de abuso & --- \\
 \addlinespace[3pt]
-\caminho{participant_ref} (mapeamento) & igual à
-identidade & ELIMINAR & & \\
+Sessões do participante e de cadastro & 30 dias após a expiração &
+ELIMINAR & --- & --- \\
+\addlinespace[3pt]
+Rascunho do T0 ou T1 no servidor & 3 dias
+(\caminho{expires_at}) & ELIMINAR & PRD 2.3 (D14) &
+--- \\
+\addlinespace[3pt]
+Rascunho do cadastro da empresa & 30 dias & ELIMINAR & \mbox{CONF-34},
+\mbox{OQ-PROD-07} & Produto \\
+\addlinespace[3pt]
+CPF (cifrado) e \caminho{cpf_lookup_hmac} & FC + prazo
+do RIPD ou imediato em pedido de eliminação. Proposta: FC + 90 dias &
+ELIMINAR (crypto-shredding) & Necessário para comprovar o aceite e
+atender pedidos durante o ciclo & \textbf{\mbox{OQ-LGPD-19}} (jurídico) \\
+\addlinespace[3pt]
+Telefone (cifrado) e \caminho{phone_lookup_hmac} & FC
++ 90 dias ou imediato em pedido de eliminação & ELIMINAR
+(crypto-shredding) & Contato desnecessário depois do ciclo &
+\mbox{OQ-LGPD-19} \\
+\addlinespace[3pt]
+\caminho{participant_ref} (mapeamento) & Igual ao
+telefone & ELIMINAR & --- & --- \\
 \addlinespace[3pt]
 Lista de supressão (HMAC) & FCT & ELIMINAR & Não reabordar quem recusou
-& \mbox{OQ-LGPD-13} \\
+& \mbox{OQ-LGPD-13}, \mbox{OQ-LGPD-19} \\
 \addlinespace[3pt]
-Respostas Scan/\allowbreak{}Epworth, check-ins, experimentos & FC + 12 meses &
-ANONIMIZAR (agregados por faixa, sem datas exatas) ou ELIMINAR &
-Comparações T0--T1 e relatório do piloto & Jurídico + Científico \\
+Respostas do T0, T1 e Epworth, check-ins, experimentos & FC + 12 meses &
+ANONIMIZAR (agregados por faixa, sem datas exatas) ou ELIMINAR, conforme
+o RIPD & Comparação T0--T1 e relatório do piloto & Jurídico +
+Científico \\
 \addlinespace[3pt]
-Comentários livres & FC + 90 dias & ELIMINAR & Alto risco de
-reidentificação & Jurídico \\
+Q22 "Faço uso de medicações" & Igual às respostas & ELIMINAR (não entra
+em agregados) & \mbox{CONF-31} & DPO \\
+\addlinespace[3pt]
+Texto livre de Q22 e comentários livres de experimento & FC + 90 dias &
+ELIMINAR & Alto risco de reidentificação & Jurídico \\
 \addlinespace[3pt]
 Insights individuais & 90 dias (recalculáveis) & ELIMINAR & Derivados &
 --- \\
 \addlinespace[3pt]
-Eventos de safety e encaminhamentos & 5 anos após o evento & BLOQUEAR
-após FC + 90 dias e ELIMINAR ao fim & Responsabilização por orientação
-dada & Jurídico + Científico (\mbox{OQ-LGPD-12}) \\
+Encaminhamentos e eventos de segurança & 5 anos após o evento & BLOQUEAR
+depois de FC + 90 dias e ELIMINAR ao fim & Responsabilização pela
+orientação dada & Jurídico + Científico (\mbox{OQ-LGPD-12}) \\
 \addlinespace[3pt]
-Grants/\allowbreak{}justificativas assistenciais & 5 anos & ELIMINAR &
-Responsabilização & Jurídico \\
+Eventos de consentimento, etapas visualizadas e comprovantes & FT + 5
+anos & BLOQUEAR depois de FT e ELIMINAR ao fim & Demonstrar o
+consentimento & Jurídico \\
 \addlinespace[3pt]
-Eventos de consentimento & FT + 5 anos & BLOQUEAR após FT e ELIMINAR ao
-fim & Demonstrar consentimento & Jurídico \\
+Assinaturas e estados do Termo de Compromisso & Enquanto houver dados
+sob guarda (cláusula 8) + 5 anos & BLOQUEAR depois de FCT e ELIMINAR ao
+fim & Prova da obrigação contratual e de eventuais sanções & Jurídico \\
 \addlinespace[3pt]
-Pedidos de titular (DSR) & 5 anos após conclusão & ELIMINAR & Demonstrar
+Eventos de acesso (\caminho{audit.access_event}) & 5
+anos & ELIMINAR (por partição) & Auditoria, relatórios ao DPO e
+histórico de acessos ao titular & Jurídico \\
+\addlinespace[3pt]
+Pedidos de titular & 5 anos após a conclusão & ELIMINAR & Demonstrar o
 atendimento & Jurídico \\
 \addlinespace[3pt]
-Indicadores agregados publicados & FCT + 5 anos & ELIMINAR & Contratual
-& \mbox{OQ-LGPD-11} \\
+Séries agregadas para o PGR (n ≥ 10) & FCT + 5 anos. Mantidas depois da
+eliminação dos dados individuais & ELIMINAR ao fim & Obrigação da
+controladora (\mbox{NR-1}) & \mbox{OQ-LGPD-11} \\
 \addlinespace[3pt]
 Eventos de analytics (pseudônimo) & 12 meses & ANONIMIZAR (agregar) &
 Métricas de produto & --- \\
 \addlinespace[3pt]
-Registro de interação IA (sem texto) & 12 meses & ELIMINAR & US8.2 &
---- \\
+Interação IA (sem texto) & 12 meses & ELIMINAR & US8.2 & --- \\
 \addlinespace[3pt]
-Empresa (dados cadastrais), aceites contratuais & FCT + 5 anos &
-ELIMINAR & Contratual & Jurídico \\
+Empresa (cadastro) e aceites contratuais & FCT + 5 anos & ELIMINAR &
+Contratual & Jurídico \\
 \addlinespace[3pt]
-Contatos da empresa (pessoas) & FCT + 2 anos & ELIMINAR & & Jurídico \\
+Contatos da empresa e DPO (pessoas) & FCT + 2 anos & ELIMINAR & --- &
+Jurídico \\
 \addlinespace[3pt]
-Usuários do painel & Desativação + 2 anos (metadados), com credenciais
-eliminadas na desativação & ELIMINAR & & --- \\
+Usuários do painel & Desativação + 2 anos (metadados). Credenciais
+eliminadas na desativação & ELIMINAR & --- & --- \\
 \addlinespace[3pt]
 Trilha de auditoria & 5 anos & ELIMINAR (por partição) &
 Responsabilização & Jurídico \\
 \addlinespace[3pt]
 Log de segurança (inclui IP de admin) & 90 dias & ELIMINAR & Detecção de
-incidentes & Jurídico (registros de acesso a aplicações, com
-aplicabilidade a validar) \\
+incidentes & Jurídico (aplicabilidade a validar) \\
 \addlinespace[3pt]
-Logs de aplicação (sem PII) & 30 dias & ELIMINAR & Diagnóstico & --- \\
+Logs de aplicação e do proxy (sem PII nem tokens) & 30 dias & ELIMINAR &
+Diagnóstico & --- \\
 \addlinespace[3pt]
-Sessões & 30 dias após expiração & ELIMINAR & & --- \\
-\addlinespace[3pt]
-Idempotency keys & 24 h (+7 d purge) & ELIMINAR & \mbox{ADR-0004} & --- \\
-\addlinespace[3pt]
-Outbox & 30 dias após entrega & ELIMINAR & \mbox{ADR-0005} & --- \\
-\addlinespace[3pt]
-Rascunhos (servidor) & 7 dias & ELIMINAR & \mbox{PROT-D-01} substituído &
+Idempotency keys & 24 h (+7 dias para purge) & ELIMINAR & \mbox{ADR-0004} &
 --- \\
 \addlinespace[3pt]
-Backups & 7 diários + 4 semanais + 3 mensais (≈ 90 dias) & Expiração no
-destino & RPO/\allowbreak{}RTO (\mbox{RNF-08}) & Jurídico + TI \\
+Outbox & 30 dias após a entrega & ELIMINAR & \mbox{ADR-0005} & --- \\
 \addlinespace[3pt]
-Ledger de eliminação & backup mais antigo + 30 dias & ELIMINAR &
+Backups & 7 diários + 4 semanais + 3 mensais (cerca de 90 dias) &
+Expiração no destino & RPO e RTO (\mbox{RNF-08}) & Jurídico + TI \\
+\addlinespace[3pt]
+Ledger de eliminação & Backup mais antigo + 30 dias & ELIMINAR &
 Reaplicar eliminações & --- \\
 \end{longtable}
 }
@@ -125,7 +159,7 @@ Reaplicar eliminações & --- \\
 \subsection{Mecanismos}\label{md-3-mecanismos}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1540}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1918}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.6541}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1760}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2362}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5877}}@{}}
 \toprule\noalign{}
 \bfseries Mecanismo &\bfseries Uso &\bfseries Detalhe \\
 \midrule\noalign{}
@@ -133,53 +167,60 @@ Reaplicar eliminações & --- \\
 \bottomrule\noalign{}
 \endlastfoot
 Eliminação & Padrão & \caminho{DELETE} por caso de uso.
-Cofre: destrói DEK + linha. Partições antigas:
-\caminho{DROP PARTITION} por
-\caminho{integra_owner}, auditado \\
+No cofre, destrói a DEK e a linha. Partições antigas:
+\caminho{DROP PARTITION} pelo
+\caminho{integra_owner}, com auditoria \\
 \addlinespace[3pt]
-Bloqueio & Evidências após FT & Flag
-\caminho{blocked_at} + RLS que oculta de
-\caminho{integra_app}. Leitura só por papel de DPO com
+Bloqueio & Evidências depois de FT ou FCT & Flag
+\caminho{blocked_at} e RLS que oculta de
+\caminho{integra_app}. Leitura só pela função DPO, com
 justificativa \\
 \addlinespace[3pt]
-Anonimização & Pesquisa/\allowbreak{}relatório & Remover
-\caminho{participant_id}, generalizar datas
-(semana/\allowbreak{}mês), faixas em vez de valores, k ≥ 10 por combinação de
+Anonimização & Relatório do piloto e séries para o PGR & Remover
+\caminho{participant_id}, generalizar datas (semana ou
+mês), usar faixas em vez de valores, garantir n ≥ 10 por combinação de
 quase-identificadores (setor, turno, faixa etária). Teste de
 reidentificação documentado antes de rotular como anônimo \\
 \addlinespace[3pt]
-Crypto-shredding & Identidade & Possível porque cada participante tem
-DEK própria \\
+Crypto-shredding & Identidade (CPF e telefone) & Possível porque cada
+participante tem DEK própria \\
+\addlinespace[3pt]
+Cifragem em repouso & Volume e backups & \mbox{AES-256} no volume do banco e
+nos backups (D12). Forma de implantação na VM compartilhada em
+\mbox{OQ-INF-07} \\
 \end{longtable}
 }
 
 \Needspace{8\baselineskip}
-\subsection{Revogação e saída (proposta para
-OQ-LGPD-07)}\label{md-4-revogauxe7uxe3o-e-sauxedda-proposta-para-oq-lgpd-07}
+\subsection{Revogação, pausa e saída (proposta para
+OQ-LGPD-07)}\label{md-4-revogauxe7uxe3o-pausa-e-sauxedda-proposta-para-oq-lgpd-07}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2043}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7957}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.1934}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.8066}}@{}}
 \toprule\noalign{}
 \bfseries Momento &\bfseries Efeito proposto \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Imediato (mesma transação) & Gate bloqueia novas coletas/\allowbreak{}leituras,
-lembretes cancelados, evento
-\caminho{participant.withdrawn} \\
+Imediato (mesma transação) & SAIR no WhatsApp ou revogação na web: o
+gate bloqueia novas coletas e leituras, os lembretes são cancelados e o
+evento \caminho{participant.consent_revoked} é
+publicado. O gestor não é notificado (D6) \\
 \addlinespace[3pt]
-Agregados & Participante excluído de períodos \textbf{futuros}. Os
-snapshots já publicados não são recalculados (evita ataque A4), a
+PAUSAR & Estado pausado. Nenhum envio. Os dados são mantidos pelos
+prazos normais \\
+\addlinespace[3pt]
+Agregados & Participante excluído de períodos \textbf{futuros}.
+Snapshots já publicados não são recalculados (evita o ataque A4), a
 validar \\
 \addlinespace[3pt]
-Dados já coletados & Opção A (proposta padrão): eliminar identidade em
-30 dias e respostas em 30 dias, salvo pedido de manter para pesquisa
-(\caminho{research.secondary}). Opção B: bloquear até FC
-+ 12 meses. \textbf{Decisão do jurídico} \\
+Dados já coletados & Opção A (proposta padrão): eliminar identidade e
+respostas em 30 dias. Opção B: bloquear até FC + 12 meses.
+\textbf{Decisão da controladora com o jurídico} \\
 \addlinespace[3pt]
-Evidências & Consentimento, DSR e auditoria mantidos (BLOQUEADOS) pelos
-prazos da tabela \\
+Evidências & Consentimento, comprovante, pedidos de titular e auditoria
+mantidos (BLOQUEADOS) pelos prazos da tabela \\
 \addlinespace[3pt]
 Lista de supressão & HMAC mantido para não reabordar (\mbox{OQ-LGPD-13}) \\
 \end{longtable}
@@ -191,18 +232,19 @@ Lista de supressão & HMAC mantido para não reabordar (\mbox{OQ-LGPD-13}) \\
 \begin{itemize}
 \tightlist
 \item
-  Dados eliminados permanecem em backups até a expiração (≤ ≈ 90 dias),
-  e isso deve constar no aviso ao titular {[}a validar{]}.
+  Dados eliminados permanecem em backups até a expiração (no máximo
+  cerca de 90 dias), e isso deve constar do aviso ao titular {[}a
+  validar{]}.
 \item
   Backups não são editados. Ao \textbf{restaurar}, o procedimento
   reaplica \caminho{privacy.erasure_ledger} antes de
   liberar o banco ao tráfego (passo obrigatório do runbook).
 \item
-  Chave de restore separada da chave de cifragem do cofre. Um backup sem
-  KEK não expõe identidade.
+  A chave de restore é separada da chave de cifragem do cofre. Um backup
+  sem a KEK não expõe identidade.
 \item
-  Teste de restore mensal em ambiente isolado com destruição do ambiente
-  ao final.
+  Teste de restore mensal em ambiente isolado, com destruição do
+  ambiente ao final.
 \end{itemize}
 
 \Needspace{8\baselineskip}
@@ -210,27 +252,29 @@ Lista de supressão & HMAC mantido para não reabordar (\mbox{OQ-LGPD-13}) \\
 jurídico)}\label{md-6-exceuxe7uxf5es-legais-a-validar-pelo-juruxeddico}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5190}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4810}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4465}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5535}}@{}}
 \toprule\noalign{}
 \bfseries Exceção &\bfseries Efeito \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Cumprimento de obrigação legal/\allowbreak{}regulatória & Mantém categoria
+Cumprimento de obrigação legal ou regulatória & Mantém a categoria
 específica, bloqueada \\
 \addlinespace[3pt]
 Exercício regular de direitos em processo & Retenção suspensa por
 \emph{legal hold} registrado (quem, motivo, escopo, revisão a cada 6
 meses) \\
 \addlinespace[3pt]
-Uso exclusivo do controlador com dados anonimizados & Permitido após
-anonimização validada \\
+Uso exclusivo da controladora com dados anonimizados & Permitido depois
+da anonimização validada (séries para o PGR) \\
 \addlinespace[3pt]
-Estudo por órgão de pesquisa & Só com decisão específica (\mbox{OQ-LGPD-10}) \\
+Estudo por órgão de pesquisa & Fora do MVP. Exige finalidade e aceite
+próprios (ROPA \mbox{OP-17}) \\
 \end{longtable}
 }
 
-Hipóteses de conservação após o término do tratamento estão previstas na
-LGPD (art. 16). O enquadramento de cada categoria cabe ao jurídico.
+As hipóteses de conservação depois do término do tratamento estão
+previstas na LGPD (art. 16). O enquadramento de cada categoria cabe ao
+jurídico da controladora.
 

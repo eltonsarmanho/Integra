@@ -1,6 +1,6 @@
 # Mapeamento MySQL 8 → PostgreSQL 18
 
-Versão 0.1.0 · IN_REVIEW · 2026-12-07 · Origem: `Doc/Rascunho/codigo-gerado (mysql8).sql` (linhas citadas como l. N). Destino: `POSTGRESQL_DESIGN.md`. Justificativas: `TDD-001`. Achados: `docs/audit/SQL_DER_REVIEW.md`. Não há dados a transferir: o mapeamento orienta o redesenho.
+Versão 0.2.0 · IN_REVIEW · 2026-12-11 · Origem: `Doc/Rascunho/codigo-gerado (mysql8).sql` (linhas citadas como l. N) e, na §6, o rascunho `Doc/Rascunho/V2/codigo-gerado_postgree.sql`. Destino: `POSTGRESQL_DESIGN.md`. Justificativas: `TDD-001`. Achados: `docs/audit/SQL_DER_REVIEW.md`. Não há dados a transferir: o mapeamento orienta o redesenho.
 
 ## 1. Conversões de tipo e construção (regras gerais)
 
@@ -33,6 +33,8 @@ Versão 0.1.0 · IN_REVIEW · 2026-12-07 · Origem: `Doc/Rascunho/codigo-gerado 
 ## 2. Tabela a tabela, coluna a coluna
 
 Legenda da coluna "Achado": ID resolvido em `SQL_DER_REVIEW.md` ou CONF/OQ relacionada. "—" = conversão mecânica.
+
+Nota da versão 0.2.0: as seções 2 a 5 descrevem o mapeamento feito na 0.1.0 a partir do MySQL. Quando o destino mudou com o PRD 2.3, vale `POSTGRESQL_DESIGN.md` 0.2.0 e a §6. As mudanças que afetam este trecho são: `k_threshold` removido (limiar fixo 10), `display_name_ct` e `email_ct` removidos do cofre (o nome não é coletado), `campaign.invitation` substituída por `campaign.invite` e `resolve_invitation` substituída por `resolve_invite`, `resolve_form_link` e `resolve_link_session`.
 
 ### 2.1 `empresa` (l. 14–41) → `org.company` (+ `org.pilot_context`, lookups)
 
@@ -428,3 +430,73 @@ Legenda da coluna "Achado": ID resolvido em `SQL_DER_REVIEW.md` ou CONF/OQ relac
 | SQL-B03 | §2.1, §2.4 |
 | SQL-B04 | §2.2 |
 | SQL-B05 | §1 (verify_schema) |
+
+## 6. Rascunho PostgreSQL V2 → modelo-alvo
+
+Origem: `Doc/Rascunho/V2/codigo-gerado_postgree.sql` (700 linhas, 31 tabelas, linhas citadas como l. N). O arquivo continua sendo **rascunho auditado** e não é editado: as correções ficam no modelo-alvo de `POSTGRESQL_DESIGN.md` 0.2.0. Achados SQL2-xx: `docs/audit/V2_DELTA_REVIEW.md` §4.
+
+### 6.1 Tabela a tabela
+
+| # | Tabela V2 (l.) | Destino no modelo-alvo | Principais ajustes |
+|---|---|---|---|
+| 1 | `empresa` (4) | `org.company` + `org.pilot_context` + lookups | Enums viram lookup ou CHECK (SQL2-01). Setor e porte NOT NULL. `duracao_dias` sai da empresa e vira `org.pilot_context.planned_duration_*` e `campaign.campaign.duration_days` (SQL2-21). Endereço estruturado. `registration_invite_id` e estado `PENDING_REVIEW` |
+| 2 | `logo_empresa` (31) | `org.company_logo` | Sem cascata. Hash em `bytea`. Origem do envio (convite de cadastro ou usuário) |
+| 3 | `setor_empresa` (51) | `org.department` | `headcount > 0` sem default e soma igual ao total por constraint trigger diferido (SQL2-18). Sem cascata |
+| 4 | `contato_empresa` (65) | `org.company_contact` | Responsável com cargo e telefone obrigatórios. DPO obrigatório no envio |
+| 5 | `aceite_lgpd` (84) | `org.contract_acceptance` + `org.contract_term_version` + `org.commitment_signature_event` | Três aceites contratuais append-only com versão imutável. Termo de Compromisso com estados (SQL2-07). Sem IP e user-agent (OQ-LGPD-06) |
+| 6 | `config_piloto` (99) | `org.pilot_context` | Sim/Não sem default. Data de início e duração esperada obrigatórias |
+| 7 | `config_piloto_canal` (115) | `org.pilot_channel` + `org.communication_channel` | Enum vira lookup. Sem cascata |
+| 8 | `ciclo_piloto` (126) | `campaign.campaign` | `theme_code`, data prevista, duração de 1 a 90 dias sem default (SQL2-21), `compliance_status` e gate de ativação (ADR-0012). Sem cascata |
+| 9 | `colaborador` (147) | `participant.participant` + `identity.participant_identity` + `identity.contact_lookup` + `integration.participant_ref` | `cpf_hash` e telefone em claro saem da tabela operacional e vão para o cofre, com HMAC versionado único por tenant (SQL2-02, SQL2-03). Setor obrigatório e fuso (SQL2-09, SQL2-20) |
+| 10 | `colaborador_horario_pref` (165) | `participant.participant.preferred_contact_periods` + `participant.contact_window` | "Indiferente" exclusivo (CONF-30). Sem cascata |
+| 11 | `identificacao_pii` (173) | `identity.participant_identity` | Sem `nome_exibicao` e sem e-mail (PRD 2.3). DEK e versão da KEK. Schema próprio com papel exclusivo. Sem cascata (SQL2-04) |
+| 12 | `consentimento` (186) | `privacy.consent_event` + `privacy.notice_version` + `privacy.notice_step` + `privacy.consent_step_view` + `privacy.consent_receipt` | Log append-only por finalidade, sem `revogado_em` mutável, com etapas e comprovante (SQL2-05) |
+| 13 | `colaborador_ciclo` (204) | `campaign.enrollment` | FK composta de setor, NOT NULL e RESTRICT no lugar de `SET NULL` (SQL2-09). Vínculo com o convite |
+| 14 | `pergunta` (230) | `assessment.instrument` + `instrument_version` + `module` + `item` + `display_rule` + `scoring_rule` | Versão imutável, licença, responsável científico e regra de pontuação (SQL2-12). `storage_target` separa saúde, contexto e identificação |
+| 15 | `opcao_resposta` (258) | `assessment.item_option` | Código estável. `exclusive` imposto por constraint trigger (SQL2-19). `requires_text` para "Outros" |
+| 16 | `avaliacao` (276) | `assessment.assessment` + `assessment.assessment_session` + `assessment_part` + `module_progress` + `score` | Sessão com módulo atual e `expires_at` de 3 dias (SQL2-17). `epworth_total` vira `assessment.score` derivado dos 8 itens (SQL2-13) |
+| 17 | `resposta` (303) | `assessment.answer` | `answer_state` (SQL2-16). `TIME_RANGE` grava o par dormir e acordar (SQL2-11) |
+| 18 | `resposta_opcao` (330) | `assessment.answer_option` | FK composta opção–item. `free_text` limitado para "Outros" |
+| 19 | `item_checkin` (346) | `checkin.catalog_version` + `checkin.item` + `checkin.display_rule` | Catálogo versionado e imutável. `nivel_escada` e `dimensao` aguardam o catálogo científico (OQ-SCI-06) |
+| 20 | `opcao_checkin` (373) | `checkin.item_option` | Código estável |
+| 21 | `checkin` (386) | `checkin.checkin` | Vínculo com a matrícula por FK composta e `timezone_snapshot` (SQL2-20). Campos de motor de engajamento (`nivel_atencao`, `sondas_disparadas`, contadores de dias) ficam fora do MVP até o catálogo de check-ins (OQ-SCI-06, CONF-32) |
+| 22 | `resposta_checkin` (425) | `checkin.answer` + `checkin.answer_option` | `pulado` vira `answer_state` (SQL2-16) |
+| 23 | `alerta_seguranca` (461) | `safety.safety_event` + `safety.rule` + `safety.referral` | Tenant e FKs compostas, sem cascata, encaminhamento com estado (SQL2-14). Schema com papel exclusivo |
+| 24 | `microconteudo` (488) | `content.content_item` + `content.content_version` + `content.theme` | Versão com evidência, responsável científico e aprovação |
+| 25 | `video_mia` (503) | **fora do MVP** | Não previsto no PRD 2.3 (CONF-32, OQ-PROD-10) |
+| 26 | `conteudo_enviado` (525) | `content.delivery` | Referência a `video_mia` removida. `omitido` e `motivo_omissao` aguardam CONF-32 |
+| 27 | `experimento` (549) | `experiment.experiment` + `experiment.daily_log` + `experiment.template` | Estrutura do PRD US5.1 e US5.2. Métricas antes e durante (`media_antes`, `delta_metrica`) não são gravadas: são derivadas dos check-ins quando o catálogo existir |
+| 28 | `silencio` (593) | **fora do MVP** | CONF-32, OQ-PROD-10 |
+| 29 | `feedback_qualitativo` (622) | **fora do MVP** | CONF-32, OQ-PROD-10. Texto gerado não é armazenado |
+| 30 | `feedback_snapshot` (658) | **fora do MVP** | CONF-32, OQ-PROD-10 |
+| 31 | `indicador_agregado` (680) | `insights.aggregate_indicator` + `insights.computation_run` + `insights.indicator_definition` | FKs compostas com o tenant (SQL2-15). Célula abaixo de 10 gravada como suprimida e registrada, em vez de rejeitada pelo CHECK (SQL2-10). Supressão complementar no job |
+
+Tabelas do modelo-alvo sem origem no V2: `iam.*`, `org.registration_invite`, `org.registration_session`, `org.registration_draft`, `campaign.campaign_instrument`, `campaign.invite`, `campaign.form_link`, `campaign.link_session`, `participant.preference`, `participant.reminder_setting`, `participant.status_history`, `privacy.purpose`, `privacy.notice`, `privacy.notice_version_purpose`, `privacy.data_subject_request`, `content.personalization_rule`, `safety.care_access_grant`, `integration.*` (inclui `ai_interaction`), `audit.audit_event`, `audit.access_event` e `audit.analytics_event` (SQL2-08).
+
+### 6.2 Onde cada achado SQL2 é corrigido
+
+| Achado | Correção no modelo-alvo | Referência |
+|---|---|---|
+| SQL2-01 | Nenhum `ENUM` nativo: CHECK para estados e lookup para listas editáveis | TDD-001 §5.7 |
+| SQL2-02 | HMAC-SHA-256 com chave versionada fora do banco, unicidade por tenant | `identity.contact_lookup`, ADR-0006 |
+| SQL2-03 | Telefone só cifrado no cofre, localizado por HMAC | `identity.participant_identity`, `identity.contact_lookup` |
+| SQL2-04 | Cofre em schema próprio, sem nome, com versão de KEK e sem cascata | `identity.participant_identity`, TDD-001 §5.12 |
+| SQL2-05 | Consentimento append-only com versão imutável, etapas, comprovante e reconsentimento por evento novo | `privacy.*`, ADR-0010 |
+| SQL2-06 | 14 schemas por módulo, RLS `ENABLE` + `FORCE`, papéis dedicados | TDD-001 §5.2 a §5.4 |
+| SQL2-07 | Termo de Compromisso versionado com eventos SIGNED, DECLINED, SUSPENDED, RESCINDED e gate de ativação | `org.commitment_signature_event`, `campaign.campaign`, ADR-0012 |
+| SQL2-08 | Evento de acesso, auditoria, interação IA e eventos de analytics | `audit.access_event`, `audit.audit_event`, `integration.ai_interaction`, `audit.analytics_event` |
+| SQL2-09 | Setor obrigatório com FK composta e RESTRICT | `participant.participant`, `campaign.enrollment`, `campaign.invite` |
+| SQL2-10 | Supressão gravada na célula, com motivo, e bloqueio auditado do recorte | `insights.aggregate_indicator`, `audit.access_event` |
+| SQL2-11 | `TIME_RANGE` com `value_time` e `value_time_end` | `assessment.answer` |
+| SQL2-12 | Versão, licença, responsável científico, regra de pontuação e imutabilidade | `assessment.instrument*`, `assessment.scoring_rule` |
+| SQL2-13 | Escore derivado no caso de uso, só com os 8 itens válidos | `assessment.score`, `assessment.scoring_rule` |
+| SQL2-14 | Tenant, FKs compostas, sem cascata e encaminhamento com estado | `safety.safety_event`, `safety.referral` |
+| SQL2-15 | FKs `(x_id, tenant_id)` em indicador e execução | `insights.*` |
+| SQL2-16 | `answer_state` em avaliação e check-in | `assessment.answer`, `checkin.answer` |
+| SQL2-17 | Sessão de preenchimento com módulo atual e expiração. Rascunho do cadastro no servidor | `assessment.assessment_session`, `org.registration_draft` |
+| SQL2-18 | `headcount > 0` e soma igual ao total por constraint trigger diferido | `org.department`, `org.company` |
+| SQL2-19 | Constraint trigger de exclusividade | `assessment.answer_option`, `participant.participant` (Q06) |
+| SQL2-20 | Fuso do participante e check-in ligado à matrícula | `participant.participant.timezone`, `checkin.checkin` |
+| SQL2-21 | Duração limitada, sem default, tema e estado de conformidade | `campaign.campaign` |
+
+Cascatas: as 35 `ON DELETE CASCADE` do V2 são todas removidas. A única cascata do modelo-alvo continua sendo `iam.session` (efêmera), e o verificador pós-migration falha com qualquer outra (TDD-001 §17.3).

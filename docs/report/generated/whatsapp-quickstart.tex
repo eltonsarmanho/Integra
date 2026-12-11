@@ -46,7 +46,7 @@ Dicas do Prism:
   \caminho{Prefer: code=409, example=participant_paused}
   (ou \caminho{code=403, example=consent_required},
   \caminho{code=429},
-  \caminho{code=412, example=catalog_version_mismatch}).
+  \caminho{code=409, example=form_not_available}).
 \item
   Qualquer token Bearer é aceito pelo mock.
 \end{itemize}
@@ -83,8 +83,8 @@ curl}\label{md-4-fluxo-ponta-a-ponta-com-curl}
 
 Script completo:
 \href{examples/curl_examples.sh}{\caminho{examples/curl_examples.sh}}
-(token → resolve → consentimento → jornada → Scan → check-in →
-recomendações → eventos → pausa).
+(token → eventos de opt-in → resolve → estado do consentimento → jornada
+→ check-in → recomendações → link do T1 → PAUSAR → MEUS DADOS).
 
 \begin{lstlisting}[language=bash]
 B=$INTEGRA_API_BASE_URL; WA=$B/api/v1/integrations/whatsapp; CORR=$(uuidgen)
@@ -101,13 +101,15 @@ curl -s -X POST $WA/participants/resolve \
   -H "Authorization: Bearer $TOKEN" -H "X-Correlation-ID: $CORR" \
   -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
   -d '{"phone_e164":"+5500000000001"}'
-# → {"resolution":"RESOLVED","participant_ref":"pr_…","state":"INVITED","consent_status":"NONE","next_step":"CONSENT"}
+# → {"resolution":"RESOLVED","participant_ref":"pr_…","state":"ACTIVE","consent_status":"GRANTED","next_step":"CHECKIN"}
 
-# 3. responder pergunta do Scan (PUT idempotente)
-curl -s -X PUT $WA/assessments/as_2Bc3De4Fg5Hi6Jk7Lm8No9/answers/SCAN.1.CAFFEINE_CUPS \
+# 3. pedir link de uso único para a reavaliação T1 (após participant.reassessment_due)
+curl -s -X POST $WA/participants/pr_7Hq2LmX9aB3cD4eF5gH6iJ/form-links \
   -H "Authorization: Bearer $TOKEN" -H "X-Correlation-ID: $CORR" \
   -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
-  -d '{"catalog_version":"SCAN-0.1.0","answer_state":"ANSWERED","numeric_value":2}'
+  -d '{"form":"T1"}'
+# → {"form_link_ref":"fl_…","form":"T1","url":"https://…/p/#t=…","expires_at":"…","single_use":true,"message":{…}}
+# A url é credencial: envie só ao participante, nunca registre em log.
 \end{lstlisting}
 
 Regras do fluxo:
@@ -118,13 +120,19 @@ Regras do fluxo:
   \caminho{NOT_RESOLVED} → mensagem genérica, sem
   explicar o motivo (não revela existência).
 \item
-  \caminho{next_step=CONSENT} → exiba
-  \caminho{current_notice.text} \textbf{literalmente}
-  (de \caminho{GET …/consents/status}), aguarde aceite
-  explícito, então \caminho{POST …/consents}.
+  Início da conversa: só depois de
+  \caminho{participant.whatsapp_optin_ready}, com o
+  template de opt-in aprovado (janela de 24 horas da Meta).
 \item
-  Retomada do Scan: \caminho{GET …/assessments/active} →
-  \caminho{next_question_code}.
+  \caminho{next_step=CONSENT} → o Termo é aceito só na
+  web. Não colete consentimento na conversa.
+\item
+  \caminho{next_step=SCAN} (T0 incompleto) →
+  \caminho{POST …/form-links} com
+  \caminho{{"form":"T0_RESUME"}}.
+  \caminho{participant.reassessment_due} ou
+  \caminho{next_step=REASSESSMENT} →
+  \caminho{{"form":"T1"}}.
 \item
   Check-in: \caminho{GET …/checkins/next} (204 = nada
   agora) → ecoe \caminho{checkin_ref} e
@@ -136,15 +144,31 @@ Regras do fluxo:
   \caminho{POST …/checkins/{ref}/skip}, sem cobrança
   ou mensagem de culpa.
 \item
-  "pausar" / "sair" → \caminho{POST …/pause} /
+  Palavras-chave: \textbf{PAUSAR} →
+  \caminho{POST …/pause}. \textbf{SAIR} →
   \caminho{POST …/withdraw} (após confirmação).
+  \textbf{MEUS DADOS} → \caminho{POST …/data-requests}
+  com \caminho{type=ACCESS}. Registre cada uma em
+  \caminho{POST …/interactions} com
+  \caminho{KEYWORD_COMMAND} e
+  \caminho{keyword_code}. A revogação não notifica o
+  gestor.
 \item
-  "meus dados", "exportar", "corrigir", "apagar meus dados" →
-  \caminho{POST …/participants/{ref}/data-requests}
-  com \caminho{type} (ACCESS, PORTABILITY, CORRECTION,
-  DELETION, OPPOSITION), sendo \caminho{DELETION} só
-  após confirmação em 2 passos. A resposta ao titular chega depois
-  (resumo no WhatsApp ou link seguro).
+  Outros pedidos de titular ("exportar", "corrigir", "apagar meus
+  dados") → \caminho{data-requests} com
+  \caminho{PORTABILITY},
+  \caminho{CORRECTION},
+  \caminho{DELETION} ou
+  \caminho{OPPOSITION}, sendo
+  \caminho{DELETION} só após confirmação em 2 passos.
+\item
+  Mensagens sem nomes de doenças nem escores clínicos. O LLM, se usado,
+  recebe só o texto necessário, sem dado identificável.
+\item
+  Menção a autolesão: envie na hora a mensagem aprovada com CVV 188 e
+  SAMU 192 (apenas orientação) e depois registre
+  \caminho{safety-events} com
+  \caminho{SELF_HARM_MENTION} (contrato §17).
 \end{itemize}
 
 \Needspace{8\baselineskip}
@@ -155,10 +179,12 @@ Exemplo tipado com retry, backoff com jitter e idempotência:
 
 \begin{lstlisting}[language=bash]
 python3 docs/api/examples/python_client_example.py
-# resolve: RESOLVED CONSENT
+# optin_ready: 1 evento(s)
+# resolve: RESOLVED CHECKIN
 # consent: GRANTED
-# answer: SCAN.1.CAFFEINE_CUPS ANSWERED next: SCAN.1.CAFFEINE_LAST_TIME
 # checkin: COMPLETED 2026-12-07
+# form-link: T1 expira em 2026-12-12T09:30:00Z
+# keyword PAUSAR: PAUSED
 \end{lstlisting}
 
 Trecho essencial (a chave é criada \textbf{uma vez} por operação e
@@ -204,10 +230,15 @@ Idempotency-Key}\label{md-6-retries-com-idempotency-key}
 \caminho{GET …/events?after=<cursor>&limit=100} a cada
 30--60 s. Processe, deduplique por \caminho{event_id},
 \textbf{depois} salve \caminho{next_cursor}.
-\caminho{checkin.due} traz
+\caminho{participant.whatsapp_optin_ready} → enviar o
+template de opt-in.
+\caminho{participant.reassessment_due} → pedir link do
+T1. \caminho{checkin.due} traz
 \caminho{checkin_ref}. Já
-\caminho{participant.paused}/\caminho{participant.withdrawn}
-exigem parar envios imediatamente.
+\caminho{participant.paused},
+\caminho{participant.consent_revoked} e
+\caminho{participant.withdrawn} exigem parar envios
+imediatamente.
 
 \Needspace{8\baselineskip}
 \subsection{Testes de contrato
@@ -235,8 +266,9 @@ schemathesis run docs/api/openapi.yaml --url "$INTEGRA_API_BASE_URL" \
 \subsection{Privacidade (resumo, ver contrato
 §13)}\label{md-9-privacidade-resumo-ver-contrato-13}
 
-Nada de telefone, respostas, texto livre ou token em logs. Nada de dados
-de saúde para LLM sem aprovação (OQ-LGPD-08). Nada de banco local de
+Nada de telefone, respostas, texto livre, token ou URL de
+\caminho{form-links} em logs. O LLM recebe só o texto
+necessário, sem dado identificável (OQ-LGPD-08). Nada de banco local de
 respostas. Textos aprovados são enviados literalmente, e dados de teste
 são sempre sintéticos (telefones
 \caminho{+55000000000NN}).

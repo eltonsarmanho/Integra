@@ -1,6 +1,8 @@
-"""INTEGRA Sono — cliente de exemplo da Integration API v1 (WhatsApp).
+"""INTEGRA Sono: cliente de exemplo da Integration API v1 (WhatsApp), contrato 0.2.0.
 
-Fluxo: token -> resolve -> consentimento -> resposta de Scan -> check-in matinal.
+Fluxo: token -> eventos (opt-in) -> resolve -> estado do consentimento -> check-in
+matinal -> link de uso único do T1 -> palavra-chave PAUSAR.
+O consentimento e o T0/T1 acontecem em formulário web: o bot não os registra.
 Demonstra: OAuth2 client credentials, retry com backoff exponencial + jitter,
 Idempotency-Key reutilizada nas retentativas, X-Correlation-ID, Retry-After e
 renovação única de token em 401.
@@ -119,24 +121,26 @@ class IntegraClient:
     def consent_status(self, pr: str) -> dict[str, Any]:
         return self.request("GET", f"{WA}/participants/{pr}/consents/status").json()
 
-    def grant_consent(self, pr: str, notice_version_id: str, provider_message_id: str) -> dict[str, Any]:
+    def optin_ready(self, after: str | None = None) -> list[str]:
+        """participant_refs com T0 concluído e aceite de contato: enviar template de opt-in."""
+        params = f"?limit=100&after={after}" if after else "?limit=100"
+        page = self.request("GET", f"{WA}/events{params}").json()
+        return [e["participant_ref"] for e in page["items"]
+                if e["event_type"] == "participant.whatsapp_optin_ready"]
+
+    def form_link(self, pr: str, form: str) -> dict[str, Any]:
+        """form: "T1" ou "T0_RESUME". A url retornada é credencial: enviar só ao participante."""
+        return self.request("POST", f"{WA}/participants/{pr}/form-links", {"form": form}).json()
+
+    def keyword(self, pr: str, keyword_code: str) -> None:
+        """Registra a palavra-chave (MEUS_DADOS, PAUSAR, SAIR) sem o texto digitado."""
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        body = {"notice_version_id": notice_version_id, "decision": "GRANTED",
-                "purposes": ["PROGRAM_PARTICIPATION", "HEALTH_DATA_PROCESSING", "AGGREGATED_INDICATORS"],
-                "channel": "WHATSAPP", "evidence": {"provider_message_id": provider_message_id, "received_at": now}}
-        return self.request("POST", f"{WA}/participants/{pr}/consents", body).json()
+        self.request("POST", f"{WA}/interactions", {
+            "participant_ref": pr, "interaction_type": "KEYWORD_COMMAND", "keyword_code": keyword_code,
+            "context_code": "PRIVACY_RIGHTS", "outcome": "SUCCESS", "llm_used": False, "occurred_at": now})
 
-    def start_scan(self, pr: str) -> dict[str, Any]:
-        return self.request("POST", f"{WA}/participants/{pr}/assessments", {"type": "SCAN_T0"}).json()
-
-    def active_assessment(self, pr: str) -> dict[str, Any] | None:
-        resp = self.request("GET", f"{WA}/participants/{pr}/assessments/active")
-        return None if resp.status_code == 204 else resp.json()
-
-    def answer(self, assessment_ref: str, question_code: str, catalog_version: str,
-               **value: Any) -> dict[str, Any]:
-        body = {"catalog_version": catalog_version, "answer_state": "ANSWERED", **value}
-        return self.request("PUT", f"{WA}/assessments/{assessment_ref}/answers/{question_code}", body).json()
+    def pause(self, pr: str) -> dict[str, Any]:
+        return self.request("POST", f"{WA}/participants/{pr}/pause", {"reason_code": "USER_COMMAND"}).json()
 
     def next_checkin(self, pr: str) -> dict[str, Any] | None:
         resp = self.request("GET", f"{WA}/participants/{pr}/checkins/next")
@@ -158,6 +162,9 @@ def main() -> int:
         return 2
     phone = env.get("INTEGRA_TEST_PHONE", "+5500000000001")  # sintético
 
+    ready = client.optin_ready()
+    print("optin_ready:", len(ready), "evento(s)")  # bot envia template de opt-in a cada um
+
     res = client.resolve(phone)
     print("resolve:", res["resolution"], res["next_step"])
     if res["resolution"] != "RESOLVED":
@@ -165,21 +172,9 @@ def main() -> int:
     pr = res["participant_ref"]
 
     status = client.consent_status(pr)
+    print("consent:", status["status"])
     if status["status"] != "GRANTED":
-        # aqui o bot exibe status["current_notice"]["text"] literalmente e aguarda aceite explícito
-        ev = client.grant_consent(pr, status["current_notice"]["notice_version_id"], "wamid.SINTETICO0001")
-        print("consent:", ev["status"])
-
-    try:
-        assessment = client.start_scan(pr)
-    except ApiError as err:
-        if err.code != "invalid_state":  # já existe avaliação ativa -> retomar
-            raise
-        assessment = client.active_assessment(pr)
-    if assessment and assessment["next_question_code"]:
-        ans = client.answer(assessment["assessment_ref"], assessment["next_question_code"],
-                            assessment["catalog_version"], numeric_value=2)
-        print("answer:", ans["question_code"], ans["answer_state"], "next:", ans["next_question_code"])
+        return 0  # o Termo é aceito só na web; o bot não coleta consentimento
 
     nxt = client.next_checkin(pr)
     if nxt:
@@ -190,6 +185,17 @@ def main() -> int:
         print("checkin:", result["status"], result["data_referencia"])
     else:
         print("checkin: nenhum disponível (204)")
+
+    try:
+        link = client.form_link(pr, "T1")  # após participant.reassessment_due
+        print("form-link:", link["form"], "expira em", link["expires_at"])  # nunca imprimir a url
+    except ApiError as err:
+        if err.code != "form_not_available":
+            raise
+        print("form-link: T1 indisponível")
+
+    client.keyword(pr, "PAUSAR")
+    print("keyword PAUSAR:", client.pause(pr)["state"])
     return 0
 
 

@@ -61,7 +61,7 @@
 \section{Scopes}\label{md-3-scopes}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3181}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6819}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2510}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7490}}@{}}
 \toprule\noalign{}
 \bfseries Scope &\bfseries Operações \\
 \midrule\noalign{}
@@ -73,19 +73,19 @@
 \addlinespace[3pt]
 \caminho{wa.participants.read} &
 \caminho{GET} journey, preferences, consents/\allowbreak{}status,
-assessments/\allowbreak{}active, checkins/\allowbreak{}next, recommendations,
-experiments/\allowbreak{}available, insights/\allowbreak{}weekly, events \\
+checkins/\allowbreak{}next, recommendations, experiments/\allowbreak{}available, insights/\allowbreak{}weekly,
+events \\
 \addlinespace[3pt]
 \caminho{wa.preferences.write} &
 \caminho{PATCH …/preferences} \\
 \addlinespace[3pt]
 \caminho{wa.consents.write} &
-\caminho{POST} consents, pause, resume, withdraw \\
+\caminho{POST} pause (PAUSAR), resume e withdraw (SAIR).
+Não concede consentimento \\
 \addlinespace[3pt]
-\caminho{wa.assessments.write} &
-\caminho{POST} assessments,
-\caminho{PUT} answers, \caminho{POST}
-complete \\
+\caminho{wa.forms.links} &
+\caminho{POST participants/{ref}/form-links} (links de
+uso único para T1 e retomada do T0) \\
 \addlinespace[3pt]
 \caminho{wa.checkins.write} &
 \caminho{POST} checkins,
@@ -106,22 +106,27 @@ complete \\
 \addlinespace[3pt]
 \caminho{wa.dsr.write} &
 \caminho{POST participants/{ref}/data-requests}
-(requisições de titular, LGPD art. 18) \\
+(requisições de titular, LGPD art. 18, inclusive MEUS DADOS) \\
 \end{longtable}
 }
 
 Prefixo omitido:
 \caminho{/api/v1/integrations/whatsapp}. Scope ausente →
-\caminho{403 forbidden_scope}. Leitura de eventos usa
+\caminho{403 forbidden_scope}. O scope
+\caminho{wa.assessments.write} foi retirado na versão
+0.2.0. Leitura de eventos usa
 \caminho{wa.participants.read} (scope dedicado proposto
 em OQ-WA-11).
 
 \section{Operações permitidas e
 proibidas}\label{md-4-operauxe7uxf5es-permitidas-e-proibidas}
 
-\textbf{Permitido:} apenas as 31 operações do OpenAPI (tags
-\caminho{integration-whatsapp},
-\caminho{oauth}, \caminho{health}).
+\textbf{Permitido:} apenas as 27 operações do OpenAPI com as tags
+\caminho{integration-whatsapp} (24),
+\caminho{oauth} e \caminho{health}. As
+tags \caminho{participant-web} e
+\caminho{company-onboarding} são superfícies dos
+formulários web, com sessão em cookie, e o bot NÃO DEVE chamá-las.
 
 \textbf{Proibido (o backend rejeita ou não oferece):}
 
@@ -134,6 +139,9 @@ proibidas}\label{md-4-operauxe7uxf5es-permitidas-e-proibidas}
 \item
   Ler telefone, nome, CPF ou qualquer identificador direto. O bot só
   conhece \caminho{participant_ref} opaco.
+\item
+  Registrar consentimento, exibir o Termo ou coletar respostas do T0/T1
+  na conversa. Esses fluxos são exclusivos da web.
 \item
   Listar participantes, ler respostas brutas de outros fluxos, acessar
   agregados corporativos ou dados assistenciais.
@@ -267,7 +275,7 @@ pelo bot.
 \texttt{application/\allowbreak{}problem+json})}{Catálogo de erros (RFC 9457, application/problem+json)}}\label{md-10-catuxe1logo-de-erros-rfc-9457-applicationproblemjson}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0878}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2451}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3149}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3521}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0878}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2250}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3422}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3450}}@{}}
 \toprule\noalign{}
 \bfseries HTTP &\bfseries \caminho{code} &\bfseries Significado &\bfseries Ação do bot \\
 \midrule\noalign{}
@@ -287,7 +295,8 @@ renovar 1×, repetir \\
 não repetir e abrir change request \\
 \addlinespace[3pt]
 403 & \caminho{consent_required} & sem consentimento
-válido & conduzir ao fluxo de consentimento \\
+válido & não coletar e orientar o participante a usar o link do convite
+(o Termo é aceito na web) \\
 \addlinespace[3pt]
 404 & \caminho{not_found} & inexistente ou fora do
 tenant & não repetir \\
@@ -305,17 +314,15 @@ reutilizada com outro corpo & bug: não repetir \\
 processamento & retentar com backoff \\
 \addlinespace[3pt]
 409 & \caminho{invalid_state} & transição não permitida
-(ex.: avaliação concluída, check-in expirado) & consultar
+(ex.: check-in expirado) & consultar
 \caminho{journey}/\allowbreak{}recurso e seguir \\
 \addlinespace[3pt]
 412 & \caminho{precondition_failed} & ETag divergente &
 \caminho{GET} e reaplicar \\
 \addlinespace[3pt]
-412 & \caminho{notice_version_outdated} & aviso mudou
-& reexibir aviso vigente \\
-\addlinespace[3pt]
-412 & \caminho{catalog_version_mismatch} & catálogo
-mudou & recarregar \caminho{assessments/active} \\
+409 & \caminho{form_not_available} & não há T1
+disponível, T0 concluído ou rascunho vencido & consultar
+\caminho{journey} e não insistir \\
 \addlinespace[3pt]
 422 & \caminho{validation_error} & regra semântica
 (\caminho{errors[]} com JSON Pointer) & corrigir
@@ -334,19 +341,25 @@ retentar, com fluxo alternativo ao participante (\mbox{CA-8}.2.2) \\
 
 \caminho{detail} nunca contém dados pessoais. O bot
 decide por \caminho{code}, nunca por
-\caminho{title}/\caminho{detail}.
+\caminho{title}/\caminho{detail}. Os
+demais códigos do OpenAPI (\caminho{invalid_link},
+\caminho{csrf_failed},
+\caminho{invalid_cpf} e outros) pertencem às
+superfícies web e não chegam ao bot.
 
 \section{Comportamento por estado do
 participante}\label{md-11-comportamento-por-estado-do-participante}
 
-Resumo (detalhe por operação no OpenAPI e no TDD-002 §5.6): \textbf{sem
-consentimento} → apenas resolve, journey, consents/status, consents,
-pause, withdraw, data-requests, content e interactions. Nas demais →
-\caminho{403 consent_required}. \textbf{Pausado} →
-leituras de estado e ajustes permitidos. Coleta e leituras que disparam
-abordagem (\caminho{checkins/next},
+Resumo (detalhe por operação no OpenAPI e no TDD-002 §4.6): \textbf{sem
+consentimento} → apenas resolve, journey, consents/status, pause,
+withdraw, data-requests, content e interactions. Nas demais →
+\caminho{403 consent_required}. Na prática o bot só
+conhece participantes que já aceitaram o Termo, porque o telefone é
+informado no T0, depois do aceite. \textbf{Pausado} → leituras de estado
+e ajustes permitidos. Coleta e leituras que disparam abordagem
+(\caminho{checkins/next},
 \caminho{recommendations},
-\caminho{assessments},
+\caminho{form-links},
 \caminho{experiments},
 \caminho{insights}) →
 \caminho{409 participant_paused}. Safety-events e skip
@@ -401,11 +414,13 @@ depreciação}\label{md-12-versionamento-e-depreciauxe7uxe3o}
   \caminho{correlation_id}, rota, status,
   \caminho{code}, latência.
 \item
-  NÃO enviar dados de saúde, respostas,
-  \caminho{participant_ref} ou identificadores a
-  provedor de LLM sem avaliação aprovada (\textbf{OQ-LGPD-08}, RS-15).
-  Até lá, LLM só pode classificar intenção de mensagens sem persistência
-  e sem envio de dados retornados pela API, ou então não ser usado.
+  O modelo de linguagem recebe \textbf{apenas o texto necessário, sem
+  dado identificável} (PRD 2.3, RS-15): nunca telefone, CPF,
+  \caminho{participant_ref}, URL de
+  \caminho{form-links}, respostas ou dados retornados
+  pela API. Contrato com o provedor e transferência internacional seguem
+  em \textbf{OQ-LGPD-08}. Até a aprovação, o LLM só pode classificar
+  intenção sem persistência, ou então não ser usado.
 \item
   NÃO manter banco local de respostas. Estado permitido: sessão
   conversacional transitória (≤ 24 h, janela de atendimento do WhatsApp)
@@ -417,13 +432,19 @@ depreciação}\label{md-12-versionamento-e-depreciauxe7uxe3o}
 \item
   Textos de aviso, segurança e explicação são enviados
   \textbf{literalmente}. O bot nunca promete atendimento de emergência
-  ou vigilância.
+  ou vigilância. 4a. \textbf{Minimização no WhatsApp:} nenhuma mensagem
+  cita nome de doença, diagnóstico ou escore clínico (por exemplo, a
+  pontuação da Epworth). Resultados do T0 e do T1 aparecem só na web.
+  4b. A URL devolvida por \caminho{form-links} é
+  credencial: vai só para o próprio participante e nunca para log,
+  métrica, LLM ou armazenamento.
 \item
   Registrar cada interação relevante em
   \caminho{POST /interactions} (tipo, contexto, regra,
   resultado, sem conteúdo).
 \item
-  Ao receber \caminho{participant.withdrawn} ou
+  Ao receber \caminho{participant.consent_revoked},
+  \caminho{participant.withdrawn} ou
   \caminho{409 participant_withdrawn} (após concluir
   eventual \caminho{data-requests} na mesma conversa),
   apagar a sessão local daquele participante e cessar envios.
@@ -442,8 +463,8 @@ compartilhados}\label{md-14-testes-de-contrato-compartilhados}
   por \caminho{redocly lint} em CI.
 \item
   Backend: Schemathesis contra o backend em CI (todas as rotas
-  \caminho{…/wa/*}), mais testes negativos
-  CT-WA-AUTH/IDEMP/RATE e API-CONS-NEG.
+  \caminho{/api/v1/integrations/whatsapp/*}), mais
+  testes negativos CT-WA-AUTH/IDEMP/RATE e API-CONS-NEG.
 \item
   Bot: testes contra o mock Prism (mesmo arquivo) e, quando disponível,
   contra o sandbox de homologação.
@@ -473,4 +494,100 @@ unilaterais)}\label{md-15-processo-de-mudanuxe7a-sem-alterauxe7uxf5es-unilaterai
   Publicação: mock/sandbox atualizado, backend implementa e bot adapta.
   Breaking → \caminho{/v2} e plano de depreciação.
 \end{enumerate}
+
+\section{Fluxo híbrido web e WhatsApp (PRD
+2.3)}\label{md-16-fluxo-huxedbrido-web-e-whatsapp-prd-23}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Convite e Termo (web).} O colaborador abre o link do convite,
+  lê as 8 etapas do Termo e registra o aceite com CPF e três aceites
+  (\caminho{terms},
+  \caminho{voluntariness},
+  \caminho{whatsapp_contact}). O bot não participa.
+\item
+  \textbf{T0 (web).} O colaborador responde aos 5 módulos. O telefone
+  (Q04) entra no cofre de identidade. O rascunho fica no servidor por 3
+  dias.
+\item
+  \textbf{Opt-in.} Na conclusão do T0, com telefone e aceite de contato,
+  o backend publica
+  \caminho{participant.whatsapp_optin_ready}. O bot
+  envia o \textbf{template de opt-in} aprovado (Meta Cloud API) e só
+  conduz a conversa depois da resposta do participante, respeitando a
+  janela de 24 horas. Texto e aprovação dos templates: OQ-WA-18.
+\item
+  \textbf{Jornada no WhatsApp.} Check-ins, conteúdos, experimentos e
+  insights seguem pelas operações da Integration API.
+\item
+  \textbf{Reavaliação.} Com
+  \caminho{participant.reassessment_due}, o bot chama
+  \caminho{POST …/form-links} com
+  \caminho{{"form":"T1"}} e envia a URL com o texto
+  aprovado de \caminho{message}. Se o participante pedir
+  para continuar um T0 incompleto
+  (\caminho{journey.next_step=SCAN}), o bot usa
+  \caminho{{"form":"T0_RESUME"}}. O link vale 24
+  horas, para um único uso, e a retomada do T0 pede confirmação do CPF
+  na web.
+\end{enumerate}
+
+\Needspace{8\baselineskip}
+\subsection{Palavras-chave}\label{md-161-palavras-chave}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1175}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3783}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5042}}@{}}
+\toprule\noalign{}
+\bfseries Palavra-chave &\bfseries Operação &\bfseries Observação \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+MEUS DADOS & \caminho{POST …/data-requests} com
+\caminho{type=ACCESS} & Resposta ao titular chega depois
+(resumo no WhatsApp ou link seguro) \\
+\addlinespace[3pt]
+PAUSAR & \caminho{POST …/pause} & Efeito imediato,
+cancela envios agendados \\
+\addlinespace[3pt]
+SAIR & \caminho{POST …/withdraw} após confirmação
+explícita & Revogação imediata. \textbf{Não notifica o gestor nem a
+empresa} \\
+\end{longtable}
+}
+
+Cada palavra-chave reconhecida é registrada em
+\caminho{POST /interactions} com
+\caminho{interaction_type=KEYWORD_COMMAND} e
+\caminho{keyword_code}
+(\caminho{MEUS_DADOS}, \caminho{PAUSAR}
+ou \caminho{SAIR}), sem o texto digitado. Variações
+aceitas (maiúsculas, acentos, sinônimos) seguem OQ-WA-03.
+
+\section{Protocolo de autolesão
+(RS-20)}\label{md-17-protocolo-de-autolesuxe3o-rs-20}
+
+\begin{itemize}
+\tightlist
+\item
+  Ao identificar menção a autolesão ou ideação suicida, o bot envia
+  \textbf{imediatamente} a mensagem aprovada de acolhimento, com CVV
+  (188), SAMU (192) e orientação de procurar a equipe de saúde. A
+  mensagem só orienta. O INTEGRA não é serviço de emergência e o bot não
+  promete atendimento, retorno ou vigilância.
+\item
+  A mensagem é enviada mesmo que a API esteja indisponível ou que o
+  participante esteja pausado. Depois, o bot registra o sinal em
+  \caminho{POST /safety-events} com
+  \caminho{signal_code=SELF_HARM_MENTION} e
+  \caminho{source=CONVERSATION_DETECTION}, sem texto da
+  conversa, e a exibição em \caminho{POST /interactions}
+  (\caminho{SAFETY_MESSAGE_SHOWN}).
+\item
+  O critério de detecção (lista de termos aprovada ou classificador) e
+  os textos finais dependem de OQ-SCI-09. Se um LLM for usado na
+  detecção, valem as restrições da regra 2 da seção 13.
+\end{itemize}
 

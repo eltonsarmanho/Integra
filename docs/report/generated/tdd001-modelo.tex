@@ -2,7 +2,7 @@
 \section{Schemas}\label{md-52-schemas}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1448}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1915}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4139}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2499}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1448}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1858}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4315}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2379}}@{}}
 \toprule\noalign{}
 \bfseries Schema &\bfseries Módulo (\mbox{TDD-000} §4.3) &\bfseries Conteúdo &\bfseries Isolamento \\
 \midrule\noalign{}
@@ -13,7 +13,8 @@
 \caminho{current_tenant()},
 \caminho{actor_scope()},
 \caminho{touch_updated_at()},
-\caminho{forbid_mutation()}, collation
+\caminho{forbid_mutation()},
+\caminho{k_min()}, collation
 \caminho{ci_ai}, domínios & sem tabelas \\
 \addlinespace[3pt]
 \caminho{iam} & Identity \& Access & usuários admin,
@@ -21,11 +22,14 @@ MFA, papéis, atribuições, sessões, clients de serviço & plataforma (sem
 RLS), grants restritos \\
 \addlinespace[3pt]
 \caminho{org} & Organizations & empresa (raiz do
-tenant), setores, contatos, logo, contexto do piloto, aceites
-contratuais & RLS \\
+tenant), setores, contatos (responsável e DPO), logo, contexto do
+piloto, aceites contratuais, Termo de Compromisso e seus eventos,
+convite, sessão e rascunho do cadastro & RLS (cadastro antes do tenant:
+plataforma, sem RLS) \\
 \addlinespace[3pt]
-\caminho{campaign} & Campaigns & campanhas/\allowbreak{}ciclos,
-instrumentos por timepoint, matrículas, convites & RLS \\
+\caminho{campaign} & Campaigns & campanhas com estado de
+conformidade, instrumentos por timepoint, matrículas, convites por
+setor, links de formulário e sessões web do colaborador & RLS \\
 \addlinespace[3pt]
 \caminho{participant} & Participants & participante
 pseudônimo, preferências, janelas, lembretes, histórico de estado &
@@ -36,12 +40,13 @@ identificadores cifrados, HMAC de busca & RLS + \textbf{somente}
 \caminho{integra_identity} \\
 \addlinespace[3pt]
 \caminho{privacy} & Privacy \& Consent & finalidades,
-avisos versionados, \caminho{consent_event}, DSR & RLS
+Termo de Consentimento versionado em etapas, etapas vistas,
+\caminho{consent_event}, comprovante, DSR & RLS
 (eventos), catálogo global \\
 \addlinespace[3pt]
-\caminho{assessment} & Assessments & catálogo
-versionado, avaliações, respostas, escores & RLS (runtime), catálogo
-global \\
+\caminho{assessment} & Assessments & catálogo versionado
+com licença e regra de pontuação, Scan por timepoint, sessões de
+preenchimento, respostas, escores & RLS (runtime), catálogo global \\
 \addlinespace[3pt]
 \caminho{checkin} & Check-ins & catálogo versionado,
 check-ins, respostas & RLS (runtime), catálogo global \\
@@ -67,6 +72,7 @@ cursores, log mínimo de IA & RLS (exceto idempotência/\allowbreak{}cursores) \
 \addlinespace[3pt]
 \caminho{audit} & Audit \& Observability &
 \caminho{audit_event},
+\caminho{access_event},
 \caminho{analytics_event} & append-only, RLS com escopo
 plataforma \\
 \end{longtable}
@@ -207,10 +213,26 @@ com SELECT conforme acima & \caminho{audit.*} \\
     \caminho{integration.resolve_participant_ref(ref) → (tenant_id, participant_id)}:
     EXECUTE para \caminho{integra_app}.
   \item
-    \caminho{campaign.resolve_invitation(token_hmac) → (tenant_id, enrollment_id)}:
-    EXECUTE para \caminho{integra_app} (link web,
-    OQ-PROD-02).
+    \caminho{campaign.resolve_invite(token_sha256)},
+    \caminho{campaign.resolve_form_link(token_sha256)}
+    e
+    \caminho{campaign.resolve_link_session(token_sha256)}
+    → \caminho{(tenant_id, id, estado, prazo)}: EXECUTE
+    para \caminho{integra_app} (acesso por link,
+    ADR-0011).
+  \item
+    \caminho{identity.match_cpf(tenant_id, hmac, key_version)}:
+    deduplicação no consentimento e confirmação de CPF na retomada, com
+    resposta que não revela se o CPF existe (RS-12). EXECUTE só para
+    \caminho{integra_identity}.
   \end{itemize}
+\item
+  \textbf{Tabelas de plataforma sem RLS:}
+  \caminho{org.registration_invite},
+  \caminho{org.registration_session} e
+  \caminho{org.registration_draft} existem antes do
+  tenant e só são acessadas pelos casos de uso de onboarding e de
+  administração.
 \item
   Views com \caminho{security_invoker = true} (RLS do
   chamador se aplica).
@@ -229,7 +251,7 @@ por SQL puro, que usam \caminho{uuidv7()} nativo do
 PG18).
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2568}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1765}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2361}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3306}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2547}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1755}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2432}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3266}}@{}}
 \toprule\noalign{}
 \bfseries Classe &\bfseries Versão &\bfseries Tabelas &\bfseries Justificativa \\
 \midrule\noalign{}
@@ -240,7 +262,12 @@ Identificadores \textbf{expostos} ou ligados à identidade & \textbf{v4}
 (122 bits aleatórios) &
 \caminho{participant.participant.id},
 \caminho{integration.participant_ref.ref},
-\caminho{campaign.invitation.id},
+\caminho{campaign.invite.id},
+\caminho{campaign.form_link.id},
+\caminho{campaign.link_session.id},
+\caminho{org.registration_invite.id},
+\caminho{org.registration_session.id},
+\caminho{privacy.consent_receipt.id},
 \caminho{iam.session.id} & Não vazam instante de criação
 nem ordem e não são correlacionáveis (\mbox{ADR-0006}, \mbox{TDD-000} §4.6) \\
 \addlinespace[3pt]
@@ -258,7 +285,7 @@ divergir parcialmente do "UUID aleatório" do TDD-000. Resolve SQL-B01.
 \section{Tempo e timezone}\label{md-56-tempo-e-timezone}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3112}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1842}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5046}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2888}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1594}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5518}}@{}}
 \toprule\noalign{}
 \bfseries Dado &\bfseries Tipo &\bfseries Regra \\
 \midrule\noalign{}
@@ -290,8 +317,21 @@ Fuso & \caminho{text} via domínio
 \addlinespace[3pt]
 Duração/\allowbreak{}vigência & \caminho{smallint} dias,
 \caminho{date} &
-\caminho{campaign.duration_days} default 30 (\mbox{CONF-03},
-hipótese \mbox{OQ-PROD-03}) \\
+\caminho{campaign.duration_days} de 1 a 90, sem default
+(PRD 2.3: 30, 60 ou 90 dias). Enquanto \mbox{CONF-25} estiver aberto, o caso de
+uso limita a 84 dias. \caminho{start_date} só existe
+após a ativação, e a data prevista fica em
+\caminho{planned_start_date} \\
+\addlinespace[3pt]
+Prazo do rascunho do T0 & \caminho{timestamptz} &
+\caminho{assessment_session.expires_at ≤ started_at + 3 dias}
+(PRD §6.3). \textbf{Hipótese:} o prazo conta do início da sessão, e não
+da última atividade. A confirmação é de Produto \\
+\addlinespace[3pt]
+Validade de links & \caminho{timestamptz} &
+\caminho{form_link}: até 24 horas. Sessão web: até 2
+horas absolutas (\mbox{ADR-0011}). Convites e rascunho do cadastro: prazo
+configurável (\mbox{CONF-34}, \mbox{OQ-PROD-07}) \\
 \end{longtable}
 }
 
@@ -326,7 +366,7 @@ referenciada por regras/\allowbreak{}catálogo & tabela lookup
 }
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4495}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1743}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3763}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4208}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2013}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3779}}@{}}
 \toprule\noalign{}
 \bfseries Caso &\bfseries Estratégia &\bfseries Motivo \\
 \midrule\noalign{}
@@ -342,6 +382,18 @@ CHECK & transições validadas no domínio \\
 \caminho{adherence},
 \caminho{suppression} & CHECK & semântica fixa do
 modelo \\
+\addlinespace[3pt]
+\caminho{event_type} do Termo de Compromisso,
+\caminho{compliance_status},
+\caminho{storage_target} do item,
+\caminho{result} do evento de acesso,
+\caminho{event_name} de analytics & CHECK & estados e
+listas fechadas pelo PRD 2.3 (seções 9 e 10) \\
+\addlinespace[3pt]
+limiar de agregação & função \caminho{app.k_min()} = 10
+e \caminho{CHECK (k_applied = 10)} & PRD 2.3 US7.1 fixa
+n ≥ 10. A coluna \caminho{k_threshold} da campanha foi
+removida \\
 \addlinespace[3pt]
 \caminho{response_type} de itens & CHECK & determina
 colunas de valor (CHECKs por tipo) \\
@@ -423,6 +475,35 @@ instrument (code estável: SCAN_T0, SCAN_T1, ESS)
   \caminho{item_option},
   \caminho{display_rule}), cobrindo CA-3.1.3 (pergunta
   extra condicional).
+\item
+  \textbf{Versão 0.2.0 (PRD 2.3 §6.3 e §9):} a versão registra o
+  responsável científico
+  (\caminho{scientific_owner_user_id}, diferente do
+  aprovador, CONF-35). O instrumento registra o titular da licença. A
+  regra de pontuação sai de uma coluna livre e vira
+  \caminho{assessment.scoring_rule} (método, itens,
+  faixa 0 a 24 da ESS, sem soma parcial), o que corrige SQL2-12 e
+  SQL2-13.
+\item
+  \textbf{Destino da resposta.} O módulo 0 do T0 v9 mistura
+  identificação (Q03 CPF, Q04 telefone), contexto ocupacional (Q02, Q05,
+  Q06) e dado pessoal (Q01). Cada item declara
+  \caminho{storage_target}:
+  \caminho{ANSWER} grava em
+  \caminho{assessment.answer},
+  \caminho{PARTICIPANT_PROFILE} grava em
+  \caminho{participant.participant} e
+  \caminho{IDENTITY_VAULT} grava no cofre. A FK de
+  \caminho{answer} inclui
+  \caminho{storage_target = 'ANSWER'}, de modo que o
+  banco recusa CPF ou telefone como resposta de saúde.
+\item
+  \textbf{Catálogo T0 v9:} \caminho{SCAN_T0} 9.0
+  (módulos M0 a M3, Q01 a Q25) e \caminho{ESS} 1.0
+  (módulo M4, ESS-01 a ESS-08), com opções e códigos em
+  \caminho{POSTGRESQL_DESIGN.md} §18. Q01 fica fora do
+  seed até CONF-24. A opção "Menos de 18 anos" (Q02) aguarda CONF-26.
+  Q05 e Q11 aguardam CONF-29, CONF-33 e OQ-SCI-07.
 \end{itemize}
 
 \section{\texorpdfstring{\texttt{answer\_\allowbreak{}state} (RNF-03,
@@ -483,6 +564,14 @@ de exibição o tornou inaplicável & todos nulos \\
   \caminho{SINGLE_CHOICE} também usa
   \caminho{answer_option} (uniformidade), com unicidade
   garantida pelo trigger.
+\item
+  Q07 e Q08 usam \caminho{TIME_RANGE}:
+  \caminho{value_time} é o horário de dormir e
+  \caminho{value_time_end} o de acordar, com passo
+  verificado pelo trigger (corrige SQL2-11). "Outros (informar)" de Q22
+  grava \caminho{answer_option.free_text}, limitado e
+  fora de agregados e do LLM (CONF-31). "Nenhuma das opções" (Q22) e
+  "Indiferente" (Q06) são exclusivas (SQL2-19).
 \end{itemize}
 
 \section{FKs compostas de tenant e
@@ -495,16 +584,18 @@ deleção}\label{md-510-fks-compostas-de-tenant-e-deleuxe7uxe3o}
   \caminho{UNIQUE (id, tenant_id)}, e toda FK de tabela
   tenant para outra tabela tenant é
   \caminho{(x_id, tenant_id) → parent(id, tenant_id)},
-  inclusive \caminho{safety.*} (SQL-A03),
-  \caminho{insights.aggregate_indicator} (SQL-A04),
-  \caminho{campaign.enrollment.department_id}
-  (SQL-A05).
+  inclusive \caminho{safety.*} (SQL-A03, SQL2-14),
+  \caminho{insights.aggregate_indicator} (SQL-A04,
+  SQL2-15), \caminho{campaign.enrollment.department_id}
+  (SQL-A05) e os novos vínculos obrigatórios
+  \caminho{participant.participant.department_id} e
+  \caminho{campaign.invite.department_id} (SQL2-09).
 \item
   FKs para catálogos globais são simples (catálogo não tem tenant).
 \item
   \textbf{Sem \caminho{ON DELETE CASCADE}} em nenhuma
-  tabela de evidência ou dado de participante (SQL-A07). Padrão:
-  \caminho{ON DELETE RESTRICT}.
+  tabela de evidência ou dado de participante (SQL-A07, e as 35 cascatas
+  do V2). Padrão: \caminho{ON DELETE RESTRICT}.
   \caminho{CASCADE} só em filhos puramente estruturais e
   efêmeros (\caminho{iam.session} de usuário).
   Eliminação/anonimização = caso de uso explícito (OQ-LGPD-07),
@@ -519,9 +610,13 @@ deleção}\label{md-510-fks-compostas-de-tenant-e-deleuxe7uxe3o}
 \section{Append-only}\label{md-511-append-only}
 
 \caminho{privacy.consent_event},
+\caminho{privacy.consent_step_view},
+\caminho{privacy.consent_receipt},
 \caminho{org.contract_acceptance},
+\caminho{org.commitment_signature_event},
 \caminho{participant.status_history},
 \caminho{audit.audit_event},
+\caminho{audit.access_event},
 \caminho{audit.analytics_event},
 \caminho{assessment.score} (recálculo = nova linha,
 vigente = a mais recente): (a)
@@ -530,9 +625,11 @@ vigente = a mais recente): (a)
 \caminho{app.forbid_mutation()} BEFORE UPDATE/DELETE e
 (c) estado atual derivado por view
 (\caminho{privacy.v_consent_current} com
-\caminho{DISTINCT ON (participant_id, purpose_code) ORDER BY recorded_at DESC, id DESC}).
-Expurgo por retenção roda como \caminho{integra_owner}
-em job de manutenção com trigger desabilitado na sessão, auditado.
+\caminho{DISTINCT ON (participant_id, purpose_code) ORDER BY recorded_at DESC, id DESC},
+e \caminho{org.v_commitment_current} com
+\caminho{DISTINCT ON (campaign_id)}). Expurgo por
+retenção roda como \caminho{integra_owner} em job de
+manutenção com trigger desabilitado na sessão, auditado.
 
 \section{Cofre de identidade
 (ADR-0006)}\label{md-512-cofre-de-identidade-adr-0006}
@@ -542,13 +639,15 @@ em job de manutenção com trigger desabilitado na sessão, auditado.
 \item
   \caminho{identity.participant_identity}:
   \caminho{wrapped_dek} (DEK AES-256 cifrada pela KEK),
-  \caminho{kek_version}, e campos
-  \caminho{*_ct bytea} (nonce‖ciphertext‖tag), AAD =
-  \caminho{participant_id || nome_do_campo}.
+  \caminho{kek_version},
+  \caminho{cpf_ct} (obrigatório, gravado no aceite do
+  Termo) e \caminho{phone_ct} (gravado no módulo 0 do
+  T0), em \caminho{bytea} (nonce‖ciphertext‖tag), AAD =
+  \caminho{participant_id || nome_do_campo}. Não há
+  nome nem e-mail do participante (PRD 2.3, SQL2-04).
 \item
   \caminho{identity.contact_lookup}:
-  \caminho{kind}
-  (\caminho{PHONE|EMAIL|CPF}),
+  \caminho{kind} (\caminho{CPF|PHONE}),
   \caminho{hmac bytea} (32 bytes),
   \caminho{hmac_key_version}. Há
   \caminho{UNIQUE (tenant_id, kind, hmac_key_version, hmac) WHERE retired_at IS NULL}
@@ -559,8 +658,12 @@ em job de manutenção com trigger desabilitado na sessão, auditado.
   Rotação de HMAC: nova linha por versão, e a resolução tenta versões
   ativas.
 \item
-  CPF: colunas existem desabilitadas por feature flag, sem nenhuma
-  coleta enquanto OQ-LGPD-03 não decidir (CONF-04).
+  CPF: o PRD 2.1 resolveu CONF-04 e OQ-LGPD-03. O CPF identifica o
+  aceite do Termo, é guardado cifrado, deduplica o participante na
+  campanha e confirma a retomada de formulários. A única forma
+  persistida fora do cofre é a mascarada
+  (\caminho{***.999.999-**}) do comprovante. A retenção
+  após o ciclo segue em OQ-LGPD-19.
 \item
   Telefone \textbf{nunca} em claro fora do cofre (SQL-A02).
 \end{itemize}
@@ -569,7 +672,7 @@ em job de manutenção com trigger desabilitado na sessão, auditado.
 A10)}\label{md-513-novas-entidades-sql-a09-a10}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2482}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7518}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4077}}>{\RaggedRight\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5923}}@{}}
 \toprule\noalign{}
 \bfseries Necessidade (PRD/\allowbreak{}ADR) &\bfseries Tabelas \\
 \midrule\noalign{}
@@ -626,8 +729,58 @@ Consentimento \mbox{ADR-0010} & \caminho{privacy.purpose},
 \caminho{privacy.notice_version_purpose},
 \caminho{privacy.consent_event},
 \caminho{privacy.data_subject_request} \\
+\addlinespace[3pt]
+Cadastro da empresa por link com rascunho (PRD §6.2, \mbox{ADR-0011}) &
+\caminho{org.registration_invite},
+\caminho{org.registration_session},
+\caminho{org.registration_draft} \\
+\addlinespace[3pt]
+Termo de Compromisso com estados (PRD §6.4, \mbox{ADR-0012}) &
+\caminho{org.contract_term_version} (código
+\caminho{INDIVIDUAL_ACCESS_COMMITMENT}),
+\caminho{org.commitment_signature_event}, view
+\caminho{org.v_commitment_current},
+\caminho{campaign.campaign.compliance_status} \\
+\addlinespace[3pt]
+Convite por setor, link de formulário e sessão web (\mbox{ADR-0011}) &
+\caminho{campaign.invite} (substitui
+\caminho{campaign.invitation}),
+\caminho{campaign.form_link},
+\caminho{campaign.link_session} \\
+\addlinespace[3pt]
+Termo de Consentimento em 8 etapas com comprovante (PRD §6.1) &
+\caminho{privacy.notice_step},
+\caminho{privacy.consent_step_view},
+\caminho{privacy.consent_receipt} \\
+\addlinespace[3pt]
+Sessão de preenchimento e pontuação (PRD §6.3 e §9) &
+\caminho{assessment.assessment_session},
+\caminho{assessment.scoring_rule} \\
+\addlinespace[3pt]
+Evento de acesso (PRD §9, Termo de Compromisso cláusulas 4 a 6) &
+\caminho{audit.access_event} \\
 \end{longtable}
 }
+
+\textbf{Fluxo de dados da versão 0.2.0.} O admin emite
+\caminho{org.registration_invite}. O responsável
+preenche \caminho{org.registration_draft} e, no envio,
+uma transação cria a empresa, os setores, os contatos, o contexto, os
+três aceites, a campanha em \caminho{PENDING_REVIEW} e
+o evento SIGNED (ou DECLINED) do compromisso. A campanha só passa a
+ACTIVE com cadastro aprovado e
+\caminho{compliance_status = 'IN_FORCE'}. Com a
+campanha ativa, o admin gera convites por setor. O colaborador abre o
+convite, recebe uma \caminho{campaign.link_session}, vê
+as etapas (\caminho{privacy.consent_step_view}) e, ao
+aceitar, uma transação cria
+\caminho{participant.participant} (com o setor do
+convite), \caminho{campaign.enrollment}, o cofre com o
+CPF, o comprovante e os três eventos GRANTED. O T0 abre uma
+\caminho{assessment.assessment_session} com prazo de 3
+dias. Ao concluir, o módulo 0 grava telefone no cofre e faixa etária,
+turno e horário preferido no participante, e a outbox publica
+\caminho{participant.whatsapp_optin_ready}.
 
 \section{Outbox e cursor}\label{md-514-outbox-e-cursor}
 

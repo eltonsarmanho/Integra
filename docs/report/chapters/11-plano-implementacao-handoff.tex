@@ -8,24 +8,44 @@ A implementação é dividida em fases com um critério de saída verificável. 
 \toprule \textbf{Fase} & \textbf{Entregas} & \textbf{Depende de} & \textbf{Critério de saída} \\ \midrule\endfirsthead
 \toprule \textbf{Fase} & \textbf{Entregas} & \textbf{Depende de} & \textbf{Critério de saída} \\ \midrule\endhead
 \bottomrule\endlastfoot
-F0 Documentação & auditoria, requisitos, TDD-000..003, ADRs, OpenAPI DRAFT, relatório, handoff & --- & este relatório IN\_REVIEW \\
+F0 Documentação V2 & revisão V2 (PRD 2.3): requisitos, ADR-0011 e ADR-0012, TDDs, OpenAPI 0.2.0, banco, privacidade, segurança e relatório & --- & este relatório IN\_REVIEW \\
 \addlinespace[3pt]
-F1 Aprovação & revisão humana, respostas às questões bloqueadoras e congelamento da documentação de base & F0 & TDDs APPROVED \\
+F1 Aprovação & revisão humana dos TDDs e ADRs e respostas às questões bloqueadoras (Tabela~\ref{tab:bloqueios}) & F0 & TDDs APPROVED \\
 \addlinespace[3pt]
-F2 Fundação & repositório, CI (lint, tipos, testes, LaTeX, OpenAPI), Compose, stack na VM, hardening & F1 & CI verde \\
+F2 Fundação & repositório backend e frontend, CI (lint, tipos, testes, OpenAPI, LaTeX), Compose, staging na VM, hardening e cifragem do volume do banco & F1 & CI verde e staging no ar \\
 \addlinespace[3pt]
-F3 Dados & schema PostgreSQL + Alembic + migration tests + RLS + seeds sintéticos & F2 & testes de integridade verdes \\
+F3 Dados & schemas por módulo, Alembic, RLS, FKs compostas, imutabilidade, testes de migração e seeds sintéticos & F2 & testes de integridade verdes \\
 \addlinespace[3pt]
-F4 IAM / Tenancy / Consent & autenticação admin + MFA, permissões, consentimento, cofre & F3 & testes negativos verdes \\
+F4 Identidade e consentimento & admin com MFA e RBAC, cofre (CPF e telefone), convites e tokens de link, Termo de Consentimento web com comprovante, revogação e pausa & F3 & CA da US1.1 e testes negativos verdes \\
 \addlinespace[3pt]
-F5 Domínio & Organizations, Campaigns, Participants, Assessments, Check-ins & F4 & critérios de aceite RF-01..07 \\
+F5 Empresa e T0/T1 & cadastro da empresa, Termo de Compromisso, ativação da campanha, convites por setor, catálogo T0 v9, rascunho de 3 dias, Epworth derivado, T1 & F4 & CA do E0, US1.2, US1.3 e gate do compromisso verdes \\
 \addlinespace[3pt]
-F6 Integration API & rotas WhatsApp, idempotência, rate limit, contract tests, sandbox & F4 (paralelo a F5) & handoff entregue \\
+F6 Integration API & rotas do bot 0.2.0, eventos da outbox, \texttt{form-links}, palavras-chave, idempotência, rate limit, sandbox e contract tests & F4 (paralelo a F5) & handoff entregue \\
 \addlinespace[3pt]
-F7 Restante + Frontend & Content, Experiments, Safety, Insights, painel React & F5 & E2E verdes \\
+F7 Jornada e painéis & check-ins, Edu, experimentos, Care (CVV 188 e SAMU 192), insights, agregados com n ≥ 10 fixo, painéis da empresa e administrativo & F5, F6 & E2E verdes \\
 \addlinespace[3pt]
-F8 Hardening & observabilidade, segurança, backup/restore, release & F7 & checklist de produção \\
+F8 Hardening e piloto & observabilidade sem PII, backup cifrado e restauração testada, revisão OWASP ASVS, runbook de incidente, release do piloto & F7 & checklist de produção \\
 \end{xltabular}
+
+O frontend deixou de ser uma fase isolada. Como o participante agora usa formulários web, cada fatia de F4, F5 e F7 entrega backend e telas juntos. A primeira fatia recomendada é o Termo de Consentimento ponta a ponta (convite, link, oito etapas, CPF, três aceites e comprovante), porque todas as coletas dependem dele.
+
+\begin{xltabular}{\linewidth}{@{}L{2.4cm}YL{3.4cm}@{}}
+\caption{Decisões que bloqueiam fases}\label{tab:bloqueios}\\
+\toprule \textbf{Fase} & \textbf{Decisão} & \textbf{Referência} \\ \midrule\endfirsthead
+\toprule \textbf{Fase} & \textbf{Decisão} & \textbf{Referência} \\ \midrule\endhead
+\bottomrule\endlastfoot
+F2 & hardening da VM e cifragem do volume do banco & OQ-INF-07 \\
+F4 & texto e versão oficial do Termo, quarto aceite & CONF-22, OQ-PROD-08 \\
+F4 & retenção de CPF e telefone após o ciclo & OQ-LGPD-19 \\
+F5 & distribuição dos convites e vínculo com o setor & CONF-28, OQ-PROD-06 \\
+F5 & duração do piloto & CONF-25 \\
+F5 & gênero, menores de 18 anos, opções de Q05 e Q11 & CONF-24, 26, 29, 33 \\
+F5 & licença da Epworth e aprovação do catálogo T0 v9 & OQ-SCI-01, OQ-SCI-08 \\
+F5 & validade da assinatura do Termo de Compromisso & OQ-LGPD-18 \\
+F6 & hospedagem do bot e templates da Meta & OQ-WA-01, OQ-WA-18 \\
+F7 & gatilhos de segurança e perfil assistencial & OQ-SCI-09, CONF-27 \\
+\end{xltabular}
+
 
 \section{Papéis}
 O desenvolvedor da plataforma responde por backend, frontend, banco, infraestrutura e documentação. O desenvolvedor do WhatsApp cuida do bot, dos templates, do provedor de mensagens, de um eventual modelo de linguagem e dos testes de contrato do lado consumidor. A gestão do INTEGRA define escopo e calendário. O responsável científico aprova instrumentos, regras e conteúdos. O DPO e a área jurídica decidem bases legais, avisos, retenção e RIPD.

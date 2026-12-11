@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# INTEGRA Sono — fluxo ponta a ponta via curl contra o sandbox (Prism) ou backend local.
+# INTEGRA Sono: fluxo do bot via curl contra o sandbox (Prism) ou backend local. Contrato 0.2.0.
+# Consentimento e T0/T1 acontecem na web: este script não chama rotas de consentimento nem de avaliação.
 # Uso: set -a; source docs/api/examples/.env; set +a; bash docs/api/examples/curl_examples.sh
 # Requer: curl, jq, uuidgen. Sem segredos neste arquivo; tudo vem de variáveis de ambiente.
 # Obs.: no mock Prism as respostas são os exemplos do contrato (refs fixas), não estado real.
@@ -39,30 +40,23 @@ TOKEN="$(curl -sS --fail-with-body -X POST "$INTEGRA_API_BASE_URL/api/v1/oauth/t
   --data-urlencode "scope=$INTEGRA_SCOPES" | jq -r .access_token)"
 echo "token obtido (não imprimir em logs)" >&2
 
-step "2. Resolver telefone sintético"
+step "2. Eventos: aguardar participant.whatsapp_optin_ready (T0 concluído na web)"
+call GET "$WA/events?limit=50" | jq -c '[.items[] | select(.event_type=="participant.whatsapp_optin_ready") | .participant_ref]'
+echo "o bot envia o template de opt-in aprovado e espera a resposta do participante" >&2
+
+step "3. Resolver telefone sintético (mensagem recebida após o opt-in)"
 RES="$(call POST "$WA/participants/resolve" "{\"phone_e164\":\"$PHONE\"}")"
 echo "$RES" | jq -c '{resolution, state, next_step}'
 PR="$(echo "$RES" | jq -r .participant_ref)"
 [[ "$PR" != "null" ]] || { echo "NOT_RESOLVED: bot mostra mensagem genérica e encerra" >&2; exit 0; }
 
-step "3. Status de consentimento + aviso vigente"
-NV="$(call GET "$WA/participants/$PR/consents/status" | jq -r .current_notice.notice_version_id)"
-echo "notice_version_id=$NV"
-
-step "4. Registrar consentimento (após aceite explícito)"
-NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-call POST "$WA/participants/$PR/consents" "{\"notice_version_id\":\"$NV\",\"decision\":\"GRANTED\",\"purposes\":[\"PROGRAM_PARTICIPATION\",\"HEALTH_DATA_PROCESSING\",\"AGGREGATED_INDICATORS\"],\"channel\":\"WHATSAPP\",\"evidence\":{\"provider_message_id\":\"wamid.SINTETICO0001\",\"received_at\":\"$NOW\"}}" | jq -c '{status, recorded_at}'
+step "4. Estado do consentimento (concedido só na web; o bot apenas consulta)"
+call GET "$WA/participants/$PR/consents/status" | jq -c '{status, granted_purposes}'
 
 step "5. Jornada"
 call GET "$WA/participants/$PR/journey" | jq -c '{state, next_step}'
 
-step "6. Iniciar Scan T0 e responder uma pergunta"
-AS="$(call POST "$WA/participants/$PR/assessments" '{"type":"SCAN_T0"}' | jq -r .assessment_ref)"
-ACTIVE="$(call GET "$WA/participants/$PR/assessments/active")"
-CAT="$(echo "$ACTIVE" | jq -r .catalog_version)"; Q="$(echo "$ACTIVE" | jq -r .next_question_code)"
-call PUT "$WA/assessments/$AS/answers/$Q" "{\"catalog_version\":\"$CAT\",\"answer_state\":\"ANSWERED\",\"numeric_value\":2}" | jq -c '{question_code, answer_state, next_question_code}'
-
-step "7. Check-in matinal (data_referencia vem do backend)"
+step "6. Check-in matinal (data_referencia vem do backend)"
 NEXT="$(call GET "$WA/participants/$PR/checkins/next")"
 if [[ -n "$NEXT" ]]; then
   CK="$(echo "$NEXT" | jq -r .checkin_ref)"; DR="$(echo "$NEXT" | jq -r .data_referencia)"; CC="$(echo "$NEXT" | jq -r .catalog_version)"
@@ -71,12 +65,17 @@ else
   echo "204: nenhum check-in disponível agora" >&2
 fi
 
-step "8. Recomendações com explicação"
+step "7. Recomendações com explicação"
 call GET "$WA/participants/$PR/recommendations" | jq -c '[.items[] | {content_ref, rule: .reason.rule_id}]'
 
-step "9. Eventos (polling por cursor)"
-call GET "$WA/events?limit=50" | jq -c '{n: (.items|length), next_cursor, has_more}'
+step "8. Link de uso único para o T1 (após participant.reassessment_due)"
+# A url é credencial: enviar só ao participante. Aqui só imprimimos metadados, nunca a url.
+call POST "$WA/participants/$PR/form-links" '{"form":"T1"}' | jq -c '{form_link_ref, form, expires_at, single_use}'
 
-step "10. Pausar (comando 'pausar')"
+step "9. Palavra-chave PAUSAR"
+call POST "$WA/interactions" "{\"participant_ref\":\"$PR\",\"interaction_type\":\"KEYWORD_COMMAND\",\"keyword_code\":\"PAUSAR\",\"context_code\":\"PRIVACY_RIGHTS\",\"outcome\":\"SUCCESS\",\"llm_used\":false,\"occurred_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" | jq -c '{interaction_ref}'
 call POST "$WA/participants/$PR/pause" '{"reason_code":"USER_COMMAND"}' | jq -c '{state, effective_at}'
+
+step "10. Palavra-chave MEUS DADOS (pedido de acesso, LGPD art. 18)"
+call POST "$WA/participants/$PR/data-requests" '{"type":"ACCESS","channel_preference":"SECURE_LINK"}' | jq -c '{request_ref, type, status}'
 echo "fim" >&2

@@ -14,3 +14,5 @@ Formato: Contexto · Decisão · Alternativas · Consequências. Status: PROPOSE
 | [0008](ADR-0008-documentacao-como-codigo.md) | Documentação como código: OpenAPI e LaTeX versionados, gate documental | PROPOSED |
 | [0009](ADR-0009-agregados-com-supressao.md) | Agregados só pré-computados com limiar k e supressão complementar | PROPOSED |
 | [0010](ADR-0010-consentimento-append-only.md) | Consentimento como log append-only e gate de coleta | PROPOSED |
+| [0011](ADR-0011-formularios-web-e-acesso-por-link.md) | Formulários web do participante e da empresa com acesso por link | PROPOSED |
+| [0012](ADR-0012-termo-de-compromisso-e-gate-do-painel.md) | Termo de Compromisso como gate da campanha e do painel (k fixo em 10) | PROPOSED |

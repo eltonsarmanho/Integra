@@ -1,6 +1,6 @@
 # ADR-0001 — Monólito modular com Clean/Hexagonal Architecture
 
-Status: PROPOSED · 2026-12-07
+Status: APPROVED (plano aprovado pelo responsável em 2026-12-11) · 2026-12-07
 
 ## Contexto
 MVP para piloto em 1 empresa; equipe de 2 desenvolvedores em frentes distintas (plataforma e bot WhatsApp); VM compartilhada de 1 vCPU/3,8 GiB; dados de saúde com exigência forte de isolamento e auditoria; necessidade de transações consistentes (consentimento → coleta).

@@ -1,22 +1,33 @@
 % GERADO de ../../docs/privacy/DATA_INVENTORY.md por scripts/docs/md_to_latex.py — não editar à mão.
 \Needspace{8\baselineskip}
-\subsection{Empresa contratante (protótipo 1,
-Organizations)}\label{md-1-empresa-contratante-protuxf3tipo-1-organizations}
+\subsection{Empresa contratante (cadastro em 5 etapas,
+Organizations)}\label{md-1-empresa-contratante-cadastro-em-5-etapas-organizations}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1165}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1091}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0498}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0720}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0869}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0869}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1091}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0943}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0720}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1165}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0869}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1132}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1060}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0484}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0700}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0916}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0988}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1132}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0916}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0700}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1132}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0844}}@{}}
 \toprule\noalign{}
 \bfseries Campo &\bfseries Finalidade &\bfseries Cat. &\bfseries Titular &\bfseries Fonte &\bfseries Fluxo &\bfseries Base legal
-(sugestão, a validar) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
+(proposta) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
+Token do link de cadastro (somente o hash \mbox{SHA-256}), prazo, estado &
+Autorizar o preenchimento do cadastro & T & REP & Emitido pelo admin
+INTEGRA & \caminho{org.registration_invite} & Execução
+de contrato (art. 7º, V) & ADMIN & DB & Expiração + 30 dias &
+Eliminação \\
+\addlinespace[3pt]
+Rascunho do cadastro (etapas 1 a 4) & Retomar o preenchimento & E, P &
+REP & Formulário web & \caminho{/onboarding/company/*} →\allowbreak{}
+\caminho{org.registration_draft} & Execução de contrato
+& Sessão de cadastro, ADMIN & DB & Prazo proposto de 30 dias (\mbox{CONF-34},
+\mbox{OQ-PROD-07}) & Eliminação \\
+\addlinespace[3pt]
 CNPJ, razão social, nome fantasia, setor de atuação, porte & Identificar
-a contratante, contrato & E & --- & Formulário admin/\allowbreak{}empresa, lookup
-CNPJ (provedor a definir) & Painel →\allowbreak{} API →\allowbreak{}
-\caminho{org.company} & Não é dado pessoal (PJ). MEI
-pode identificar pessoa natural →\allowbreak{} execução de contrato (art. 7º, V) &
+a contratante e o contrato & E & --- & Formulário, consulta assistida de
+CNPJ (provedor a definir) & \caminho{org.company} & Não
+é dado pessoal (PJ). Se for MEI, execução de contrato (art. 7º, V) &
 ADMIN, EMPRESA (próprio tenant) & DB, backups & Contrato + 5 anos &
 Eliminação \\
 \addlinespace[3pt]
@@ -24,156 +35,235 @@ Site, telefone institucional, endereço da sede & Contato institucional &
 E & --- & Formulário & idem & idem & ADMIN, EMPRESA & DB & Contrato + 5
 anos & Eliminação \\
 \addlinespace[3pt]
-Logo (PNG re-encodado, hash, dimensões) & Comunicações do projeto & E &
---- & Upload & Painel →\allowbreak{} API →\allowbreak{} storage privado & Autorização de uso de
-marca (aceite opcional, \mbox{PROT-C-05}) & ADMIN, EMPRESA, bot (URL assinada
-temporária, se usada) & Storage privado & Até revogação do aceite ou fim
-do contrato & Eliminação do objeto \\
+Logo (PNG 1:1, mínimo 512×512, recodificado, com hash e dimensões) &
+Comunicações do projeto & E & --- & Upload &
+\caminho{/onboarding/company/logo} →\allowbreak{} storage privado &
+Autorização de uso de marca (aceite
+\caminho{brand_use}) & ADMIN, EMPRESA, bot (URL
+assinada temporária, se usada) & Storage privado & Até revogação do
+aceite ou fim do contrato & Eliminação do objeto \\
 \addlinespace[3pt]
-Total de colaboradores, setores (nome, quantidade) & Dimensionar piloto
-e recortes agregados & E & --- & Formulário &
-\caminho{org.sector} & Execução de contrato & ADMIN,
-EMPRESA, job de agregados & DB & Contrato + 5 anos & Eliminação \\
+Total de colaboradores, setores (nome, quantidade maior que zero, soma
+conferida) & Dimensionar o piloto e definir o único eixo de recorte
+agregado & E & --- & Formulário & \caminho{org.sector} &
+Execução de contrato & ADMIN, EMPRESA, job de agregados & DB & Contrato
++ 5 anos & Eliminação \\
 \addlinespace[3pt]
-Programa de bem-estar (s/\allowbreak{}n, nome), restrição de WhatsApp (s/\allowbreak{}n,
-descrição), canais internos, início/\allowbreak{}duração do piloto & Planejar piloto
-& E & --- & Formulário & \caminho{org.pilot_context} &
-Execução de contrato & ADMIN, EMPRESA & DB & Contrato + 5 anos &
-Eliminação \\
+Programa de bem-estar, restrição de WhatsApp, canais internos, início e
+duração do piloto & Planejar o piloto & E & --- & Formulário &
+\caminho{org.company},
+\caminho{campaign.campaign} & Execução de contrato &
+ADMIN, EMPRESA & DB & Contrato + 5 anos & Eliminação \\
 \addlinespace[3pt]
 Responsável pelo piloto: nome, cargo, e-mail, telefone & Contato
-operacional & ID/\allowbreak{}P & REP & Formulário &
-\caminho{org.contact} & Execução de contrato /\allowbreak{} legítimo
-interesse (art. 7º, V/\allowbreak{}IX) & ADMIN, EMPRESA (próprio) & DB & Contrato + 2
-anos & Eliminação \\
+operacional e signatário do Termo de Compromisso & ID/\allowbreak{}P & REP &
+Formulário & \caminho{org.contact} & Execução de
+contrato e legítimo interesse (art. 7º, V e IX) & ADMIN, EMPRESA
+(próprio) & DB & Contrato + 2 anos & Eliminação \\
 \addlinespace[3pt]
-Encarregado (DPO) da empresa: nome, e-mail & Contato de privacidade
-entre controladores/\allowbreak{}partes & ID/\allowbreak{}P & REP & Formulário &
-\caminho{org.contact} & Execução de contrato /\allowbreak{} obrigação
-legal & ADMIN, EMPRESA & DB & Contrato + 2 anos & Eliminação \\
+Encarregado (DPO) da controladora: nome, e-mail & Canal de privacidade
+da controladora e destinatário dos relatórios de auditoria (cláusula 6
+do compromisso) & ID/\allowbreak{}P & REP & Formulário &
+\caminho{org.company} & Obrigação legal (art. 41) e
+execução de contrato & ADMIN, EMPRESA & DB & Contrato + 2 anos &
+Eliminação \\
 \addlinespace[3pt]
 Contato de TI (\caminho{tiNome},
-\caminho{tiEmail}) & Sem UI no protótipo & ID/\allowbreak{}P & REP &
---- & --- & --- & --- & --- & \textbf{Não coletar} até haver finalidade
-(\mbox{PROT-C-10}) & --- \\
+\caminho{tiEmail}) & Sem finalidade definida & ID/\allowbreak{}P &
+REP & --- & --- & --- & --- & --- & \textbf{Não coletar} até haver
+finalidade (\mbox{PROT-C-10}) & --- \\
 \addlinespace[3pt]
-Aceites contratuais (código do termo, versão, aceito\_\allowbreak{}em, aceito\_\allowbreak{}por =
-usuário) & Prova de aceite contratual & T & REP/\allowbreak{}ADM & Painel &
+Aceites do cadastro (\caminho{data_processing},
+\caminho{brand_use},
+\caminho{employee_communication}), com versão, data e
+hora e signatário & Prova de aceite contratual & T & REP & Formulário &
 \caminho{org.contract_acceptance} (append-only) &
 Execução de contrato & ADMIN & DB & Contrato + 5 anos & Eliminação \\
 \addlinespace[3pt]
-IP/\allowbreak{}user-agent no aceite & Prova reforçada & T/\allowbreak{}P & REP & Requisição & ---
-& --- & --- & --- & \textbf{Não guardar} por padrão (\mbox{OQ-LGPD-06}) &
+Assinatura do Termo de Compromisso de Vedação de Acesso Individual
+(versão e hash do texto, campanha, signatário, data e hora, estado
+SIGNED, DECLINED, SUSPENDED ou RESCINDED, motivo) & Gate da campanha e
+do painel e prova da obrigação contratual (\mbox{ADR-0012}) & T/\allowbreak{}P & REP & Etapa
+5 do cadastro, ações do admin &
+\caminho{org.commitment_signature_event} (append-only)
+& Execução de contrato e exercício regular de direitos (art. 7º, V e
+VI). A validade da assinatura eletrônica simples está em \mbox{OQ-LGPD-18} &
+ADMIN, EMPRESA (próprio), DPO & DB, backups & Enquanto houver dados sob
+guarda (cláusula 8) + 5 anos {[}PROPOSTA{]} & Eliminação \\
+\addlinespace[3pt]
+IP e user-agent no aceite & Prova reforçada & T/\allowbreak{}P & REP & Requisição &
+--- & --- & --- & --- & \textbf{Não guardar} por padrão (\mbox{OQ-LGPD-06}) &
 --- \\
 \end{longtable}
 }
 
 \Needspace{8\baselineskip}
-\subsection{Participante: identidade e matrícula (Participants /
-cofre)}\label{md-2-participante-identidade-e-matruxedcula-participants--cofre}
+\subsection{Participante: identidade, convite e matrícula
+(Participants, cofre e
+Campaigns)}\label{md-2-participante-identidade-convite-e-matruxedcula-participants-cofre-e-campaigns}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1042}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0975}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0909}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0644}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1042}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0843}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1042}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0843}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0644}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1042}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0975}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1035}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1035}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0903}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0640}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0837}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0837}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1035}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0969}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0706}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1035}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0969}}@{}}
 \toprule\noalign{}
 \bfseries Campo &\bfseries Finalidade &\bfseries Cat. &\bfseries Titular &\bfseries Fonte &\bfseries Fluxo &\bfseries Base legal
-(sugestão) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
+(proposta) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Telefone E.164 (cifrado AEAD) & Convite e contato WhatsApp & ID & COL &
-Lista da empresa por canal seguro (\mbox{OQ-PROD-02}) & Upload admin →\allowbreak{} cofre &
-Fase de convite: legítimo interesse/\allowbreak{}contrato da empresa (a validar).
-Após adesão: consentimento & Módulo Identity (papel
-\caminho{integra_identity}), ASSIST com grant +
-\caminho{assist.contact} &
-\caminho{identity.*}, bot (já possui o número) & Ciclo +
-90 dias, ou até eliminação & Eliminação + crypto-shredding da DEK \\
+Convite individual (hash do token, campanha, setor, canal, prazo,
+estado) & Dar acesso ao Termo e ao T0 e vincular o participante ao setor
+(\mbox{CONF-28}, \mbox{OQ-PROD-06}) & T/\allowbreak{}P & COL & Gerado pelo admin INTEGRA por setor
+e distribuído pela empresa & \caminho{campaign.invite} &
+Execução de contrato com a controladora & ADMIN (sem saber quem
+aceitou). EMPRESA recebe o lote, mas não vê o estado individual & DB &
+Não aceitos: 30 dias após o fim da janela de adesão & Eliminação \\
 \addlinespace[3pt]
-\caminho{phone_lookup_hmac} + versão & Resolver
-participante sem decifrar & ID (pseudônimo com chave) & COL & Derivado &
-cofre & idem & Módulo Identity & \caminho{identity.*} &
-Igual ao telefone & Eliminação \\
+Link de uso único para T1 e retomada (hash, finalidade, prazo de 24 h,
+estado) & Reavaliação e retomada (\mbox{ADR-0011}) & T/\allowbreak{}P & COL & Pedido do bot
+(\caminho{form-links}) &
+\caminho{campaign.form_link} & Consentimento (art. 11,
+I), acessório & SVC\_\allowbreak{}WA (recebe a URL para enviar) & DB, bot (em
+trânsito) & Expiração + 30 dias & Eliminação \\
 \addlinespace[3pt]
-HMAC de supressão (recusa/\allowbreak{}saída) & Não reabordar quem recusou & ID
-(pseudônimo) & COL & Derivado &
-\caminho{privacy.suppression} & Legítimo interesse /\allowbreak{}
-exercício de direitos (a validar, \mbox{OQ-LGPD-13}) & Módulo Privacy & DB &
-Duração do contrato com a empresa & Eliminação \\
+Sessão do participante (cookie
+\caminho{__Host-integra_part}, finalidade, criação,
+último uso) & Manter o acesso restrito à finalidade do link & T/\allowbreak{}P & COL
+& Troca do token & \caminho{/participant/sessions} &
+Acessória às operações & Sistema & DB & 30 dias após expiração &
+Eliminação \\
 \addlinespace[3pt]
-Apelido (opcional) & Personalizar mensagens & P & COL & Titular via bot
-& cofre & Consentimento & Identity, bot &
+\textbf{CPF} (cifrado com \mbox{AES-256}-GCM, DEK por registro e KEK fora do
+banco) & Identificar o titular no aceite do Termo, deduplicar na
+campanha e confirmar a retomada (\mbox{ADR-0006}, \mbox{ADR-0011}) & ID & COL & Etapa
+8 do Termo & Web →\allowbreak{} API →\allowbreak{}
+\caminho{identity.participant_identity} & Comprovação
+do consentimento e exercício regular de direitos (art. 7º, II e VI,
+proposta). Validação jurídica e prazo em \mbox{OQ-LGPD-19} & Módulo Identity
+(papel \caminho{integra_identity}). Exibido só
+mascarado (\caminho{***.999.999-**}) no comprovante e em
+relatórios & \caminho{identity.*} & Ciclo + prazo do
+RIPD (\mbox{OQ-LGPD-19}) & Eliminação e crypto-shredding da DEK \\
+\addlinespace[3pt]
+\caminho{cpf_lookup_hmac} e
+\caminho{hmac_key_version} (unicidade por tenant) &
+Localizar sem decifrar & ID (pseudônimo com chave) & COL & Derivado &
+Cofre & idem & Módulo Identity & \caminho{identity.*} &
+Igual ao CPF & Eliminação \\
+\addlinespace[3pt]
+Telefone celular E.164 (cifrado) & Contato pelo WhatsApp depois do
+opt-in & ID & COL & Módulo 0 do T0 (fonte única proposta em \mbox{CONF-23}) &
+Web →\allowbreak{} API →\allowbreak{} cofre & Consentimento (aceite
+\caminho{whatsapp_contact}) & Módulo Identity. Exibido
+mascarado (\caminho{**99-**99}). Bot já conhece o número
+& \caminho{identity.*}, bot & Ciclo + prazo do RIPD
+(\mbox{OQ-LGPD-19}) & Eliminação e crypto-shredding \\
+\addlinespace[3pt]
+\caminho{phone_lookup_hmac} e versão & Resolver o
+participante do bot sem decifrar & ID (pseudônimo com chave) & COL &
+Derivado & Cofre & idem & Módulo Identity &
 \caminho{identity.*} & Igual ao telefone & Eliminação \\
 \addlinespace[3pt]
-CPF & --- & ID & COL & --- & --- & --- & --- & --- & \textbf{Não
-coletar} (\mbox{OQ-LGPD-03}) & --- \\
+HMAC de supressão (recusa ou saída) & Não reabordar quem recusou ou saiu
+& ID (pseudônimo) & COL & Derivado &
+\caminho{privacy.suppression} & Exercício regular de
+direitos (proposta, \mbox{OQ-LGPD-13} e \mbox{OQ-LGPD-19}) & Módulo Privacy & DB & Fim
+do contrato com a empresa & Eliminação \\
+\addlinespace[3pt]
+Nome e apelido & --- & ID & COL & --- & --- & --- & --- & --- &
+\textbf{Não coletar} (PRD 2.1, \mbox{OQ-LGPD-17} resolvida) & --- \\
 \addlinespace[3pt]
 \caminho{participant_id} (UUID) & Chave interna & P
-(pseudônimo) & COL & Gerado & todos os módulos & --- (acessório) &
-Módulos internos & DB & Até anonimização & Desvinculação/\allowbreak{}eliminação \\
+(pseudônimo) & COL & Gerado & Todos os módulos & Acessória & Módulos
+internos & DB & Até anonimização & Desvinculação ou eliminação \\
 \addlinespace[3pt]
 \caminho{participant_ref} & Identificador opaco para o
-bot & P (pseudônimo) & COL & Gerado & API →\allowbreak{} bot & --- & SVC\_\allowbreak{}WA & DB,
-bot & Igual ao telefone & Eliminação do mapeamento \\
+bot & P (pseudônimo) & COL & Gerado & API →\allowbreak{} bot & Acessória & SVC\_\allowbreak{}WA &
+DB, bot & Igual ao telefone & Eliminação do mapeamento \\
 \addlinespace[3pt]
-Tenant, campanha, setor, estado da matrícula
-(convidado/\allowbreak{}ativo/\allowbreak{}pausado/\allowbreak{}saiu) & Operar a jornada e gerar recortes
-agregados & P & COL & Admin/\allowbreak{}bot &
-\caminho{campaign.enrollment} & Consentimento /\allowbreak{} execução
-de programa & ADMIN (sem respostas), SVC\_\allowbreak{}WA (estado mínimo) & DB &
-Ciclo + 12 meses & Anonimização/\allowbreak{}eliminação \\
+Tenant, campanha, setor (FK composta obrigatória), estado da matrícula
+(convidado, ativo, pausado, saiu) & Operar a jornada e gerar o recorte
+agregado por setor & P & COL & Convite e eventos &
+\caminho{participant.participant},
+\caminho{campaign.enrollment} & Consentimento (art. 11,
+I) e execução do programa & ADMIN (sem respostas), SVC\_\allowbreak{}WA (estado
+mínimo) & DB & Ciclo + 12 meses & Anonimização ou eliminação \\
 \addlinespace[3pt]
-Autodeclaração ≥ 18 anos (booleano) & Elegibilidade & P & COL & Bot,
-antes do aviso & Privacy & Obrigação/\allowbreak{}proteção (art. 14, a validar) &
-Privacy & DB & Igual à matrícula & Eliminação \\
+Faixa etária (Q02, sem data de nascimento) & Contexto e elegibilidade. A
+faixa "Menos de 18 anos" encerra o formulário sem gravar respostas
+(proposta de \mbox{CONF-26}) & P & COL & Módulo 0 do T0 &
+\caminho{participant.participant} & Consentimento (art.
+11, I) & Job de agregados (só como quase-identificador controlado) & DB
+& Igual às respostas & Anonimização ou eliminação \\
 \addlinespace[3pt]
-Preferências: timezone, janela de sono, desaceleração, lembretes on/\allowbreak{}off,
-pausa & Respeitar rotina (US1.2) & P & COL & Bot &
-\caminho{participant.preferences} & Consentimento &
-SVC\_\allowbreak{}WA, jobs & DB & Ciclo + 90 dias & Eliminação \\
+Turno (Q05) & Contexto ocupacional e suporte a trabalho noturno (opções
+em revisão, \mbox{CONF-29}) & P & COL & Módulo 0 do T0 &
+\caminho{participant.participant} & Consentimento &
+CIENT (agregado), job de agregados & DB & Igual às respostas &
+Anonimização ou eliminação \\
 \addlinespace[3pt]
-Turno de trabalho & Contexto ocupacional e recortes & P & COL & Scan &
-Assessments & Consentimento & CIENT (agregado), job agregados & DB &
-Igual às respostas & Anonimização/\allowbreak{}eliminação \\
+Gênero (Q01) & Pendente & P & COL & T0 & --- & --- & --- & --- &
+\textbf{Item desabilitado no catálogo} até decisão (\mbox{CONF-24}, \mbox{OQ-LGPD-20})
+& --- \\
+\addlinespace[3pt]
+Preferências: fuso, janela preferida (Q06, "Indiferente" exclusivo),
+lembretes, desaceleração, pausa & Respeitar a rotina (US1.2) & P & COL &
+Módulo 0 do T0 e bot & \caminho{participant.preferences}
+& Consentimento & SVC\_\allowbreak{}WA, jobs & DB & Ciclo + 90 dias & Eliminação \\
 \end{longtable}
 }
 
 \Needspace{8\baselineskip}
-\subsection{Participante: consentimento e
-privacidade}\label{md-3-participante-consentimento-e-privacidade}
+\subsection{Participante: consentimento, direitos e
+transparência}\label{md-3-participante-consentimento-direitos-e-transparuxeancia}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1178}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1154}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0520}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0752}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0675}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0686}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1146}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1076}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0752}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1154}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0907}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1116}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1116}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0509}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0737}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1040}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0661}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1040}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1040}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0737}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.1116}}>{\RaggedRight\arraybackslash}p{(\linewidth - 20\tabcolsep) * \real{0.0888}}@{}}
 \toprule\noalign{}
 \bfseries Campo &\bfseries Finalidade &\bfseries Cat. &\bfseries Titular &\bfseries Fonte &\bfseries Fluxo &\bfseries Base legal
-(sugestão) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
+(proposta) &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Evento de consentimento (finalidade, ação, versão do aviso + hash,
-canal, origem, timestamp, \caminho{evidence_ref}) &
-Provar manifestação e gerir gate & T/\allowbreak{}P & COL & Bot & API →\allowbreak{}
-\caminho{privacy.consent_event} (append-only) &
-Obrigação de demonstrar consentimento /\allowbreak{} exercício regular de direitos (a
-validar) & Privacy, ADMIN (metadados), DPO & DB, backups & Fim do
-tratamento + 5 anos & Eliminação \\
+Versão do Termo de Consentimento (8 etapas, textos, hash, vigência) &
+Transparência e versionamento imutável & T & --- & CIENT e DPO &
+\caminho{privacy.notice_version} & --- & Público & DB &
+Permanente enquanto referenciada & --- \\
 \addlinespace[3pt]
-Avisos versionados (texto, hash, vigência) & Transparência & T & --- &
-CIENT/\allowbreak{}DPO & \caminho{privacy.notice} & --- & Todos
-(público) & DB & Permanente enquanto referenciados & --- \\
+Etapas visualizadas (\caminho{consent_step_viewed}) &
+Demonstrar que o titular percorreu o Termo & T/\allowbreak{}P & COL & Web &
+\caminho{privacy.consent_step_view} & Obrigação legal
+e exercício regular de direitos (art. 7º, II e VI, proposta) & Privacy,
+DPO & DB & Igual aos eventos de consentimento & Eliminação \\
 \addlinespace[3pt]
-Pedidos de titular (tipo, estado, prazos, resposta enviada, sem conteúdo
-de saúde) & Atender art. 18 e provar atendimento & T/\allowbreak{}P & COL &
-Bot/\allowbreak{}e-mail & \caminho{privacy.dsr_request} & Obrigação
-legal & ADMIN (\caminho{privacy.dsr.manage}), DPO & DB &
-5 anos após conclusão & Eliminação \\
+Eventos de consentimento por finalidade
+(\caminho{terms},
+\caminho{voluntariness},
+\caminho{whatsapp_contact}), ação, versão e hash,
+canal, origem (\caminho{web} ou
+\caminho{whatsapp_bot}), data e hora & Provar a
+manifestação e operar o gate (\mbox{ADR-0010}). O quarto aceite do protótipo
+está em \mbox{CONF-22} & T/\allowbreak{}P & COL & Web (concessão), bot (SAIR) &
+\caminho{privacy.consent_event} (append-only) & idem &
+Privacy, ADMIN (metadados), DPO & DB, backups & Fim do tratamento + 5
+anos & Bloqueio e depois eliminação \\
+\addlinespace[3pt]
+Comprovante (hash do conteúdo, versão, data e hora, CPF mascarado) &
+Entregar prova ao titular, emitida pelo servidor & T/\allowbreak{}P & COL & Gerado &
+\caminho{privacy.consent_receipt} & idem & Titular, DPO
+& DB & Igual aos eventos & Eliminação \\
+\addlinespace[3pt]
+Pedidos de titular (tipo, canal, estado, prazos, sem conteúdo de saúde)
+& Atender o art. 18 e as palavras-chave MEUS DADOS, PAUSAR e SAIR & T/\allowbreak{}P
+& COL & Bot, web, canal de privacidade &
+\caminho{privacy.dsr_request} & Obrigação legal & ADMIN
+com função DPO & DB & 5 anos após conclusão & Eliminação \\
 \addlinespace[3pt]
 Ledger de eliminação (\caminho{participant_id}, data) &
 Reaplicar eliminações após restore & T & COL & Job &
 \caminho{privacy.erasure_ledger} & Obrigação legal &
-OPS (restore), job & DB & Até expirar o backup mais antigo + 30 dias &
-Eliminação \\
+OPS (restore), job & DB & Backup mais antigo + 30 dias & Eliminação \\
 \end{longtable}
 }
 
@@ -183,103 +273,139 @@ Eliminação \\
 \texttt{participant\_\allowbreak{}id})}{Participante: dados de saúde e hábitos (pseudonimizados por participant\_id)}}\label{md-4-participante-dados-de-sauxfade-e-huxe1bitos-pseudonimizados-por-participant_id}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1168}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1307}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0818}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1028}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0888}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1098}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1028}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0679}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1028}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0958}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1201}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1345}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0842}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0770}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0914}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1129}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1057}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0698}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.1057}}>{\RaggedRight\arraybackslash}p{(\linewidth - 18\tabcolsep) * \real{0.0986}}@{}}
 \toprule\noalign{}
-\bfseries Dado &\bfseries Finalidade &\bfseries Cat. &\bfseries Fonte &\bfseries Fluxo &\bfseries Base legal (sugestão) &\bfseries Quem
+\bfseries Dado &\bfseries Finalidade &\bfseries Cat. &\bfseries Fonte &\bfseries Fluxo &\bfseries Base legal (proposta) &\bfseries Quem
 acessa &\bfseries Destino &\bfseries Retenção (proposta) &\bfseries Descarte \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Scan T0/\allowbreak{}T1: horários de sono (dia útil/\allowbreak{}fim de semana), latência,
-despertares, qualidade, recuperação, humor, concentração, cafeína,
-telas, ambiente, preocupações, ronco/\allowbreak{}pausas respiratórias & Devolutiva
-individual, regras de personalização/\allowbreak{}safety e agregados & S & Bot
-(respostas estruturadas) & API →\allowbreak{} \caminho{assessment.*}
-& Consentimento específico (art. 11, I), \mbox{OQ-LGPD-02} & Próprio titular
-(via bot), jobs de insight/\allowbreak{}agregado, CIENT só microdados autorizados,
-ASSIST só itens do gatilho & DB, backups & Ciclo + 12 meses →\allowbreak{} anonimizar
-ou eliminar & Anonimização/\allowbreak{}eliminação \\
+Sessão de preenchimento do T0 ou T1 (módulo atual, respostas parciais,
+\caminho{expires_at} de 3 dias, estado) & Retomada no
+servidor. Nada fica no navegador (\mbox{PROT-D-01}) & S & Web &
+\caminho{assessment.assessment_session} & Consentimento
+(art. 11, I) & Titular (sessão do link) & DB & 3 dias, depois eliminação
+do rascunho & Eliminação \\
 \addlinespace[3pt]
-Epworth (8 itens 0--3, escore 0--24) & Sonolência habitual (US2.2) & S &
-Bot & \caminho{assessment.*} & idem & idem & DB & idem &
+T0 v9 e T1: Q01 a Q25 (continuidade do sono, ambiente do quarto, sinais
+de alerta, contexto pessoal, preocupações antes de dormir, cafeína e
+horários) com \caminho{answer_state} & Devolutiva
+individual, regras de personalização e de segurança, agregados & S & Web
+& \caminho{/participant/assessments} →\allowbreak{}
+\caminho{assessment.*} & Consentimento específico e
+destacado (art. 11, I) & Titular, jobs de insight e de agregados, CIENT
+só com microdados autorizados (C10) & DB, backups & Ciclo + 12 meses,
+depois anonimização ou eliminação conforme o RIPD & Anonimização ou
+eliminação \\
+\addlinespace[3pt]
+Q22 "Faço uso de medicações" & Contexto pessoal, mantido pelo PRD 2.3
+(\mbox{CONF-31}) & S & Web & \caminho{assessment.*} & idem &
+Titular, jobs. Não entra em agregados com menos de 10 & DB & idem &
 idem \\
 \addlinespace[3pt]
-Diagnóstico prévio, medicações, gênero, texto livre "outros" & --- & S &
---- & --- & --- & --- & --- & \textbf{Não coletar} (\mbox{OQ-SCI-03}) & --- \\
+Q22 "Outros (informar)", texto livre & Contexto pessoal (\mbox{CONF-31}) & S
+(texto livre) & Web & \caminho{assessment.*} & idem &
+Titular. \textbf{Não vai ao LLM, não entra em agregados} e tem limite de
+tamanho & DB & Ciclo + 90 dias {[}PROPOSTA{]} & Eliminação \\
 \addlinespace[3pt]
-Check-in matinal (horas, qualidade, recuperação, humor,
+Epworth (\mbox{ESS-01} a \mbox{ESS-08}, 0 a 3, escore derivado de 0 a 24) & Sonolência
+habitual (US2.2). Exibido como "X de 24" (\mbox{OQ-SCI-08}) & S & Web &
+\caminho{assessment.*} & idem & idem & DB & Ciclo + 12
+meses & Anonimização ou eliminação \\
+\addlinespace[3pt]
+Check-in matinal (horários, duração estimada, qualidade, recuperação,
 \caminho{data_referencia}) & Acompanhamento diário & S
 & Bot & \caminho{checkin.*} & idem & Titular, jobs & DB
 & idem & idem \\
 \addlinespace[3pt]
-Check-in diurno (energia, fadiga, concentração, função) & idem & S & Bot
+Check-in diurno (energia, sonolência, humor, concentração, raciocínio,
+cansaço interferindo nas atividades) & idem (US3.2 do PRD 2.3) & S & Bot
 & \caminho{checkin.*} & idem & idem & DB & idem &
 idem \\
 \addlinespace[3pt]
-Check-in noturno (cafeína, tela, desaceleração) & idem & S/\allowbreak{}P & Bot &
-\caminho{checkin.*} & idem & idem & DB & idem & idem \\
+Check-in noturno (cafeína, álcool, telas, desaceleração) & idem & S/\allowbreak{}P &
+Bot & \caminho{checkin.*} & idem & idem & DB & idem &
+idem \\
 \addlinespace[3pt]
-Experimentos 7 dias (estratégia, meta, registros S/\allowbreak{}P/\allowbreak{}N, avaliação final,
-comentário) & Experimento comportamental & S/\allowbreak{}P & Bot &
+Apetite, vontade de doces, atividade física & --- & S & --- & --- & ---
+& --- & --- & \textbf{Fora do MVP} (PRD 2.3, D7) & --- \\
+\addlinespace[3pt]
+Experimentos de 7 dias (estratégia, período, registros, avaliação final)
+& Experimento comportamental & S/\allowbreak{}P & Bot &
 \caminho{experiment.*} & idem & Titular, jobs & DB &
-idem & idem \\
+Ciclo + 12 meses & Anonimização ou eliminação \\
 \addlinespace[3pt]
 Comentário livre do experimento & Avaliação qualitativa & S (texto
 livre) & Bot & \caminho{experiment.*} & idem & Titular,
-CIENT só agregado/\allowbreak{}autorizado & DB & Proposta: \textbf{não coletar} texto
-livre no MVP ou limitar a 280 caracteres com aviso & Eliminação \\
+CIENT só agregado ou autorizado & DB & Proposta: limitar a 280
+caracteres com aviso, ciclo + 90 dias & Eliminação \\
+\addlinespace[3pt]
+Enquetes, quizzes e Modo Desaceleração Noturna & Engajamento educativo
+(indicador de educação, US7.1) & P & Bot & \textbf{Não modelado}
+(lacuna) & Consentimento & --- & --- & Definir antes de coletar & --- \\
 \addlinespace[3pt]
 Insights individuais (panorama, associações) & Devolutiva & S (derivado)
 & Job & \caminho{insights.*} & idem & Titular (via bot)
 & DB & Recalculável, 90 dias & Eliminação \\
 \addlinespace[3pt]
-Eventos de safety (regra, gravidade, orientação enviada, estado do
-encaminhamento) & Segurança do participante (US8.1) & S & Regras sobre
-respostas & \caminho{safety.*} (acesso restrito) &
-Consentimento /\allowbreak{} tutela da saúde (a validar, \mbox{OQ-LGPD-12}) & ASSIST com
-grant, CIENT (regras, agregados) & DB & 5 anos (proposta, a validar) &
-Eliminação \\
+Encaminhamentos e eventos de segurança (regra, gravidade, orientação
+apresentada, motivo, estado, sem presumir atendimento) & Segurança do
+participante (US8.1), incluindo o protocolo de autolesão com CVV 188 e
+SAMU 192 & S & Regras sobre respostas e mensagens &
+\caminho{safety.*} (acesso restrito) & Consentimento
+(art. 11, I) ou outra hipótese do art. 11, II, a definir pelo jurídico
+(\mbox{OQ-LGPD-12}) & CIENT (regras e agregados). ASSIST desativado (\mbox{CONF-27}) &
+DB & 5 anos {[}PROPOSTA, a validar{]} & Eliminação \\
 \addlinespace[3pt]
-Grants e justificativas de acesso assistencial & Responsabilização & T/\allowbreak{}P
-& ASSIST & \caminho{safety.access_grant} &
-Obrigação/\allowbreak{}legítimo interesse (a validar) & DPO, auditoria & DB & 5 anos
-& Eliminação \\
+Grants de acesso assistencial & Responsabilização & T/\allowbreak{}P & --- &
+\caminho{safety.access_grant} & --- & --- & --- &
+\textbf{Inativo} enquanto a feature flag estiver desligada (\mbox{CONF-27}) &
+--- \\
 \addlinespace[3pt]
-Registro de interação IA (tipo, regra, resultado, sem texto) & US8.2 &
-T/\allowbreak{}P & Bot & \caminho{integration.interaction_log} &
-Consentimento/\allowbreak{}legítimo interesse (a validar) & CIENT (agregado), ADMIN
+Interação IA (tipo, contexto autorizado, regra acionada, resultado, sem
+texto) & US8.2 & T/\allowbreak{}P & Bot &
+\caminho{integration.interaction_log} & Consentimento e
+exercício regular de direitos (proposta) & CIENT (agregado), ADMIN
 (operacional) & DB & 12 meses & Eliminação \\
-\addlinespace[3pt]
-Quiz/\allowbreak{}palestra (educação, PRD US7.1) & Indicador de educação & P &
-\textbf{não modelado} (lacuna) & --- & --- & --- & --- & Definir antes
-de coletar & --- \\
 \end{longtable}
 }
 
 \Needspace{8\baselineskip}
-\subsection{Dados agregados e
-analytics}\label{md-5-dados-agregados-e-analytics}
+\subsection{Dados agregados, auditoria de acesso e
+analytics}\label{md-5-dados-agregados-auditoria-de-acesso-e-analytics}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1783}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1325}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1184}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1134}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1339}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1015}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1188}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1033}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1508}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1314}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1184}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.0938}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1273}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1304}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1095}}>{\RaggedRight\arraybackslash}p{(\linewidth - 14\tabcolsep) * \real{0.1384}}@{}}
 \toprule\noalign{}
-\bfseries Dado &\bfseries Finalidade &\bfseries Cat. &\bfseries Fluxo &\bfseries Base legal (sugestão) &\bfseries Quem acessa &\bfseries Retenção (proposta) &\bfseries Observação \\
+\bfseries Dado &\bfseries Finalidade &\bfseries Cat. &\bfseries Fluxo &\bfseries Base legal (proposta) &\bfseries Quem acessa &\bfseries Retenção (proposta) &\bfseries Observação \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
 Indicadores publicados (snapshot por período, n arredondado, células
-suprimidas) & Painel corporativo (US7.1) & Protegido, \textbf{não}
-presumir anônimo (\mbox{OQ-LGPD-11}) & Job →\allowbreak{}
-\caminho{insights.published_*} & Depende de \mbox{OQ-LGPD-11}
-& EMPRESA (próprio tenant), ADMIN, CIENT & Contrato + 5 anos &
-\mbox{ADR-0009} \\
+suprimidas, \textbf{n ≥ 10 fixo}) & Painel corporativo (US7.1) e séries
+para o PGR (\mbox{NR-1}) & Agregado protegido. Não presumir anônimo sem teste
+(\mbox{OQ-LGPD-11}) & Job →\allowbreak{} \caminho{insights.published_*} &
+Art. 12 e art. 11, II, a (PRD 2.3) & EMPRESA (próprio tenant, com
+compromisso vigente), ADMIN, CIENT & Contrato + 5 anos & \mbox{ADR-0009}. Sem
+ranking de saúde, produtividade ou sono \\
 \addlinespace[3pt]
-Eventos de analytics (scan\_\allowbreak{}started, checkin\_\allowbreak{}completed, \ldots) &
-Métricas de produto (\mbox{RNF-07}) & P (pseudônimo) & Outbox →\allowbreak{} tabela de
-eventos & Legítimo interesse /\allowbreak{} consentimento (a validar) & ADMIN
-(agregado) & 12 meses, depois agregação & Sem conteúdo de resposta \\
+Evento de acesso (perfil, campanha, recorte, resultado permitido ou
+bloqueado, motivo, data e hora) & Auditoria do painel e histórico de
+acessos a pedido do titular (cláusula 6) & T/\allowbreak{}P &
+\caminho{audit.access_event} & Art. 11, II, a e d &
+ADMIN com função DPO, OPS (integridade) & 5 anos & Inclui
+\caminho{panel_access_blocked},
+\caminho{aggregate_scope_blocked},
+\caminho{individual_access_attempted} e
+\caminho{individual_access_sanctioned} \\
+\addlinespace[3pt]
+Eventos de analytics (28 eventos da seção 10 do PRD 2.3) & Métricas de
+produto (\mbox{RNF-07}) & P (pseudônimo) & Outbox →\allowbreak{} tabela de eventos &
+Legítimo interesse ou consentimento (proposta, a validar) & ADMIN
+(agregado) & 12 meses, depois agregação & Sem conteúdo de resposta nem
+CPF \\
 \end{longtable}
 }
 
@@ -288,27 +414,29 @@ eventos & Legítimo interesse /\allowbreak{} consentimento (a validar) & ADMIN
 serviços}\label{md-6-usuuxe1rios-do-painel-e-serviuxe7os}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2644}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1319}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1024}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0725}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1155}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1437}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1697}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2547}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1301}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1024}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0725}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1143}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1608}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1652}}@{}}
 \toprule\noalign{}
 \bfseries Dado &\bfseries Finalidade &\bfseries Cat. &\bfseries Titular &\bfseries Quem acessa &\bfseries Retenção (proposta) &\bfseries Descarte \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Nome, e-mail, papel, escopo, registro profissional (ASSIST) &
-Autenticar/\allowbreak{}autorizar & ID/\allowbreak{}P & ADM & ADMIN & Vigência + 2 anos &
-Eliminação/\allowbreak{}desativação \\
+Nome, e-mail, papel, escopo & Autenticar e autorizar & ID/\allowbreak{}P & ADM, REP &
+ADMIN & Vigência + 2 anos & Eliminação ou desativação \\
+\addlinespace[3pt]
+Registro profissional (ASSIST) & --- & ID/\allowbreak{}P & ADM & --- & \textbf{Não
+coletar} enquanto o perfil estiver desativado (\mbox{CONF-27}) & --- \\
 \addlinespace[3pt]
 Hash Argon2id, segredo TOTP (cifrado), códigos de recuperação (hash) &
-Autenticação & T (credencial) & ADM & Ninguém em claro & Até
-troca/\allowbreak{}desativação & Eliminação imediata na desativação \\
+Autenticação & T (credencial) & ADM & Ninguém em claro & Até troca ou
+desativação & Eliminação imediata na desativação \\
 \addlinespace[3pt]
 Sessões (hash do ID, criação, último uso, IP, user-agent) & Segurança de
 sessão & T/\allowbreak{}P & ADM & OPS (agregado), segurança & 30 dias após expiração
 & Eliminação \\
 \addlinespace[3pt]
 Clients de serviço (client\_\allowbreak{}id, hash do segredo, scopes, validade) &
-Autenticar bot & T & --- & ADMIN & Vigência + 1 ano (metadados) &
+Autenticar o bot & T & --- & ADMIN & Vigência + 1 ano (metadados) &
 Eliminação do hash na revogação \\
 \end{longtable}
 }
@@ -318,7 +446,7 @@ Eliminação do hash na revogação \\
 backups}\label{md-7-dados-tuxe9cnicos-logs-e-backups}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1467}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1813}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1524}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1312}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1397}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1267}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1220}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1534}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1691}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1670}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1270}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1339}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1327}}>{\RaggedRight\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1168}}@{}}
 \toprule\noalign{}
 \bfseries Dado &\bfseries Conteúdo permitido &\bfseries Proibido &\bfseries Quem acessa &\bfseries Destino &\bfseries Retenção
 (proposta) &\bfseries Descarte \\
@@ -326,33 +454,39 @@ backups}\label{md-7-dados-tuxe9cnicos-logs-e-backups}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Trilha de auditoria & quem/\allowbreak{}quando/\allowbreak{}ação/\allowbreak{}recurso
-(UUID)/\allowbreak{}resultado/\allowbreak{}correlation-id & respostas, telefone, justificativa
-clínica & ADMIN (auditor), DPO & \caminho{audit.*} +
-âncora externa & 5 anos & Expurgo por partição \\
+Trilha de auditoria & Quem, quando, ação, recurso (UUID), resultado,
+correlation-id & Respostas, CPF, telefone, justificativa clínica & ADMIN
+(auditor), DPO & \caminho{audit.*} + âncora externa & 5
+anos & Expurgo por partição \\
 \addlinespace[3pt]
-Logs de aplicação (JSON) & rota, status, latência, correlation-id,
-client\_\allowbreak{}id, papel & PII, saúde, payloads, tokens & OPS & stdout →\allowbreak{}
-coletor local & 30 dias & Rotação \\
+Logs de aplicação (JSON) & Rota (sem query string), status, latência,
+correlation-id, client\_\allowbreak{}id, papel & PII, saúde, payloads, \textbf{tokens
+de link}, CPF & OPS & stdout →\allowbreak{} coletor local & 30 dias & Rotação \\
 \addlinespace[3pt]
-Log de segurança (login, bloqueio, IP do admin) & eventos de
-autenticação & senhas, códigos TOTP & Segurança/\allowbreak{}OPS & DB/\allowbreak{}arquivo & 90
-dias & Eliminação \\
+Logs de acesso do proxy (Traefik) & Método, rota sanitizada, status &
+Tokens de link e query strings com segredo & OPS & Arquivo local & 30
+dias & Rotação \\
 \addlinespace[3pt]
-Métricas & contadores/\allowbreak{}histogramas sem labels pessoais & IDs de
-participante como label & OPS & Prometheus/\allowbreak{}local & 90 dias & Rotação \\
+Log de segurança (login, bloqueio, IP do admin, tentativas de retomada
+por CPF sem o CPF) & Eventos de autenticação & Senhas, códigos TOTP, CPF
+digitado & Segurança e OPS & DB ou arquivo & 90 dias & Eliminação \\
 \addlinespace[3pt]
-Idempotency keys + hash do corpo & Deduplicação & corpo em claro &
-Sistema & DB & 24 h (+7 dias purge) & Eliminação \\
+Métricas & Contadores e histogramas sem rótulos pessoais & IDs de
+participante como rótulo & OPS & Prometheus ou local & 90 dias &
+Rotação \\
 \addlinespace[3pt]
-Outbox & eventos de domínio com IDs & conteúdo de respostas & Sistema,
+Idempotency keys e hash do corpo & Deduplicação & Corpo em claro &
+Sistema & DB & 24 h (+7 dias para purge) & Eliminação \\
+\addlinespace[3pt]
+Outbox & Eventos de domínio com IDs & Conteúdo de respostas & Sistema,
 SVC\_\allowbreak{}WA (polling) & DB & 30 dias após entrega & Eliminação \\
 \addlinespace[3pt]
 Backups \caminho{pg_dump} cifrados
-(\caminho{age}) & Cópia de todo o banco (inclui cofre
-cifrado) & chaves KEK/\allowbreak{}HMAC & OPS (restore com custódia dupla) & Destino
-externo (\mbox{OQ-SEC-05}) & 7 diários + 4 semanais + 3 mensais (≈ 90 dias) &
-Expiração + eliminação no destino \\
+(\caminho{age}), sobre volume cifrado com \mbox{AES-256}
+(\mbox{OQ-INF-07}) & Cópia de todo o banco (inclui o cofre cifrado) & Chaves
+KEK e HMAC & OPS (restore com custódia dupla) & Destino externo
+(\mbox{OQ-SEC-05}) & 7 diários + 4 semanais + 3 mensais (cerca de 90 dias) &
+Expiração e eliminação no destino \\
 \addlinespace[3pt]
 Segredos (KEK, HMAC, JWT, DB) & --- & --- & OPS (2 custodiantes) &
 Docker secrets + escrow offline & Vigência + período de transição &
@@ -365,8 +499,9 @@ Destruição documentada \\
 
 \input{figures/fluxo-dados}
 
-Terceiros/operadores potenciais (a confirmar no ROPA): provedor da VM,
-provedor WhatsApp (Meta/BSP), hospedagem do bot, eventual provedor de
-LLM do bot, provedor de lookup de CNPJ, destino de backup, provedor de
-e-mail transacional.
+Terceiros e suboperadores potenciais (a confirmar no ROPA): provedor da
+VM, Meta Cloud API (apenas infraestrutura de mensageria, conforme o
+PRD), hospedagem do bot, eventual provedor de LLM do bot (sem dado
+identificável, D13), provedor de consulta de CNPJ, destino de backup e
+provedor de e-mail transacional.
 

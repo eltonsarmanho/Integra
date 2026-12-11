@@ -10,8 +10,8 @@ generated:
 	python3 $(ROOT)/scripts/docs/openapi_to_latex.py $(ROOT)/docs/api/openapi.yaml > appendices/B-catalogo-endpoints.tex
 	$(MD2TEX) $(ROOT)/docs/api/WHATSAPP_INTEGRATION_CONTRACT.md > generated/whatsapp-contract.tex
 	$(MD2TEX) $(ROOT)/docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md --shift 0 > generated/whatsapp-quickstart.tex
-	$(MD2TEX) $(ROOT)/docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md --lines 76:248 --shift -2 > generated/tdd001-modelo.tex
-	$(MD2TEX) $(ROOT)/docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md --lines 427:480 --shift -2 > generated/tdd001-migracao.tex
+	$(MD2TEX) $(ROOT)/docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md --lines 86:276 --shift -2 > generated/tdd001-modelo.tex
+	$(MD2TEX) $(ROOT)/docs/technical-design-docs/TDD-001-POSTGRESQL-MIGRATION.md --lines 484:544 --shift -2 > generated/tdd001-migracao.tex
 	$(MD2TEX) $(ROOT)/docs/database/MYSQL_TO_POSTGRESQL_MAPPING.md --wide > generated/mysql-pg-mapping.tex
 	$(MD2TEX) $(ROOT)/docs/database/DATA_DICTIONARY.md > generated/data-dictionary.tex
 	$(MD2TEX) $(ROOT)/docs/privacy/DATA_INVENTORY.md --shift 0 --wide --figure figures/fluxo-dados > generated/data-inventory.tex

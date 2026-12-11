@@ -49,3 +49,11 @@ Nenhum pacote instalado, nenhum serviço alterado, nenhuma porta/firewall modifi
 2. Swap 2 GB + limites de recursos.
 3. Stack `integra` (PostgreSQL 18 próprio, API, frontend estático) atrás do Traefik existente, rede isolada, volume persistente, backup criptografado diário com teste de restore.
 4. Nenhum dado real até RIPD/bases legais aprovados.
+
+## 6. Implantação realizada em 2026-12-11 (autorizada pelo responsável)
+- **Reaproveitado:** Docker Swarm, rede overlay `easypanel`, Traefik 3.7.13 (provedor Docker com rótulos no contêiner, resolvedor `letsencrypt`) e a imagem `postgres:18` já presente.
+- **Criado:** stack `integra` (`deploy/integra-stack.yml`) com três serviços. `integra_db` (PostgreSQL 18 próprio, volume `integra_pgdata`, rede interna `integra_integra_internal`, sem porta publicada, limite de 512 MB), `integra_api` (limite de 384 MB) e `integra_web` (limite de 64 MB). Quatro Docker secrets (`integra_db_owner_password`, `integra_database_url`, `integra_kek`, `integra_hmac_keys`).
+- **Endereço:** `https://integra.187-53-127-216.sslip.io` (nome provisório por sslip.io, sem domínio próprio). Certificado Let's Encrypt emitido pelo Traefik.
+- **Segredos:** cópia em `~/integra-secrets` (permissão 700, arquivos 600) na VM, incluindo `admin-bootstrap.txt` (senha e segredo TOTP iniciais) e `bot-client.txt` (credencial do cliente do bot em sandbox). Mover uma cópia da chave de cifra (`kek.hex`) para fora do servidor. Sem ela, os dados cifrados são irrecuperáveis.
+- **Não tocado:** n8n e seu banco, Easypanel, configuração de SSH e firewall. Os achados VM-01 e VM-02 seguem pendentes.
+- **Recursos:** uso de memória adicional previsto até cerca de 960 MB no limite, com 2,9 GB disponíveis antes da implantação.

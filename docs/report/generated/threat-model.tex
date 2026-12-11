@@ -10,14 +10,13 @@
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-\mbox{AS-01} & Respostas de saúde, Epworth, check-ins, experimentos &
-Crítica \\
+\mbox{AS-01} & Respostas de saúde (T0, T1, Epworth, medicações e texto livre de
+Q22), check-ins, experimentos & Crítica \\
 \addlinespace[3pt]
-\mbox{AS-02} & Identidade do participante (telefone, apelido) e mapeamento
-\caminho{participant_ref} & Crítica \\
+\mbox{AS-02} & Identidade do participante (CPF e telefone cifrados, HMAC) e
+mapeamento \caminho{participant_ref} & Crítica \\
 \addlinespace[3pt]
-\mbox{AS-03} & Eventos de safety, encaminhamentos, grants assistenciais &
-Crítica \\
+\mbox{AS-03} & Eventos de segurança e encaminhamentos & Crítica \\
 \addlinespace[3pt]
 \mbox{AS-04} & Chaves: KEK, \caminho{K_lookup},
 \caminho{K_totp}, \caminho{K_audit},
@@ -38,6 +37,14 @@ Alta \\
 \mbox{AS-10} & Dados da empresa e contatos & Média \\
 \addlinespace[3pt]
 \mbox{AS-11} & Disponibilidade do serviço (jornada diária) & Média \\
+\addlinespace[3pt]
+\mbox{AS-12} & Tokens de convite, de cadastro e de formulário, e sessões do
+participante & Alta \\
+\addlinespace[3pt]
+\mbox{AS-13} & Termo de Compromisso (versões, assinaturas, estados) e eventos
+de acesso (integridade) & Alta \\
+\addlinespace[3pt]
+\mbox{AS-14} & Rascunhos no servidor (T0, T1 e cadastro da empresa) & Alta \\
 \end{longtable}
 }
 
@@ -45,7 +52,7 @@ Alta \\
 \subsection{Atores de ameaça}\label{md-2-atores-de-ameauxe7a}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3612}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3107}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3281}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3069}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2861}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4070}}@{}}
 \toprule\noalign{}
 \bfseries Ator &\bfseries Motivação &\bfseries Capacidade \\
 \midrule\noalign{}
@@ -55,9 +62,15 @@ Alta \\
 Atacante externo oportunista & Credenciais, ransomware, mineração &
 Varredura, credential stuffing, exploits públicos \\
 \addlinespace[3pt]
-Gestor/\allowbreak{}usuário de empresa curioso ou mal-intencionado & Saber quem tem
-problema de sono/\allowbreak{}humor e quem participa & Acesso legítimo ao painel
-agregado e conhecimento do quadro de pessoal \\
+Gestor ou usuário da empresa controladora, curioso ou mal-intencionado &
+Saber quem tem problema de sono ou de humor e quem participa, ou usar
+indicadores para avaliar desempenho & Acesso legítimo ao painel
+agregado, conhecimento do quadro de pessoal, distribuição dos convites e
+pressão sobre a operadora por canais informais \\
+\addlinespace[3pt]
+Colega ou familiar com acesso ao link & Ver ou preencher dados de outra
+pessoa & Recebe link encaminhado, vê a tela ou o histórico do
+navegador \\
 \addlinespace[3pt]
 Usuário de outra empresa (tenant) & Dados de concorrente & Sessão válida
 em outro tenant \\
@@ -65,7 +78,8 @@ em outro tenant \\
 Insider INTEGRA (Admin/\allowbreak{}Ops) & Curiosidade, venda de dados & Acesso
 privilegiado \\
 \addlinespace[3pt]
-Profissional assistencial & Acesso além do caso & Papel legítimo \\
+Profissional assistencial & Acesso além do caso & Perfil desativado no
+MVP (\mbox{CONF-27}). Volta a ser ator se for ativado \\
 \addlinespace[3pt]
 Bot comprometido /\allowbreak{} 2º dev & Exfiltração via API & Credencial válida com
 scopes \\
@@ -86,6 +100,15 @@ confiança}\label{md-3-fronteiras-de-confianuxe7a}
 compartilhado · TB5 backups · TB6 administração (painel e SSH) · TB7
 bot↔LLM.
 
+Na versão 0.2.0, o nó "Navegador" de TB2 representa também o navegador
+do participante (\caminho{/api/v1/participant/*}) e o do
+responsável pelo cadastro da empresa
+(\caminho{/api/v1/onboarding/company/*}). As duas
+superfícies entram pelo mesmo Traefik, com TLS 1.3, e por isso não criam
+fronteira nova no diagrama. Suas ameaças estão em TB2-L. O TLS 1.3 vale
+para TB1, TB2 e TB5, e o AES-256 em repouso vale para o volume de TB3 e
+os backups de TB5 (OQ-INF-07).
+
 \Needspace{8\baselineskip}
 \subsection{STRIDE por fronteira}\label{md-4-stride-por-fronteira}
 
@@ -93,7 +116,7 @@ bot↔LLM.
 \subsubsection{TB1: Bot ↔ API}\label{md-tb1-bot--api}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3039}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3597}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0891}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2794}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3841}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0891}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}@{}}
 \toprule\noalign{}
 \bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries API Top 10 &\bfseries Residual \\
 \midrule\noalign{}
@@ -107,9 +130,10 @@ Médio \\
 T & Replay/\allowbreak{}duplicação de respostas & Idempotency-Key + hash do corpo,
 TLS & API6 & Baixo \\
 \addlinespace[3pt]
-R & Bot nega ter registrado consentimento &
+R & Bot nega ter registrado revogação (SAIR) ou pausa &
 \caminho{evidence_ref} do provedor, auditoria com
-client\_\allowbreak{}id & --- & Baixo \\
+client\_\allowbreak{}id. Desde a 0.2.0 o bot não grava consentimento nem respostas do
+T0 e T1 & --- & Baixo \\
 \addlinespace[3pt]
 I & Enumeração de telefones via \caminho{resolve} e BOLA
 por \caminho{participant_ref} & Respostas
@@ -117,16 +141,21 @@ indistinguíveis, rate limit, \caminho{participant_ref}
 opaco e verificado contra matrícula ativa & API1, API3 & Baixo \\
 \addlinespace[3pt]
 I & Respostas excessivas (dados além do necessário) & DTOs mínimos por
-rota & API3 & Baixo \\
+rota. Nenhuma rota devolve CPF & API3 & Baixo \\
 \addlinespace[3pt]
-D & Inundação de requisições & Rate limit por client/\allowbreak{}rota, tamanho de
+S/\allowbreak{}I & Bot pede \caminho{form-links} para participante
+alheio e repassa a URL & Scope \caminho{wa.forms.links},
+\caminho{participant_ref} com matrícula ativa, link de
+uso único com 24 h, auditoria por client\_\allowbreak{}id & API1 & Baixo \\
+\addlinespace[3pt]
+D & Inundação de requisições & Rate limit por client e rota, tamanho de
 payload, paginação & API4 & Médio (1 vCPU) \\
 \addlinespace[3pt]
 E & Bot chama rotas admin & Audience e scopes, roteadores separados &
 API5 & Baixo \\
 \addlinespace[3pt]
---- & Fluxo de negócio abusado (ex.: completar scan em massa,
-exportações repetidas) & Quotas por participante/\allowbreak{}dia & API6 & Baixo \\
+--- & Fluxo de negócio abusado (geração de links em massa, exportações
+repetidas) & Quotas por participante e por dia & API6 & Baixo \\
 \end{longtable}
 }
 
@@ -135,7 +164,7 @@ exportações repetidas) & Quotas por participante/\allowbreak{}dia & API6 & Bai
 (painel)}\label{md-tb2-navegador--api-painel}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2633}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3726}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1052}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1352}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2476}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3467}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0891}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1929}}@{}}
 \toprule\noalign{}
 \bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries API Top 10 &\bfseries Residual \\
 \midrule\noalign{}
@@ -164,8 +193,22 @@ R & Admin nega alteração & Auditoria hash-chain & --- & Baixo \\
 \addlinespace[3pt]
 I & BOLA entre empresas & Filtro de tenant + RLS + 404 & API1 & Baixo \\
 \addlinespace[3pt]
-I & Reidentificação por agregados & \mbox{ADR-0009}, snapshots, sem filtros
-livres & API3, API6 & Médio \\
+I & Reidentificação por agregados & \mbox{ADR-0009} com n ≥ 10 fixo, snapshots,
+sem filtros livres, recorte com n \textless{} 10 bloqueado (422
+\caminho{aggregate_scope_blocked}) e auditado & API3,
+API6 & Médio \\
+\addlinespace[3pt]
+E & Empresa usa o painel sem Termo de Compromisso vigente ou depois de
+suspensão & Gate em toda rota de \caminho{/company/*}
+(403 \caminho{commitment_required}, evento
+\caminho{panel_access_blocked}), verificado a cada
+requisição e não só no login & API5 & Baixo \\
+\addlinespace[3pt]
+E & Empresa obtém dado individual por pedido informal à operadora &
+Recusa obrigatória, registro
+\caminho{individual_access_attempted}, relatório ao
+DPO, sanção \caminho{individual_access_sanctioned}
+(\mbox{PB-07}) & --- & Médio (controle organizacional) \\
 \addlinespace[3pt]
 I & XSS rouba dados da página & React sem
 \caminho{dangerouslySetInnerHTML}, CSP estrita, fontes
@@ -183,10 +226,92 @@ timeout, allowlist de saída & API7, API10 & Baixo \\
 }
 
 \Needspace{8\baselineskip}
+\subsubsection{TB2-L: Navegador ↔ API (superfícies por link,
+ADR-0011)}\label{md-tb2-l-navegador--api-superfuxedcies-por-link-adr-0011}
+
+Vale para \caminho{/api/v1/participant/*} e
+\caminho{/api/v1/onboarding/company/*}. Os controles
+marcados como proposta ainda precisam constar do ADR-0011 ou do OpenAPI.
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2727}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3791}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1008}}>{\RaggedRight\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1237}}@{}}
+\toprule\noalign{}
+\bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries API Top 10 &\bfseries Residual \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+S & \textbf{Link encaminhado ou publicado} (grupo de mensagens, mural):
+terceiro abre o Termo ou o T0 em nome de outra pessoa & Convite
+individual, token de 256 bits com só o hash no banco, prazo curto, uso
+restrito à finalidade, sessão de até 2 h. Depois do aceite, a retomada
+exige o CPF. Nenhum dado de saúde é exibido antes da confirmação.
+Revogação de convites em lote pelo admin & API2, API6 & Médio (o
+primeiro acesso a um convite não usado continua possível a quem tiver o
+link) \\
+\addlinespace[3pt]
+S & Link de T1 ou de retomada reutilizado & Uso único, 24 h, invalidado
+na troca por sessão & API2 & Baixo \\
+\addlinespace[3pt]
+I & \textbf{Enumeração de CPF na retomada} (descobrir quem participa) &
+Resposta idêntica para CPF inexistente e incorreto, limite de tentativas
+por link e por IP, atraso progressivo, CPF nunca em log, alerta de
+volume (\mbox{RS-12}) & API2, API6 & Baixo \\
+\addlinespace[3pt]
+I & \textbf{Token em log}, em \caminho{Referer} ou no
+histórico do navegador & Proposta: token no fragmento da URL
+(\texttt{\#}), que não chega ao servidor, enviado no
+corpo de \caminho{POST /participant/sessions}.
+\caminho{Referrer-Policy: no-referrer}. Logs do Traefik
+e da aplicação sem query string. Teste automatizado de varredura de logs
+& API8 & Baixo \\
+\addlinespace[3pt]
+T & Empresa arbitrária montada por parâmetros da URL (\mbox{PROT-V2}-05) &
+Dados da empresa e da campanha vêm do servidor, pelo token & API3 &
+Baixo \\
+\addlinespace[3pt]
+T & CSRF nas escritas do participante & Cookie
+\caminho{__Host-} com SameSite=Strict, token CSRF,
+verificação de \caminho{Origin},
+\caminho{Idempotency-Key} & --- & Baixo \\
+\addlinespace[3pt]
+T & Mass assignment (setor, campanha, versão do catálogo) & Setor vem do
+convite, \caminho{extra=forbid}, 409
+\caminho{catalog_version_mismatch} & API3 & Baixo \\
+\addlinespace[3pt]
+T & Upload malicioso no cadastro (logo SVG ou poliglota) & Assinatura
+PNG, proporção 1:1, mínimo 512×512, tamanho, recodificação, storage
+privado, \caminho{nosniff} & API8 & Baixo \\
+\addlinespace[3pt]
+I & Rascunho de saúde no navegador (\mbox{PROT-D-01}) & Rascunho só no
+servidor, \caminho{expires_at} de 3 dias, nada em
+\caminho{localStorage} ou
+\caminho{sessionStorage} & --- & Baixo \\
+\addlinespace[3pt]
+I & Comprovante expõe o CPF & CPF mascarado
+(\caminho{***.999.999-**}) e gerado pelo servidor & API3
+& Baixo \\
+\addlinespace[3pt]
+R & Titular nega o aceite & Eventos append-only com versão e hash,
+etapas visualizadas, comprovante com hash & --- & Baixo \\
+\addlinespace[3pt]
+D & Abuso da troca de token e da confirmação de CPF & Rate limit por IP
+e por link, 429 & API4 & Médio (1 vCPU) \\
+\addlinespace[3pt]
+E & Sessão do participante acessa outra finalidade ou outro participante
+& Sessão vinculada à finalidade e ao participante, 404 fora do escopo &
+API1, API5 & Baixo \\
+\addlinespace[3pt]
+--- & Faixa "Menos de 18 anos" grava respostas & Encerramento do
+formulário sem gravação (proposta de \mbox{CONF-26}) & --- & Baixo \\
+\end{longtable}
+}
+
+\Needspace{8\baselineskip}
 \subsubsection{TB3: API ↔ DB}\label{md-tb3-api--db}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3633}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3927}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3361}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3972}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1448}}@{}}
 \toprule\noalign{}
 \bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
 \midrule\noalign{}
@@ -202,8 +327,15 @@ Baixo \\
 T & Adulteração de auditoria/\allowbreak{}consentimento & INSERT-only, trigger,
 hash-chain com âncora externa & Baixo \\
 \addlinespace[3pt]
-I & \caminho{integra_app} lê cofre & Grants: só
-\caminho{integra_identity} & Baixo \\
+I & \caminho{integra_app} lê cofre (CPF, telefone) &
+Grants: só \caminho{integra_identity}. \mbox{AES-256}-GCM por
+campo & Baixo \\
+\addlinespace[3pt]
+I & Cópia do volume do banco & \mbox{AES-256} em repouso no volume (\mbox{OQ-INF-07})
+& Médio até a implantação \\
+\addlinespace[3pt]
+T & Adulteração de assinatura do Termo de Compromisso ou de evento de
+acesso & INSERT-only, trigger, hash-chain & Baixo \\
 \addlinespace[3pt]
 I & Falha de filtro de tenant & RLS sem BYPASSRLS & Baixo \\
 \addlinespace[3pt]
@@ -278,7 +410,7 @@ Baixo \\
 operação)}\label{md-tb6-administrauxe7uxe3o-painel-e-operauxe7uxe3o}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3013}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4547}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3065}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4495}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}@{}}
 \toprule\noalign{}
 \bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
 \midrule\noalign{}
@@ -286,10 +418,14 @@ operação)}\label{md-tb6-administrauxe7uxe3o-painel-e-operauxe7uxe3o}
 \bottomrule\noalign{}
 \endlastfoot
 E & Admin lê respostas sensíveis & Matriz: negado por padrão, microdados
-só com grant & Baixo \\
+só com autorização & Baixo \\
 \addlinespace[3pt]
-E & Assistencial além do caso & Grants por caso, expiração, quebra de
-vidro alertada & Baixo \\
+E & Assistencial além do caso & Perfil desativado por feature flag
+(\mbox{CONF-27}). Se ativado: grants por caso, expiração, quebra de vidro
+alertada & Baixo \\
+\addlinespace[3pt]
+E & Admin ativa campanha sem compromisso vigente & Ativação verifica o
+compromisso na mesma transação, com step-up e auditoria & Baixo \\
 \addlinespace[3pt]
 I & Operador lê dados via \caminho{psql} em produção &
 Acesso ao DB só por runbook, sessão registrada, chave do cofre fora do
@@ -304,16 +440,21 @@ R & Ação sem trilha & Auditoria obrigatória por caso de uso & Baixo \\
 compartilhada)}\label{md-tb7-bot--llm-fora-da-plataforma-responsabilidade-compartilhada}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3587}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3404}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1789}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1220}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3182}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3809}}>{\RaggedRight\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1789}}@{}}
 \toprule\noalign{}
 \bfseries STRIDE &\bfseries Ameaça &\bfseries Controles &\bfseries Residual \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-I & Envio de saúde/\allowbreak{}identificadores ao provedor e transferência
-internacional & \mbox{R-LLM-1}..5 (\mbox{TDD-003} §5.14), contrato, API não entrega
-dados desnecessários & Alto até contrato (\mbox{OQ-LGPD-08}) \\
+I & Envio de saúde ou identificadores ao provedor e transferência
+internacional & \mbox{R-LLM-1} a \mbox{R-LLM-5} (\mbox{TDD-003} §5.14), só o texto necessário
+e sem dado identificável (D13), contrato, API não entrega dados
+desnecessários & Alto até contrato (\mbox{OQ-LGPD-08}) \\
+\addlinespace[3pt]
+--- & Bot se apresenta como serviço de emergência ou diagnostica &
+Mensagens aprovadas, protocolo de autolesão com CVV 188 e SAMU 192,
+proibições da US8.2 testadas no contrato com o 2º dev & Médio \\
 \addlinespace[3pt]
 T & Prompt injection leva o bot a chamar endpoints indevidos & Scopes
 mínimos, backend é dono das regras, sem endpoints de listagem & Médio \\
@@ -328,18 +469,19 @@ validar) & Contrato OpenAPI e contract tests & Médio (API10) \\
 (2023)}\label{md-5-mapeamento-owasp-api-security-top-10-2023}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3585}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2916}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3499}}@{}}
+\begin{longtable}[]{@{}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3321}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3299}}>{\RaggedRight\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3380}}@{}}
 \toprule\noalign{}
 \bfseries Item &\bfseries Onde se aplica &\bfseries Controles principais \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-API1 Broken Object Level Authorization & Todas as rotas com ID &
-TenantScope na consulta, RLS, 404, \mbox{NT-01}..03 \\
+API1 Broken Object Level Authorization & Todas as rotas com ID, sessões
+do participante & TenantScope na consulta, RLS, 404, \mbox{NT-01} a \mbox{NT-03} \\
 \addlinespace[3pt]
-API2 Broken Authentication & Login, token OAuth & Argon2id, TOTP,
-bloqueio, JWT curto \\
+API2 Broken Authentication & Login, token OAuth, troca de token de link,
+retomada por CPF & Argon2id, TOTP, bloqueio, JWT curto, token de 256
+bits com hash, limite de tentativas \\
 \addlinespace[3pt]
 API3 Broken Object Property Level Authorization & DTOs, mass assignment,
 agregados & Allowlist de saída por papel,
@@ -392,15 +534,25 @@ principais}\label{md-7-riscos-residuais-principais}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
-  Host compartilhado (TB4), Alto: depende de host dedicado/KMS
+  Host compartilhado (TB4), Alto: depende de host dedicado ou KMS
   (OQ-LGPD-15, OQ-INF-05).
 \item
-  Reidentificação por agregados em empresas pequenas, Médio.
+  Reidentificação por agregados em empresas pequenas, Médio, mitigada
+  pelo n ≥ 10 fixo.
 \item
   LLM do bot (TB7), Alto até contrato.
 \item
-  TOTP suscetível a phishing em tempo real, Médio (WebAuthn em V2).
+  Pressão da empresa controladora por acesso individual, Médio: depende
+  de controle organizacional e do Termo de Compromisso (PB-07).
+\item
+  Link de convite encaminhado antes do primeiro uso (TB2-L), Médio.
+\item
+  TOTP suscetível a phishing em tempo real, Médio (WebAuthn em versão
+  futura).
 \item
   Disponibilidade em 1 vCPU, Médio.
+\item
+  AES-256 em repouso ainda não implantado na VM (OQ-INF-07), Médio até a
+  implantação.
 \end{enumerate}
 

@@ -1,29 +1,48 @@
-# INTEGRA Sono — Integration API v1 (WhatsApp). DRAFT 0.1.0 · 2026-12-07.
+# INTEGRA Sono: APIs externas v1 (bot WhatsApp, participante e cadastro da empresa). DRAFT 0.2.0, 2026-12-11.
 # Fonte de verdade do contrato externo. Exemplos 100% sintéticos. Validar: npx --yes @redocly/cli@2 lint docs/api/openapi.yaml
 openapi: 3.1.0
 info:
-  title: INTEGRA Sono — Integration API v1 (WhatsApp)
-  version: 0.1.0
+  title: 'INTEGRA Sono: APIs externas v1 (WhatsApp, participante e cadastro da empresa)'
+  version: 0.2.0
   x-status: DRAFT
-  summary: Contrato entre o backend INTEGRA Sono e o bot WhatsApp (MIA).
+  summary: Contrato do backend INTEGRA Sono com o bot WhatsApp (MIA) e com os formulários web do participante e da empresa.
   description: |-
-    Contrato normativo da Integration API v1 consumida **exclusivamente** pelo bot WhatsApp. O backend é dono de regras, consentimento, elegibilidade, catálogo, validação, jornada e autorização; o bot é dono da UX conversacional e do transporte WhatsApp.
+    Contrato normativo de três superfícies HTTP externas:
 
-    Guia normativo: `docs/api/WHATSAPP_INTEGRATION_CONTRACT.md` · Quickstart: `docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md` · Desenho: `docs/technical-design-docs/TDD-002-WHATSAPP-INTEGRATION.md`.
+    - **Integration API v1** (`/api/v1/integrations/whatsapp/*`, tag `integration-whatsapp`), consumida exclusivamente pelo bot WhatsApp com OAuth2 client credentials (ADR-0004).
+    - **Superfície do participante** (`/api/v1/participant/*`, tag `participant-web`): Termo de Consentimento, T0 e T1 em formulário web, com sessão em cookie obtida pela troca do token do link (ADR-0011).
+    - **Cadastro da empresa** (`/api/v1/onboarding/company/*`, tag `company-onboarding`): cadastro em 5 etapas e assinatura do Termo de Compromisso (ADR-0011 e ADR-0012).
 
-    Status DRAFT: nenhuma rota implementada; sandbox = mock gerado deste arquivo. Todos os exemplos são sintéticos.
+    O backend é dono de regras, consentimento, elegibilidade, catálogo, validação, jornada e autorização. O bot é dono da UX conversacional e do transporte WhatsApp. Os formulários web exibem apenas textos e itens servidos pelo backend.
 
-    Limites: 20 req/s por client (burst 40), 60 escritas/min por participant_ref, token 10 req/min. Erros: RFC 9457 com `code` estável.
+    Guia normativo do bot: `docs/api/WHATSAPP_INTEGRATION_CONTRACT.md`. Quickstart: `docs/api/WHATSAPP_INTEGRATION_QUICKSTART.md`. Desenho: `docs/technical-design-docs/TDD-002-WHATSAPP-INTEGRATION.md`. Contrato-alvo comum: `docs/audit/V2_DELTA_REVIEW.md`, seção 7. O painel administrativo e o da empresa (`/api/v1/admin/*` e `/api/v1/company/*`) serão detalhados na fase F7.
+
+    Status DRAFT: nenhuma rota implementada. O sandbox é um mock gerado deste arquivo. Todos os exemplos são sintéticos.
+
+    Limites do bot: 20 req/s por client (burst 40), 60 escritas/min por participant_ref e 10 req/min no endpoint de token. Erros: RFC 9457 com `code` estável.
+
+    ## Changelog
+
+    **0.2.0 (2026-12-11, PRD 2.3).** O Termo de Consentimento, o T0 e o T1 passam para formulários web (ADR-0011).
+    - Saem da Integration API: `POST …/participants/{participant_ref}/consents`, `GET …/participants/{participant_ref}/assessments/active`, `POST …/participants/{participant_ref}/assessments`, `PUT …/assessments/{assessment_ref}/answers/{question_code}`, `POST …/assessments/{assessment_ref}/complete` e o scope `wa.assessments.write`. O contrato ainda é DRAFT e não tem consumidor em produção, por isso a remoção fica em `/v1` sem abrir `/v2`.
+    - Entra `POST …/participants/{participant_ref}/form-links` (scope `wa.forms.links`), que devolve link de uso único, válido por 24 horas, para o T1 ou para a retomada do T0.
+    - `wa.consents.write` passa a cobrir só pausa (PAUSAR), retomada e revogação (SAIR). O bot não concede consentimento. `GET …/consents/status` devolve o estado e a referência da versão do Termo, sem o texto.
+    - Eventos novos: `participant.whatsapp_optin_ready`, `participant.t0_completed`, `participant.reassessment_due` e `participant.consent_revoked`. Saem `participant.activated`, `consent.updated` e `assessment.available`, substituídos pelos novos.
+    - `interactions` aceita `KEYWORD_COMMAND` (MEUS DADOS, PAUSAR e SAIR, com `keyword_code`) e `FORM_LINK_SENT`. `safety-events` aceita o sinal `SELF_HARM_MENTION`.
+    - Novas superfícies `/api/v1/participant/*` (11 operações, incluindo o histórico de acessos) e `/api/v1/onboarding/company/*` (7 operações), com sessão em cookie `__Host-`, CSRF por token duplo (`X-CSRF-Token`) e `Idempotency-Key` nas escritas.
+    - Novos códigos de erro: `invalid_link`, `link_expired`, `cpf_confirmation_required`, `csrf_failed`, `already_consented`, `invalid_cpf`, `acceptance_required`, `draft_expired`, `incomplete_assessment`, `form_not_available`, `invalid_cnpj`, `invalid_logo`, `commitment_required` e `aggregate_scope_blocked` (os dois últimos reservados para `/api/v1/company/*`). `catalog_version_mismatch` passa a 409.
+
+    **0.1.0 (2026-12-07).** Primeira versão DRAFT da Integration API.
   contact:
-    name: Equipe plataforma INTEGRA (Tech Lead TBD — OQ-GOV-01)
+    name: Equipe plataforma INTEGRA (Tech Lead a definir, OQ-GOV-01)
   license:
-    name: Proprietário — uso restrito ao projeto INTEGRA
+    name: Proprietário, uso restrito ao projeto INTEGRA
     identifier: LicenseRef-INTEGRA-Proprietary
 servers:
 - url: http://127.0.0.1:4010
   description: Sandbox mock local (Prism) gerado deste contrato.
 - url: https://sandbox.integra-sono.invalid
-  description: Sandbox mock hospedado — domínio a definir (OQ-INF-06).
+  description: Sandbox mock hospedado, com domínio a definir (OQ-INF-06).
 - url: http://127.0.0.1:8000
   description: Backend local de desenvolvimento (quando existir).
 security:
@@ -31,6 +50,10 @@ security:
 tags:
 - name: integration-whatsapp
   description: Casos de uso do bot WhatsApp (prefixo /api/v1/integrations/whatsapp).
+- name: participant-web
+  description: Formulários web do colaborador (Termo de Consentimento, T0 e T1, histórico de acessos), prefixo /api/v1/participant. Sessão em cookie obtida pelo link do convite (ADR-0011).
+- name: company-onboarding
+  description: Cadastro da empresa e assinatura do Termo de Compromisso, prefixo /api/v1/onboarding/company (ADR-0011 e ADR-0012).
 - name: oauth
   description: Emissão de token service-to-service (client credentials).
 - name: health
@@ -59,7 +82,7 @@ paths:
                   grant_type: client_credentials
                   client_id: wa-bot-sandbox
                   client_secret: <SECRET_FROM_SECURE_CHANNEL>
-                  scope: wa.participants.resolve wa.participants.read wa.consents.write
+                  scope: wa.participants.resolve wa.participants.read wa.consents.write wa.forms.links
       responses:
         '200':
           description: Token emitido.
@@ -82,7 +105,7 @@ paths:
                     access_token: eyJhbGciOiJFZERTQSJ9.SINTETICO.ASSINATURA
                     token_type: Bearer
                     expires_in: 600
-                    scope: wa.participants.resolve wa.participants.read wa.consents.write
+                    scope: wa.participants.resolve wa.participants.read wa.consents.write wa.forms.links
         '400':
           description: Requisição inválida / scope inválido.
           headers:
@@ -130,7 +153,7 @@ paths:
 
         **Dados sensíveis:** Telefone (identificador direto) só no corpo; nunca em URL, logs ou métricas. Resposta não contém telefone.
 
-        **Pausa / saída / sem consentimento:** Inexistente, não elegível, convite expirado ou retirado → 200 `NOT_RESOLVED` (formato e tempo de resposta indistinguíveis, RS-12). Pausado → `RESOLVED` com `state=PAUSED`. Sem consentimento → `RESOLVED` com `next_step=CONSENT`.
+        **Pausa / saída / sem consentimento:** Inexistente, não elegível, convite expirado, telefone ainda não informado no T0 ou retirado → 200 `NOT_RESOLVED` (formato e tempo de resposta indistinguíveis, RS-12). Pausado → `RESOLVED` com `state=PAUSED`. O telefone só entra no cofre no módulo 0 do T0, depois do aceite do Termo na web, por isso um participante sem consentimento não é resolvido na prática. T0 iniciado e não concluído → `next_step=SCAN` (o bot pode oferecer `form-links` com `T0_RESUME`).
       security:
       - oauth2:
         - wa.participants.resolve
@@ -164,9 +187,9 @@ paths:
                   value:
                     resolution: RESOLVED
                     participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
-                    state: INVITED
-                    consent_status: NONE
-                    next_step: CONSENT
+                    state: ACTIVE
+                    consent_status: GRANTED
+                    next_step: CHECKIN
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -198,7 +221,7 @@ paths:
 
         **Dados sensíveis:** Somente estado mínimo (sem respostas).
 
-        **Pausa / saída / sem consentimento:** Sem consentimento → 200 com `next_step=CONSENT`. Pausado → 200 com `state=PAUSED`, `next_step=NONE`. Retirado → 409 `participant_withdrawn`.
+        **Pausa / saída / sem consentimento:** Sem consentimento → 200 com `next_step=CONSENT` (Termo pendente na web, o bot não coleta consentimento). Pausado → 200 com `state=PAUSED`, `next_step=NONE`. Retirado → 409 `participant_withdrawn`.
       security:
       - oauth2:
         - wa.participants.read
@@ -226,9 +249,9 @@ paths:
                       end_date: '2027-01-05'
                       day_number: 1
                       timezone: America/Sao_Paulo
-                    next_step: SCAN
+                    next_step: CHECKIN
                     enabled_steps:
-                    - SCAN
+                    - CHECKIN
                     - CONTENT
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -406,7 +429,7 @@ paths:
       tags:
       - integration-whatsapp
       operationId: getConsentStatus
-      summary: Obter status de consentimento e aviso vigente
+      summary: Obter o estado do consentimento
       description: |
         **Scope:** `wa.participants.read`
 
@@ -414,9 +437,9 @@ paths:
 
         **Idempotência:** GET seguro.
 
-        **Efeito transacional:** Nenhum.
+        **Efeito transacional:** Nenhum. O consentimento é concedido só na web (`POST /api/v1/participant/consent`). O bot apenas consulta o estado e registra a revogação por SAIR (`POST …/withdraw`).
 
-        **Dados sensíveis:** Somente status e texto do aviso aprovado.
+        **Dados sensíveis:** Somente estado, finalidades concedidas e referência da versão do Termo, sem o texto. O CPF e o comprovante nunca são expostos ao bot.
 
         **Pausa / saída / sem consentimento:** Disponível sem consentimento e quando pausado. Retirado → 409 `participant_withdrawn`.
       security:
@@ -439,18 +462,17 @@ paths:
                 exemplo:
                   value:
                     participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
-                    status: NONE
-                    granted_notice_version_id: null
+                    status: GRANTED
+                    granted_notice_version_id: nv_2026_12_11
+                    granted_purposes:
+                    - terms
+                    - voluntariness
+                    - whatsapp_contact
                     requires_reconsent: false
                     current_notice:
-                      notice_version_id: nv_2026_12_01
-                      version: 0.1.0
-                      text: '[AVISO SINTÉTICO] Texto do aviso de privacidade aprovado.'
+                      notice_version_id: nv_2026_12_11
+                      version: 1.0.0
                       text_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
-                      purposes:
-                      - PROGRAM_PARTICIPATION
-                      - HEALTH_DATA_PROCESSING
-                      - AGGREGATED_INDICATORS
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -461,88 +483,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /api/v1/integrations/whatsapp/participants/{participant_ref}/consents:
-    post:
-      tags:
-      - integration-whatsapp
-      operationId: recordConsent
-      summary: Registrar manifestação de consentimento
-      description: |
-        **Scope:** `wa.consents.write`
-
-        **Pré-condições:** Aviso `notice_version_id` vigente exibido literalmente ao participante. Bot só chama após manifestação explícita.
-
-        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
-
-        **Efeito transacional:** Insere `consent_event` append-only (ADR-0010) e evento outbox `consent.updated`; GRANTED ativa participante (`participant.activated`). REVOKED interrompe coletas imediatamente.
-
-        **Dados sensíveis:** Evidência = id da mensagem do provedor, sem conteúdo.
-
-        **Pausa / saída / sem consentimento:** Disponível sem consentimento (é o próprio registro). Pausado → permitido. Retirado → 409 `participant_withdrawn`.
-      security:
-      - oauth2:
-        - wa.consents.write
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/ParticipantRef'
-      - $ref: '#/components/parameters/CorrelationId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConsentRequest'
-            examples:
-              exemplo:
-                value:
-                  notice_version_id: nv_2026_12_01
-                  decision: GRANTED
-                  purposes:
-                  - PROGRAM_PARTICIPATION
-                  - HEALTH_DATA_PROCESSING
-                  - AGGREGATED_INDICATORS
-                  channel: WHATSAPP
-                  evidence:
-                    provider_message_id: wamid.SINTETICO0001
-                    received_at: '2026-12-08T09:30:00Z'
-      responses:
-        '201':
-          description: Evento registrado.
-          headers:
-            X-Correlation-ID:
-              $ref: '#/components/headers/X-Correlation-ID'
-            Idempotency-Replayed:
-              $ref: '#/components/headers/Idempotency-Replayed'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConsentEvent'
-              examples:
-                exemplo:
-                  value:
-                    consent_event_ref: ce_1Aa2Bb3Cc4Dd5Ee6Ff7Gg8
-                    participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
-                    status: GRANTED
-                    notice_version_id: nv_2026_12_01
-                    recorded_at: '2026-12-08T09:30:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/PreconditionFailed'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -556,7 +496,7 @@ paths:
       description: |
         **Scope:** `wa.consents.write`
 
-        **Pré-condições:** Comando explícito do participante interpretado pelo bot (OQ-WA-03).
+        **Pré-condições:** Palavra-chave **PAUSAR** (ou opção de menu equivalente) reconhecida pelo bot. O bot registra o comando em `POST /interactions` com `KEYWORD_COMMAND` e `keyword_code=PAUSAR`.
 
         **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
 
@@ -625,7 +565,7 @@ paths:
       description: |
         **Scope:** `wa.consents.write`
 
-        **Pré-condições:** Comando explícito do participante interpretado pelo bot (OQ-WA-03).
+        **Pré-condições:** Pedido explícito de retomada interpretado pelo bot. Retomar não é palavra-chave do PRD 2.3, e o texto do comando segue OQ-WA-03.
 
         **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
 
@@ -694,11 +634,11 @@ paths:
       description: |
         **Scope:** `wa.consents.write`
 
-        **Pré-condições:** Confirmação explícita do participante (`confirmed=true`).
+        **Pré-condições:** Palavra-chave **SAIR** reconhecida pelo bot, seguida de confirmação explícita do participante (`confirmed=true`).
 
         **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Nova chamada após saída → 200 com mesmo resultado.
 
-        **Efeito transacional:** Registra `consent_event` REVOKED, estado WITHDRAWN, cancela agendamentos, outbox `participant.withdrawn`. Tratamento dos dados já coletados conforme OQ-LGPD-07 (`data_handling=PENDING_POLICY`).
+        **Efeito transacional:** Registra `consent_event` REVOKED com origem `whatsapp_bot` para todas as finalidades, estado WITHDRAWN, cancela agendamentos e grava na outbox `participant.consent_revoked` e `participant.withdrawn`. A revogação é imediata e **não notifica o gestor nem a empresa**. Tratamento dos dados já coletados conforme OQ-LGPD-07 (`data_handling=PENDING_POLICY`).
 
         **Dados sensíveis:** Nenhum dado novo coletado.
 
@@ -759,111 +699,27 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
-  /api/v1/integrations/whatsapp/participants/{participant_ref}/assessments/active:
-    get:
-      tags:
-      - integration-whatsapp
-      operationId: getActiveAssessment
-      summary: Obter avaliação ativa e ponto de retomada
-      description: |
-        **Scope:** `wa.participants.read`
-
-        **Pré-condições:** Consentimento válido.
-
-        **Idempotência:** GET seguro.
-
-        **Efeito transacional:** Nenhum.
-
-        **Dados sensíveis:** Perguntas do catálogo aprovado; não retorna valores de respostas, só códigos já respondidos.
-
-        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`.
-      security:
-      - oauth2:
-        - wa.participants.read
-      parameters:
-      - $ref: '#/components/parameters/ParticipantRef'
-      - $ref: '#/components/parameters/CorrelationId'
-      responses:
-        '200':
-          description: Avaliação ativa (retomada exata pelo `next_question_code`).
-          headers:
-            X-Correlation-ID:
-              $ref: '#/components/headers/X-Correlation-ID'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Assessment'
-              examples:
-                exemplo:
-                  value:
-                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
-                    type: SCAN_T0
-                    status: IN_PROGRESS
-                    catalog_version: SCAN-0.1.0
-                    current_module:
-                      code: HABITS
-                      title: Hábitos
-                      position: 2
-                      total: 5
-                      status: IN_PROGRESS
-                    next_question_code: SCAN.1.CAFFEINE_CUPS
-                    questions:
-                    - code: SCAN.1.CAFFEINE_CUPS
-                      text: '[SINTÉTICO] Quantas xícaras de bebida com cafeína você toma por dia?'
-                      type: NUMBER
-                      required: false
-                      options: []
-                      min: 0
-                      max: 20
-                      unit: xícaras
-                      allowed_states:
-                      - ANSWERED
-                      - SKIPPED
-                      - NOT_APPLICABLE
-                      - DECLINED
-                    answered_codes:
-                    - SCAN.1.BEDTIME_WEEKDAY
-                    started_at: '2026-12-08T09:00:00Z'
-        '204':
-          description: Nenhuma avaliação ativa.
-          headers:
-            X-Correlation-ID:
-              $ref: '#/components/headers/X-Correlation-ID'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /api/v1/integrations/whatsapp/participants/{participant_ref}/assessments:
+  /api/v1/integrations/whatsapp/participants/{participant_ref}/form-links:
     post:
       tags:
       - integration-whatsapp
-      operationId: startAssessment
-      summary: Iniciar avaliação autorizada (T0/T1)
+      operationId: createFormLink
+      summary: Gerar link de uso único para formulário web (T1 ou retomada do T0)
       description: |
-        **Scope:** `wa.assessments.write`
+        **Scope:** `wa.forms.links`
 
-        **Pré-condições:** Consentimento válido; tipo habilitado na jornada (T1 só na semana 4); sem outra avaliação ativa do mesmo tipo.
+        **Pré-condições:** Consentimento válido. `T1` só quando a reavaliação está disponível (evento `participant.reassessment_due` ou `journey.next_step=REASSESSMENT`). `T0_RESUME` só com T0 iniciado, não concluído e dentro do prazo do rascunho (3 dias).
 
-        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
+        **Idempotência:** Obrigatória (`Idempotency-Key`). Como o token em claro nunca é guardado (nem na tabela de idempotência), a repetição com a mesma chave e o mesmo corpo reemite o token do mesmo `form_link_ref`, invalida o anterior e responde com `Idempotency-Replayed: true`.
 
-        **Efeito transacional:** Cria avaliação com versão de catálogo congelada; evento `scan_started`.
+        **Efeito transacional:** Cria `campaign.form_link` com o hash SHA-256 de um token aleatório de 256 bits, a finalidade, o prazo de 24 horas e o estado. O link é de uso único: a primeira troca por sessão (`POST /api/v1/participant/sessions`) o consome. A retomada do T0 exige confirmação do CPF na web (ADR-0011). Auditoria registrada sem o token.
 
-        **Dados sensíveis:** Nenhum na criação.
+        **Dados sensíveis:** A `url` é credencial de acesso ao formulário e leva o token no fragmento (`#t=`), que não chega a logs de proxy. O bot envia a URL somente ao próprio participante, na conversa, junto com o texto aprovado de `message`, e NÃO DEVE registrá-la em log, métrica, prompt de LLM ou armazenamento.
 
-        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Já existe ativa → 409 `invalid_state`.
+        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Formulário indisponível (T1 fora do período, T0 já concluído ou rascunho expirado) → 409 `form_not_available`. Limite proposto: 5 links por participante por dia → 429.
       security:
       - oauth2:
-        - wa.assessments.write
+        - wa.forms.links
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - $ref: '#/components/parameters/ParticipantRef'
@@ -873,214 +729,45 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AssessmentStartRequest'
+              $ref: '#/components/schemas/FormLinkRequest'
             examples:
-              exemplo:
+              reavaliacao_t1:
                 value:
-                  type: SCAN_T0
+                  form: T1
+              retomada_t0:
+                value:
+                  form: T0_RESUME
       responses:
         '201':
-          description: Avaliação criada.
+          description: Link emitido. Válido por 24 horas e para um único uso.
           headers:
             X-Correlation-ID:
               $ref: '#/components/headers/X-Correlation-ID'
             Idempotency-Replayed:
               $ref: '#/components/headers/Idempotency-Replayed'
+            Cache-Control:
+              description: no-store
+              schema:
+                type: string
+                enum:
+                - no-store
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Assessment'
+                $ref: '#/components/schemas/FormLink'
               examples:
                 exemplo:
                   value:
-                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
-                    type: SCAN_T0
-                    status: IN_PROGRESS
-                    catalog_version: SCAN-0.1.0
-                    current_module:
-                      code: HABITS
-                      title: Hábitos
-                      position: 2
-                      total: 5
-                      status: IN_PROGRESS
-                    next_question_code: SCAN.1.CAFFEINE_CUPS
-                    questions:
-                    - code: SCAN.1.CAFFEINE_CUPS
-                      text: '[SINTÉTICO] Quantas xícaras de bebida com cafeína você toma por dia?'
-                      type: NUMBER
-                      required: false
-                      options: []
-                      min: 0
-                      max: 20
-                      unit: xícaras
-                      allowed_states:
-                      - ANSWERED
-                      - SKIPPED
-                      - NOT_APPLICABLE
-                      - DECLINED
-                    answered_codes:
-                    - SCAN.1.BEDTIME_WEEKDAY
-                    started_at: '2026-12-08T09:00:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /api/v1/integrations/whatsapp/assessments/{assessment_ref}/answers/{question_code}:
-    put:
-      tags:
-      - integration-whatsapp
-      operationId: putAnswer
-      summary: Registrar/atualizar resposta
-      description: |
-        **Scope:** `wa.assessments.write`
-
-        **Pré-condições:** Avaliação IN_PROGRESS pertencente a participante do tenant; `question_code` no catálogo da avaliação; `catalog_version` igual à da avaliação.
-
-        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). PUT é substitutivo: reenviar a mesma resposta mantém o estado.
-
-        **Efeito transacional:** Upsert da resposta + progresso do módulo na mesma transação; avalia regras de segurança aprovadas e pode retornar `messages` SAFETY (registrando evento de segurança).
-
-        **Dados sensíveis:** Resposta de saúde: nunca logar valor; logs só com `question_code` e `answer_state`.
-
-        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Avaliação concluída/expirada → 409 `invalid_state`.
-      security:
-      - oauth2:
-        - wa.assessments.write
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/AssessmentRef'
-      - $ref: '#/components/parameters/QuestionCode'
-      - $ref: '#/components/parameters/CorrelationId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnswerRequest'
-            examples:
-              exemplo:
-                value:
-                  catalog_version: SCAN-0.1.0
-                  answer_state: ANSWERED
-                  numeric_value: 2
-      responses:
-        '200':
-          description: Resposta registrada.
-          headers:
-            X-Correlation-ID:
-              $ref: '#/components/headers/X-Correlation-ID'
-            Idempotency-Replayed:
-              $ref: '#/components/headers/Idempotency-Replayed'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnswerResult'
-              examples:
-                exemplo:
-                  value:
-                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
-                    question_code: SCAN.1.CAFFEINE_CUPS
-                    answer_state: ANSWERED
-                    recorded_at: '2026-12-08T09:30:00Z'
-                    next_question_code: SCAN.1.CAFFEINE_LAST_TIME
-                    current_module:
-                      code: HABITS
-                      title: Hábitos
-                      position: 2
-                      total: 5
-                      status: IN_PROGRESS
-                    messages: []
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '412':
-          $ref: '#/components/responses/PreconditionFailed'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /api/v1/integrations/whatsapp/assessments/{assessment_ref}/complete:
-    post:
-      tags:
-      - integration-whatsapp
-      operationId: completeAssessment
-      summary: Concluir módulo ou avaliação
-      description: |
-        **Scope:** `wa.assessments.write`
-
-        **Pré-condições:** Todas as perguntas obrigatórias do escopo com algum `answer_state` (senão 422 com `errors`).
-
-        **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
-
-        **Efeito transacional:** Fecha módulo/avaliação; ao concluir avaliação emite `scan_completed` ou `reassessment_completed` (outbox) e calcula escores aprovados (ESS só após OQ-SCI-01).
-
-        **Dados sensíveis:** Nenhum retornado (sem escores ao bot neste endpoint).
-
-        **Pausa / saída / sem consentimento:** Sem consentimento → 403 `consent_required`. Pausado → 409 `participant_paused`. Retirado → 409 `participant_withdrawn`. Já concluída → 200 idempotente.
-      security:
-      - oauth2:
-        - wa.assessments.write
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/AssessmentRef'
-      - $ref: '#/components/parameters/CorrelationId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CompleteRequest'
-            examples:
-              exemplo:
-                value:
-                  scope: MODULE
-                  module_code: HABITS
-      responses:
-        '200':
-          description: Conclusão registrada.
-          headers:
-            X-Correlation-ID:
-              $ref: '#/components/headers/X-Correlation-ID'
-            Idempotency-Replayed:
-              $ref: '#/components/headers/Idempotency-Replayed'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CompleteResult'
-              examples:
-                exemplo:
-                  value:
-                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
-                    status: IN_PROGRESS
-                    completed_module_code: HABITS
-                    next_module:
-                      code: ENVIRONMENT
-                      title: Ambiente
-                      position: 3
-                      total: 5
-                      status: NOT_STARTED
-                    messages: []
+                    form_link_ref: fl_3c4D5e6F7g8H9i0J1k2L3m
+                    form: T1
+                    url: https://app.integra-sono.invalid/p/#t=SINTETICO-NAO-USAR-000000000000000000000000
+                    expires_at: '2026-12-12T09:30:00Z'
+                    single_use: true
+                    message:
+                      message_ref: msg_form_link_t1_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Sua reavaliação está disponível no link abaixo, válido por 24 horas.'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1374,7 +1061,7 @@ paths:
 
         **Idempotência:** GET seguro.
 
-        **Efeito transacional:** Nenhum (cálculo determinístico pelas regras aprovadas; nada fora delas — CA-4.2.3).
+        **Efeito transacional:** Nenhum (cálculo determinístico pelas regras aprovadas; nada fora delas, CA-4.2.3).
 
         **Dados sensíveis:** Gatilho exposto apenas como `rule_id`/`trigger_code` e texto aprovado; sem valores de respostas.
 
@@ -1863,7 +1550,9 @@ paths:
       description: |
         **Scope:** `wa.safety.write`
 
-        **Pré-condições:** Participante com consentimento; sinal escolhido em menu/comando aprovado (sem interpretação livre por LLM).
+        **Pré-condições:** Participante com consentimento. Sinal escolhido em menu ou comando aprovado, ou, para `SELF_HARM_MENTION`, detectado pelo critério aprovado em OQ-SCI-09. Nenhum texto da conversa é enviado.
+
+        **Protocolo de autolesão (RS-20):** ao detectar menção a autolesão ou ideação suicida, o bot exibe **imediatamente**, sem esperar a API, a mensagem aprovada de acolhimento com CVV (188), SAMU (192) e orientação de procurar a equipe de saúde, e só depois registra o sinal aqui. A mensagem apenas orienta, sem prometer atendimento, vigilância ou retorno.
 
         **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`).
 
@@ -1946,6 +1635,8 @@ paths:
 
         **Dados sensíveis:** Proibido: conteúdo de mensagem, telefone, texto livre (schema estrito rejeita campos extras).
 
+        **Palavras-chave:** `KEYWORD_COMMAND` exige `keyword_code` (`MEUS_DADOS`, `PAUSAR` ou `SAIR`) e alimenta o evento analítico `keyword_command_received`. O texto digitado não é enviado. `FORM_LINK_SENT` registra o envio de um link de `form-links`, sem a URL.
+
         **Pausa / saída / sem consentimento:** Sem consentimento e pausado → aceito (registro operacional sem dado de saúde; ver OQ-WA-12). Retirado → 409 `participant_withdrawn`.
       security:
       - oauth2:
@@ -1960,6 +1651,15 @@ paths:
             schema:
               $ref: '#/components/schemas/InteractionRequest'
             examples:
+              palavra_chave:
+                value:
+                  participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                  interaction_type: KEYWORD_COMMAND
+                  keyword_code: PAUSAR
+                  context_code: PRIVACY_RIGHTS
+                  outcome: SUCCESS
+                  llm_used: false
+                  occurred_at: '2026-12-08T09:30:00Z'
               exemplo:
                 value:
                   participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
@@ -2099,11 +1799,18 @@ paths:
 
         **Pré-condições:** Nenhuma. Polling recomendado a cada 30–60 s (OQ-WA-02).
 
-        **Idempotência:** GET seguro; entrega at-least-once — deduplicar por `event_id`.
+        **Idempotência:** GET seguro; entrega at-least-once, com deduplicação por `event_id`.
 
         **Efeito transacional:** Nenhum (cursor não é confirmado no servidor; o bot persiste `next_cursor` após processar).
 
-        **Dados sensíveis:** Somente `participant_ref` e refs opacas; sem respostas ou identificadores diretos.
+        **Dados sensíveis:** Somente `participant_ref` e refs opacas; sem respostas, escores ou identificadores diretos.
+
+        **Eventos para o bot:**
+        - `participant.whatsapp_optin_ready`: T0 concluído com telefone confirmado e aceite `whatsapp_contact` vigente. O bot envia o template de opt-in aprovado (Meta Cloud API, janela de 24 horas) e só conversa depois da resposta do participante.
+        - `participant.t0_completed`: T0 concluído (sem resultado nem escore).
+        - `participant.reassessment_due`: T1 disponível. O bot pede um link em `form-links` com `T1`.
+        - `participant.consent_revoked`: revogação registrada por qualquer canal (web ou SAIR). O bot para todos os envios imediatamente. A empresa não é notificada.
+        - `checkin.due`, `participant.paused`, `participant.resumed` e `participant.withdrawn`: como na versão 0.1.0.
 
         **Pausa / saída / sem consentimento:** Eventos de participantes pausados/retirados continuam visíveis para que o bot pare envios; após `participant.withdrawn` não há novos eventos do participante.
       security:
@@ -2127,6 +1834,12 @@ paths:
                 exemplo:
                   value:
                     items:
+                    - event_id: 5a1c9e20-7b3d-4c1e-8f20-1a2b3c4d5e6f
+                      event_type: participant.whatsapp_optin_ready
+                      occurred_at: '2026-12-08T08:00:00Z'
+                      participant_ref: pr_7Hq2LmX9aB3cD4eF5gH6iJ
+                      data:
+                        form: T0
                     - event_id: 0b7e1c52-3a1d-4f7e-9a10-5c2d8e9f0a11
                       event_type: checkin.due
                       occurred_at: '2026-12-08T09:00:00Z'
@@ -2160,7 +1873,7 @@ paths:
       description: |
         **Scope:** `wa.dsr.write`
 
-        **Pré-condições:** Comando do participante interpretado pelo bot (OQ-WA-03); para DELETION o bot DEVE obter confirmação explícita em 2 passos antes de chamar. Identidade = posse do número (DATA_SUBJECT_REQUESTS §1).
+        **Pré-condições:** Comando do participante interpretado pelo bot. A palavra-chave **MEUS DADOS** corresponde a `type=ACCESS`. Para DELETION o bot DEVE obter confirmação explícita em 2 passos antes de chamar. Identidade = posse do número (DATA_SUBJECT_REQUESTS §1).
 
         **Idempotência:** Obrigatória (`Idempotency-Key`). Repetição com mesma chave e corpo devolve a resposta original (`Idempotency-Replayed: true`). Pedido aberto do mesmo tipo → 200 com o pedido existente.
 
@@ -2185,7 +1898,7 @@ paths:
             examples:
               exemplo:
                 value:
-                  type: PORTABILITY
+                  type: ACCESS
                   channel_preference: SECURE_LINK
       responses:
         '200':
@@ -2203,7 +1916,7 @@ paths:
                 exemplo:
                   value:
                     request_ref: dr_8Hh9Ii0Jj1Kk2Ll3Mm4Nn5
-                    type: PORTABILITY
+                    type: ACCESS
                     status: IN_PROGRESS
                     received_at: '2026-12-08T09:30:00Z'
                     message:
@@ -2226,7 +1939,7 @@ paths:
                 exemplo:
                   value:
                     request_ref: dr_8Hh9Ii0Jj1Kk2Ll3Mm4Nn5
-                    type: PORTABILITY
+                    type: ACCESS
                     status: RECEIVED
                     received_at: '2026-12-08T09:30:00Z'
                     message:
@@ -2242,6 +1955,1271 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/sessions:
+    post:
+      tags:
+      - participant-web
+      operationId: createParticipantSession
+      summary: Trocar o token do link por sessão do participante
+      description: |
+        **Autenticação:** pública. O token do convite (ou de um `form-link`) é a credencial. Não exige CSRF nem `Idempotency-Key`, porque ainda não há sessão e a resposta carrega um segredo de sessão que não pode ser guardado para reprodução. O servidor confere `Origin` e aplica limite por IP e por token.
+
+        **Pré-condições:** Token válido, no prazo e no estado esperado. Na retomada (rascunho existente, segundo acesso ou link `T0_RESUME`), o participante confirma o CPF. A resposta à confirmação não revela se o CPF existe (RS-12) e tem limite de tentativas.
+
+        **Efeito transacional:** Cria sessão de no máximo 2 horas, renovada por atividade, com escopo restrito à finalidade do link. Grava `Set-Cookie` com `__Host-integra_part` (HttpOnly, Secure, SameSite=Strict, Path=/) e o cookie `__Host-integra_csrf` do token duplo. Links de uso único (`form-links`) são consumidos aqui. Auditoria sem o token.
+
+        **Dados sensíveis:** O token nunca vai para log nem para `localStorage`. O CPF, quando enviado, só é comparado por HMAC no cofre (ADR-0006).
+
+        **Erros:** token inválido ou já consumido → 401 `invalid_link`. Confirmação de CPF necessária → 401 `cpf_confirmation_required`. Prazo vencido → 410 `link_expired`. Excesso de tentativas → 429.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipantSessionRequest'
+            examples:
+              primeiro_acesso:
+                value:
+                  token: SINTETICO-NAO-USAR-000000000000000000000000
+              retomada_com_cpf:
+                value:
+                  token: SINTETICO-NAO-USAR-000000000000000000000000
+                  cpf: '12345678909'
+      responses:
+        '201':
+          description: Sessão criada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Set-Cookie:
+              $ref: '#/components/headers/Set-Cookie-Session'
+            Cache-Control:
+              description: no-store
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantSession'
+              examples:
+                exemplo:
+                  value:
+                    csrf_token: csrf-SINTETICO-0000000000000000000000000000
+                    expires_at: '2026-12-11T11:30:00Z'
+                    form: CONSENT_AND_T0
+                    company:
+                      display_name: Empresa Sintética Ltda
+                      logo_url: https://app.integra-sono.invalid/media/lg_5e6F7g8H9i0J1k2L3m4N5o.png
+                    campaign:
+                      campaign_ref: cp_1a2B3c4D5e6F7g8H9i0J1k
+                      start_date: '2026-12-14'
+                      end_date: '2027-01-12'
+                    consent:
+                      status: NONE
+                      cpf_masked: null
+                      notice_version_id: null
+                    assessments:
+                      t0: NOT_STARTED
+                      t1: NOT_AVAILABLE
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/consent/notice:
+    get:
+      tags:
+      - participant-web
+      operationId: getConsentNotice
+      summary: Obter a versão vigente do Termo de Consentimento
+      description: |
+        **Autenticação:** sessão do participante (`__Host-integra_part`).
+
+        **Efeito transacional:** Nenhum. O texto é servido pelo backend, versionado e imutável depois de publicado (ADR-0010). O frontend não guarda textos oficiais no código (ADR-0007).
+
+        **Conteúdo:** 8 etapas na ordem do PRD 2.3 §6.1, os textos dos aceites finais, a versão e o hash SHA-256. O número de aceites segue CONF-22 (três obrigatórios até a decisão de OQ-PROD-08).
+
+        **Erros:** sem versão publicada → 404 `not_found`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Termo vigente.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentNotice'
+              examples:
+                exemplo:
+                  value:
+                    notice_version_id: nv_2026_12_11
+                    version: 1.0.0
+                    text_sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+                    published_at: '2026-12-11T00:00:00Z'
+                    steps:
+                    - step: 1
+                      code: VOLUNTARINESS
+                      title: Voluntariedade
+                      text: '[TEXTO SINTÉTICO] Etapa 1.'
+                    - step: 2
+                      code: PROCESSING_AGENTS
+                      title: Agentes de tratamento
+                      text: '[TEXTO SINTÉTICO] Etapa 2.'
+                    - step: 3
+                      code: DATA_COLLECTED
+                      title: Dados coletados
+                      text: '[TEXTO SINTÉTICO] Etapa 3.'
+                    - step: 4
+                      code: PURPOSES_AND_LEGAL_BASES
+                      title: Finalidades e bases legais
+                      text: '[TEXTO SINTÉTICO] Etapa 4.'
+                    - step: 5
+                      code: ACCESS_PROFILES
+                      title: Perfis de acesso e pseudonimização
+                      text: '[TEXTO SINTÉTICO] Etapa 5.'
+                    - step: 6
+                      code: CHANNEL_AI_SECURITY
+                      title: Canal, IA e segurança
+                      text: '[TEXTO SINTÉTICO] Etapa 6.'
+                    - step: 7
+                      code: NATURE_AND_LIMITS
+                      title: Natureza e limites
+                      text: '[TEXTO SINTÉTICO] Etapa 7.'
+                    - step: 8
+                      code: RIGHTS_RETENTION_ACCEPTANCE
+                      title: Direitos, retenção e aceite
+                      text: '[TEXTO SINTÉTICO] Etapa 8.'
+                    acceptances:
+                    - purpose: terms
+                      text: '[TEXTO SINTÉTICO] Li e aceito o Termo.'
+                      required: true
+                    - purpose: voluntariness
+                      text: '[TEXTO SINTÉTICO] Minha participação é voluntária.'
+                      required: true
+                    - purpose: whatsapp_contact
+                      text: '[TEXTO SINTÉTICO] Autorizo o contato por WhatsApp.'
+                      required: true
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/consent/steps/{step}/viewed:
+    post:
+      tags:
+      - participant-web
+      operationId: recordConsentStepViewed
+      summary: Registrar etapa do Termo visualizada
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Efeito transacional:** Grava `privacy.consent_step_view` (etapa, versão, data e hora) e o evento analítico `consent_step_viewed`. Repetir a mesma etapa não cria novo registro.
+
+        **Erros:** etapa fora de 1 a 8 → 422. Versão do Termo diferente da vigente → 412 `notice_version_outdated`. Já consentido não bloqueia (a releitura é permitida).
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/ConsentStep'
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepViewedRequest'
+            examples:
+              exemplo:
+                value:
+                  notice_version_id: nv_2026_12_11
+      responses:
+        '204':
+          description: Visualização registrada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/consent:
+    post:
+      tags:
+      - participant-web
+      operationId: grantConsent
+      summary: Registrar o aceite do Termo com CPF e três aceites
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Pré-condições:** As 8 etapas da versão vigente foram visualizadas. Os três aceites (`terms`, `voluntariness`, `whatsapp_contact`) são obrigatórios (PRD 2.3 §6.1, CONF-22).
+
+        **Efeito transacional (uma transação):** CPF cifrado no cofre com HMAC versionado (ADR-0006), três eventos `consent_event` GRANTED com origem `web` (ADR-0010), comprovante `privacy.consent_receipt` com hash, versão, data e hora e CPF mascarado, e evento analítico `consent_accepted`. O nome não é coletado.
+
+        **Dados sensíveis:** O CPF só trafega no corpo, nunca em URL ou log. A resposta só traz o CPF mascarado.
+
+        **Erros:** já consentido nesta campanha → 409 `already_consented`. CPF com DV inválido → 422 `invalid_cpf`. Aceite ausente ou falso → 422 `acceptance_required`. Etapa não visualizada → 422 `validation_error` com `errors[].code=step_not_viewed`. Versão diferente da vigente → 412 `notice_version_outdated`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentGrantRequest'
+            examples:
+              exemplo:
+                value:
+                  notice_version_id: nv_2026_12_11
+                  cpf: '12345678909'
+                  acceptances:
+                    terms: true
+                    voluntariness: true
+                    whatsapp_contact: true
+      responses:
+        '201':
+          description: Consentimento registrado e comprovante emitido no servidor.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentReceipt'
+              examples:
+                exemplo:
+                  value:
+                    receipt_ref: rc_2b3C4d5E6f7G8h9I0j1K2l
+                    notice_version_id: nv_2026_12_11
+                    version: 1.0.0
+                    cpf_masked: '***.456.789-**'
+                    accepted_at: '2026-12-11T09:30:00Z'
+                    purposes:
+                    - terms
+                    - voluntariness
+                    - whatsapp_contact
+                    receipt_sha256: '1111111111111111111111111111111111111111111111111111111111111111'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/consent/receipt:
+    get:
+      tags:
+      - participant-web
+      operationId: getConsentReceipt
+      summary: Obter o comprovante do consentimento
+      description: |
+        **Autenticação:** sessão do participante.
+
+        **Conteúdo:** comprovante arquivado no servidor, com CPF mascarado, versão do Termo, data e hora e hash. O CPF completo nunca é devolvido.
+
+        **Erros:** sem consentimento registrado → 404 `not_found`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Comprovante.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentReceipt'
+              examples:
+                exemplo:
+                  value:
+                    receipt_ref: rc_2b3C4d5E6f7G8h9I0j1K2l
+                    notice_version_id: nv_2026_12_11
+                    version: 1.0.0
+                    cpf_masked: '***.456.789-**'
+                    accepted_at: '2026-12-11T09:30:00Z'
+                    purposes:
+                    - terms
+                    - voluntariness
+                    - whatsapp_contact
+                    receipt_sha256: '1111111111111111111111111111111111111111111111111111111111111111'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/consent/withdraw:
+    post:
+      tags:
+      - participant-web
+      operationId: withdrawConsentWeb
+      summary: Revogar o consentimento pela web
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Efeito transacional:** Eventos `consent_event` REVOKED com origem `web` para todas as finalidades, estado WITHDRAWN, cancelamento de agendamentos e outbox `participant.consent_revoked` e `participant.withdrawn` (o bot para os envios). A revogação é imediata e não notifica o gestor nem a empresa. O tratamento dos dados já coletados segue OQ-LGPD-07.
+
+        **Erros:** já retirado → 409 `participant_withdrawn`. Sem consentimento → 409 `invalid_state`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+            examples:
+              exemplo:
+                value:
+                  confirmed: true
+      responses:
+        '200':
+          description: Revogação registrada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipantWithdrawResult'
+              examples:
+                exemplo:
+                  value:
+                    state: WITHDRAWN
+                    effective_at: '2026-12-11T09:30:00Z'
+                    data_handling: PENDING_POLICY
+                    message:
+                      message_ref: msg_withdraw_web_ack_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Sua revogação foi registrada. Nenhuma nova mensagem será enviada.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/assessments/current:
+    get:
+      tags:
+      - participant-web
+      operationId: getCurrentAssessment
+      summary: Obter a sessão de preenchimento do T0 ou do T1
+      description: |
+        **Autenticação:** sessão do participante.
+
+        **Pré-condições:** Consentimento vigente (gate do ADR-0010). O formulário (T0 ou T1) é definido pela finalidade do link que abriu a sessão.
+
+        **Efeito transacional:** Cria a sessão de preenchimento no primeiro acesso (`assessment.assessment_session`, `expires_at` de 3 dias no T0). Nos acessos seguintes, devolve o módulo exato em que o participante parou e as respostas já salvas dele nesse módulo.
+
+        **Dados sensíveis:** Respostas do próprio titular, só para a sessão dele. Sem cache compartilhado (`Cache-Control: no-store`).
+
+        **Erros:** sem consentimento → 403 `consent_required`. Nenhuma avaliação disponível → 404. Rascunho vencido → 410 `draft_expired` (o participante pode recomeçar com `restart`).
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Sessão de preenchimento com o módulo atual.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSession'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    kind: T0
+                    status: IN_PROGRESS
+                    catalog_version: T0-v9
+                    started_at: '2026-12-11T09:35:00Z'
+                    expires_at: '2026-12-14T09:35:00Z'
+                    current_module:
+                      code: M1
+                      title: Hábitos e rotina de sono
+                      position: 2
+                      total: 5
+                      status: IN_PROGRESS
+                    modules:
+                    - code: M0
+                      title: Consentimento e contexto
+                      position: 1
+                      total: 5
+                      status: COMPLETED
+                    - code: M1
+                      title: Hábitos e rotina de sono
+                      position: 2
+                      total: 5
+                      status: IN_PROGRESS
+                    items:
+                    - code: Q09
+                      text: '[SINTÉTICO] Tempo médio para adormecer.'
+                      type: SINGLE_CHOICE
+                      required: true
+                      options:
+                      - code: LT_15
+                        label: Menos de 15 minutos
+                      - code: B15_30
+                        label: De 15 a 30 minutos
+                      min: null
+                      max: null
+                      unit: null
+                      allowed_states:
+                      - ANSWERED
+                    saved_answers:
+                    - item_code: Q07
+                      answer_state: ANSWERED
+                      time_pair:
+                        start: '23:00'
+                        end: '07:00'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/assessments/{assessment_ref}/modules/{module_code}:
+    put:
+      tags:
+      - participant-web
+      operationId: saveAssessmentModule
+      summary: Gravar e validar um módulo inteiro
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Pré-condições:** Consentimento vigente, avaliação da própria sessão, rascunho no prazo e `catalog_version` igual à da sessão.
+
+        **Validação (backend, por item):** todos os itens obrigatórios do módulo, opções do catálogo, opção exclusiva ("Nenhuma das opções" em Q22, "Indiferente" em Q06), texto de "Outros" obrigatório quando marcado, faixas e par de horários (Q07, Q08). Erros vêm em `errors[]` com JSON Pointer, um por item.
+
+        **Efeito transacional:** Grava as respostas com `answer_state`, avança o módulo atual e renova `expires_at` conforme a regra do rascunho. O telefone (Q04) vai para o cofre de identidade (ADR-0006), nunca para a tabela de respostas. Regras de segurança aprovadas (OQ-SCI-09) podem devolver mensagens em `messages`.
+
+        **Dados sensíveis:** Dados de saúde (art. 11). O texto livre de "Outros" não vai a LLM nem a agregados (CONF-31).
+
+        **Erros:** 409 `catalog_version_mismatch`, 410 `draft_expired`, 422 `validation_error` por item, 403 `consent_required`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/AssessmentRef'
+      - $ref: '#/components/parameters/ModuleCode'
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleSubmission'
+            examples:
+              exemplo:
+                value:
+                  catalog_version: T0-v9
+                  answers:
+                  - item_code: Q07
+                    answer_state: ANSWERED
+                    time_pair:
+                      start: '23:00'
+                      end: '07:00'
+                  - item_code: Q09
+                    answer_state: ANSWERED
+                    option_code: B15_30
+      responses:
+        '200':
+          description: Módulo gravado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleSaveResult'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    module_code: M1
+                    module_status: COMPLETED
+                    next_module:
+                      code: M2
+                      title: Qualidade percebida, recuperação e repercussões diurnas
+                      position: 3
+                      total: 5
+                      status: NOT_STARTED
+                    expires_at: '2026-12-14T09:35:00Z'
+                    messages: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/assessments/{assessment_ref}/restart:
+    post:
+      tags:
+      - participant-web
+      operationId: restartAssessment
+      summary: Começar o formulário do zero
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Efeito transacional:** Encerra a sessão de preenchimento atual sem apagar evidências (sem `ON DELETE CASCADE`), abre outra a partir do módulo inicial e devolve a nova sessão. Vale também depois de `draft_expired`.
+
+        **Erros:** avaliação concluída → 409 `invalid_state`. Sem consentimento → 403 `consent_required`.
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/AssessmentRef'
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+            examples:
+              exemplo:
+                value:
+                  confirmed: true
+      responses:
+        '200':
+          description: Nova sessão de preenchimento.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSession'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_3Cd4Ef5Gh6Ij7Kl8Mn9Op0
+                    kind: T0
+                    status: IN_PROGRESS
+                    catalog_version: T0-v9
+                    started_at: '2026-12-11T10:00:00Z'
+                    expires_at: '2026-12-14T10:00:00Z'
+                    current_module:
+                      code: M0
+                      title: Consentimento e contexto
+                      position: 1
+                      total: 5
+                      status: NOT_STARTED
+                    modules: []
+                    items: []
+                    saved_answers: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/assessments/{assessment_ref}/complete:
+    post:
+      tags:
+      - participant-web
+      operationId: completeAssessment
+      summary: Concluir o T0 ou o T1 e obter o resumo
+      description: |
+        **Autenticação:** sessão do participante, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Pré-condições:** Todos os módulos concluídos e válidos.
+
+        **Efeito transacional (uma transação):** Status COMPLETED, Epworth calculada pelo sistema a partir dos 8 itens (nunca informada pelo cliente), evento analítico de conclusão e outbox `participant.t0_completed`. No T0, se houver telefone confirmado e aceite `whatsapp_contact` vigente, também `participant.whatsapp_optin_ready`, que leva o bot a enviar o template de opt-in.
+
+        **Dados sensíveis:** O resumo (módulos, Epworth "X de 24" e data) é exibido só ao participante, na web. Escores nunca vão para o WhatsApp nem para o bot. Faixas interpretativas dependem de OQ-SCI-08.
+
+        **Erros:** módulo pendente → 422 `incomplete_assessment`. Já concluída → 200 com o mesmo resumo (idempotente por estado).
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/AssessmentRef'
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+            examples:
+              exemplo:
+                value:
+                  confirmed: true
+      responses:
+        '200':
+          description: Avaliação concluída.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSummary'
+              examples:
+                exemplo:
+                  value:
+                    assessment_ref: as_2Bc3De4Fg5Hi6Jk7Lm8No9
+                    kind: T0
+                    completed_at: '2026-12-12T20:10:00Z'
+                    modules_completed:
+                    - M0
+                    - M1
+                    - M2
+                    - M3
+                    - M4
+                    epworth:
+                      score: 7
+                      max: 24
+                      display: 7 de 24
+                    messages:
+                    - message_ref: msg_t0_summary_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Obrigado. Seu diagnóstico inicial foi concluído.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/participant/access-history:
+    get:
+      tags:
+      - participant-web
+      operationId: getAccessHistory
+      summary: Obter o histórico de acessos aos dados do próprio participante
+      description: |
+        **Autenticação:** sessão do participante.
+
+        **Origem:** cláusula 6 do Termo de Compromisso (ADR-0012). O participante pode consultar quem acessou os seus dados, por perfil.
+
+        **Conteúdo:** cada item traz data e hora, perfil do acessante, finalidade e resultado (permitido ou bloqueado), a partir de `audit.access_event`. Não traz conteúdo de respostas nem identifica pessoas (sem nome, e-mail ou id de usuário).
+
+        **Efeito transacional:** A própria consulta é registrada em auditoria.
+
+        **Paginação:** cursor opaco (`after`, `limit`).
+      security:
+      - participantSession: []
+      parameters:
+      - $ref: '#/components/parameters/EventsAfter'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Página do histórico, do mais recente para o mais antigo.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessHistoryPage'
+              examples:
+                exemplo:
+                  value:
+                    items:
+                    - occurred_at: '2026-12-10T14:00:00Z'
+                      accessor_profile: COMPANY
+                      purpose: AGGREGATED_INDICATORS
+                      result: BLOCKED
+                    - occurred_at: '2026-12-09T10:15:00Z'
+                      accessor_profile: SCIENTIFIC_ADMIN
+                      purpose: CONTENT_REVIEW
+                      result: ALLOWED
+                    next_cursor: eyJpZCI6NDJ9
+                    has_more: false
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/sessions:
+    post:
+      tags:
+      - company-onboarding
+      operationId: createCompanyOnboardingSession
+      summary: Trocar o token de cadastro por sessão do responsável pela empresa
+      description: |
+        **Autenticação:** pública. O token de cadastro emitido pelo admin INTEGRA (`org.registration_invite`) é a credencial. Não exige CSRF nem `Idempotency-Key`, pelo mesmo motivo de `POST /api/v1/participant/sessions`.
+
+        **Efeito transacional:** Cria sessão em `__Host-integra_onb` (HttpOnly, Secure, SameSite=Strict), restrita ao cadastro daquele convite, e o cookie do token duplo de CSRF. Auditoria sem o token.
+
+        **Erros:** token inválido → 401 `invalid_link`. Prazo vencido → 410 `link_expired`. Excesso de tentativas → 429.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkTokenRequest'
+            examples:
+              exemplo:
+                value:
+                  token: SINTETICO-NAO-USAR-000000000000000000000000
+      responses:
+        '201':
+          description: Sessão criada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Set-Cookie:
+              $ref: '#/components/headers/Set-Cookie-Session'
+            Cache-Control:
+              description: no-store
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySession'
+              examples:
+                exemplo:
+                  value:
+                    csrf_token: csrf-SINTETICO-0000000000000000000000000000
+                    expires_at: '2026-12-11T11:30:00Z'
+                    draft_expires_at: '2027-01-10T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/draft:
+    get:
+      tags:
+      - company-onboarding
+      operationId: getCompanyDraft
+      summary: Obter o rascunho do cadastro
+      description: |
+        **Autenticação:** sessão de cadastro.
+
+        **Conteúdo:** etapas 1 a 4 já salvas no servidor e a etapa atual. Nenhum dado do cadastro fica no navegador (ADR-0011). O prazo do rascunho segue OQ-PROD-07 (proposta: 30 dias).
+
+        **Erros:** rascunho vencido → 410 `draft_expired`.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Rascunho atual.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDraft'
+              examples:
+                exemplo:
+                  value:
+                    draft_ref: rd_4d5E6f7G8h9I0j1K2l3M4n
+                    current_step: 2
+                    completed_steps:
+                    - 1
+                    expires_at: '2027-01-10T09:30:00Z'
+                    identification:
+                      cnpj: '11222333000181'
+                      legal_name: Empresa Sintética Ltda
+                      trade_name: Sintética
+                      sector: SERVICES
+                      size: MEDIUM
+                      logo_ref: lg_5e6F7g8H9i0J1k2L3m4N5o
+                    structure: null
+                    contacts: null
+                    context: null
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/draft/steps/{step}:
+    put:
+      tags:
+      - company-onboarding
+      operationId: saveCompanyDraftStep
+      summary: Gravar e validar uma etapa do cadastro (1 a 4)
+      description: |
+        **Autenticação:** sessão de cadastro, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Corpo por etapa:** 1 `CompanyIdentification`, 2 `CompanyStructure`, 3 `CompanyContacts`, 4 `CompanyContext` (PRD 2.3 §6.2). A etapa 5 (conformidade) é `POST /api/v1/onboarding/company/submit`.
+
+        **Validação (backend):** CNPJ com dígitos verificadores, logo enviada antes por `POST …/logo`, ao menos um setor com quantidade maior que zero e soma igual ao total (`errors[].code=sector_total_mismatch`), e-mails válidos, telefone com 10 ou 11 dígitos, campos condicionais da etapa 4. A duração do piloto segue CONF-25 (limite pendente).
+
+        **Dados pessoais:** nome, cargo, e-mail e telefone do responsável pelo piloto e do DPO ficam no módulo Organizations e nunca vão para log.
+
+        **Erros:** 422 `invalid_cnpj` ou `validation_error` com `errors[]`. 410 `draft_expired`.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/CompanyDraftStep'
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyDraftStepRequest'
+            examples:
+              etapa_2_estrutura:
+                value:
+                  total_employees: 120
+                  sectors:
+                  - name: Operações
+                    headcount: 80
+                  - name: Administrativo
+                    headcount: 40
+              etapa_3_contatos:
+                value:
+                  pilot_lead:
+                    name: Pessoa Sintética Responsável
+                    role: Gerente de RH
+                    email: responsavel@empresa-sintetica.invalid
+                    phone: '0000000001'
+                  dpo:
+                    name: Pessoa Sintética Encarregada
+                    email: dpo@empresa-sintetica.invalid
+      responses:
+        '200':
+          description: Etapa gravada. Devolve o rascunho atualizado.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDraft'
+              examples:
+                exemplo:
+                  value:
+                    draft_ref: rd_4d5E6f7G8h9I0j1K2l3M4n
+                    current_step: 3
+                    completed_steps:
+                    - 1
+                    - 2
+                    expires_at: '2027-01-10T09:30:00Z'
+                    identification:
+                      cnpj: '11222333000181'
+                      legal_name: Empresa Sintética Ltda
+                      sector: SERVICES
+                      size: MEDIUM
+                      logo_ref: lg_5e6F7g8H9i0J1k2L3m4N5o
+                    structure:
+                      total_employees: 120
+                      sectors:
+                      - name: Operações
+                        headcount: 80
+                      - name: Administrativo
+                        headcount: 40
+                    contacts: null
+                    context: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/cnpj-lookup/{cnpj}:
+    get:
+      tags:
+      - company-onboarding
+      operationId: lookupCnpj
+      summary: Consulta assistida de dados cadastrais pelo CNPJ
+      description: |
+        **Autenticação:** sessão de cadastro.
+
+        **Comportamento:** valida os dígitos verificadores e consulta a base cadastral oficial por meio de um provedor ainda não definido. No sandbox, a resposta vem de fixture sintética (`source=SANDBOX_FIXTURE`). O resultado só pré-preenche a etapa 1, e o responsável confirma ou corrige os dados.
+
+        **Erros:** DV inválido → 422 `invalid_cnpj`. Não encontrado → 404. Provedor indisponível → 503 `service_unavailable` (o preenchimento manual continua possível). Limite por sessão → 429.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/Cnpj'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Dados cadastrais sugeridos.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CnpjLookupResult'
+              examples:
+                exemplo:
+                  value:
+                    cnpj: '11222333000181'
+                    legal_name: Empresa Sintética Ltda
+                    trade_name: Sintética
+                    address:
+                      street: Rua Sintética
+                      number: '100'
+                      district: Centro
+                      city: Cidade Sintética
+                      state: SP
+                    source: SANDBOX_FIXTURE
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/onboarding/company/logo:
+    post:
+      tags:
+      - company-onboarding
+      operationId: uploadCompanyLogo
+      summary: Enviar a logo da empresa (PNG 1:1, mínimo 512×512)
+      description: |
+        **Autenticação:** sessão de cadastro, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Validação no servidor:** tipo PNG conferido pelo conteúdo (não pela extensão), proporção 1:1, mínimo de 512×512 px e tamanho máximo proposto de 2 MiB. A imagem é decodificada e recodificada no servidor, o que remove metadados e conteúdo embutido.
+
+        **Erros:** 422 `invalid_logo` com `errors[].code` em `unsupported_type`, `not_square`, `resolution_too_low` ou `file_too_large`.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LogoUpload'
+            encoding:
+              file:
+                contentType: image/png
+      responses:
+        '201':
+          description: Logo aceita e recodificada.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoResult'
+              examples:
+                exemplo:
+                  value:
+                    logo_ref: lg_5e6F7g8H9i0J1k2L3m4N5o
+                    width_px: 512
+                    height_px: 512
+                    sha256: '2222222222222222222222222222222222222222222222222222222222222222'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/commitment-term:
+    get:
+      tags:
+      - company-onboarding
+      operationId: getCommitmentTerm
+      summary: Obter a versão vigente do Termo de Compromisso de Vedação de Acesso Individual
+      description: |
+        **Autenticação:** sessão de cadastro.
+
+        **Conteúdo:** texto versionado e imutável depois de publicado (ADR-0012), com as 8 cláusulas do PRD 2.3 §6.4, a versão e o hash SHA-256.
+
+        **Erros:** sem versão publicada → 404.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Termo de Compromisso vigente.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitmentTerm'
+              examples:
+                exemplo:
+                  value:
+                    term_version_id: ct_2026_12_11
+                    version: 1.0.0
+                    text_sha256: '3333333333333333333333333333333333333333333333333333333333333333'
+                    published_at: '2026-12-11T00:00:00Z'
+                    clauses:
+                    - number: 1
+                      title: Objeto
+                      text: '[TEXTO SINTÉTICO] Cláusula 1.'
+                    - number: 2
+                      title: Escopo da vedação
+                      text: '[TEXTO SINTÉTICO] Cláusula 2.'
+                    - number: 3
+                      title: Proibição de uso
+                      text: '[TEXTO SINTÉTICO] Cláusula 3.'
+                    - number: 4
+                      title: Tentativas de acesso
+                      text: '[TEXTO SINTÉTICO] Cláusula 4.'
+                    - number: 5
+                      title: Controles técnicos
+                      text: '[TEXTO SINTÉTICO] Cláusula 5.'
+                    - number: 6
+                      title: Auditoria e transparência
+                      text: '[TEXTO SINTÉTICO] Cláusula 6.'
+                    - number: 7
+                      title: Sanção e rescisão
+                      text: '[TEXTO SINTÉTICO] Cláusula 7.'
+                    - number: 8
+                      title: Vigência
+                      text: '[TEXTO SINTÉTICO] Cláusula 8.'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/onboarding/company/submit:
+    post:
+      tags:
+      - company-onboarding
+      operationId: submitCompanyOnboarding
+      summary: Enviar o cadastro com os aceites e a decisão sobre o Termo de Compromisso
+      description: |
+        **Autenticação:** sessão de cadastro, `X-CSRF-Token` e `Idempotency-Key`.
+
+        **Pré-condições:** etapas 1 a 4 válidas, rascunho no prazo e os três aceites obrigatórios (`data_processing`, `brand_use`, `employee_communication`).
+
+        **Efeito transacional (uma transação):** congela o resumo do cadastro, registra os aceites, grava `org.commitment_signature_event` (SIGNED ou DECLINED) com versão, campanha, data e hora e signatário (o responsável pelo piloto da etapa 3) e cria a campanha em `PENDING_REVIEW`. A ativação exige aprovação do admin INTEGRA e compromisso vigente (ADR-0012, OQ-PROD-09). Com `DECLINED`, o evento `commitment_declined` é registrado e a campanha fica `COMMITMENT_DECLINED`, sem possibilidade de ativação. A validade jurídica da assinatura eletrônica simples depende de OQ-LGPD-18.
+
+        **Erros:** aceite ausente ou falso → 422 `acceptance_required`. Etapa incompleta → 422 `validation_error` com `errors[]`. Versão do Termo de Compromisso diferente da vigente → 412 `precondition_failed`. Já enviado → 409 `invalid_state`. 410 `draft_expired`.
+      security:
+      - companyOnboardingSession: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanySubmitRequest'
+            examples:
+              exemplo:
+                value:
+                  acceptances:
+                    data_processing: true
+                    brand_use: true
+                    employee_communication: true
+                  commitment:
+                    term_version_id: ct_2026_12_11
+                    decision: SIGNED
+      responses:
+        '201':
+          description: Cadastro enviado para revisão.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/X-Correlation-ID'
+            Idempotency-Replayed:
+              $ref: '#/components/headers/Idempotency-Replayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanySubmitResult'
+              examples:
+                exemplo:
+                  value:
+                    submission_ref: cs_6f7G8h9I0j1K2l3M4n5O6p
+                    campaign_ref: cp_1a2B3c4D5e6F7g8H9i0J1k
+                    campaign_status: PENDING_REVIEW
+                    commitment_status: SIGNED
+                    submitted_at: '2026-12-11T10:00:00Z'
+                    message:
+                      message_ref: msg_company_submitted_v1
+                      kind: INFO
+                      version: 0.1.0
+                      text: '[TEXTO SINTÉTICO] Cadastro enviado. A equipe INTEGRA fará a revisão.'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/SessionUnauthorized'
+        '403':
+          $ref: '#/components/responses/WebForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
@@ -2313,17 +3291,72 @@ components:
           tokenUrl: /api/v1/oauth/token
           scopes:
             wa.participants.resolve: Resolver telefone → participant_ref.
-            wa.participants.read: Ler jornada, preferências, status de consentimento, avaliação ativa, próximo check-in, recomendações, experimentos disponíveis, insights e eventos.
+            wa.participants.read: Ler jornada, preferências, estado do consentimento, próximo check-in, recomendações, experimentos disponíveis, insights e eventos.
             wa.preferences.write: Alterar preferências.
-            wa.consents.write: Registrar consentimento, pausa, retomada e saída.
-            wa.assessments.write: Iniciar avaliação, responder e concluir.
+            wa.consents.write: Pausa (PAUSAR), retomada e revogação (SAIR). Não concede consentimento.
+            wa.forms.links: Gerar links de uso único para o T1 e para a retomada do T0.
             wa.checkins.write: Responder e pular check-ins.
             wa.content.read: Ler conteúdo aprovado.
             wa.experiments.write: Iniciar, registrar e finalizar experimentos.
             wa.safety.write: Registrar eventos de segurança.
             wa.interactions.write: Registrar interações mínimas da IA e visualização de conteúdo.
-            wa.dsr.write: Registrar requisições de titular (LGPD art. 18) iniciadas no WhatsApp.
+            wa.dsr.write: Registrar requisições de titular (LGPD art. 18) iniciadas no WhatsApp, inclusive MEUS DADOS.
+    participantSession:
+      type: apiKey
+      in: cookie
+      name: __Host-integra_part
+      description: Sessão do participante (ADR-0011), HttpOnly, Secure, SameSite=Strict, no máximo 2 horas renovadas por atividade, obtida em `POST /api/v1/participant/sessions`. Escritas exigem também `X-CSRF-Token` e `Idempotency-Key`.
+    companyOnboardingSession:
+      type: apiKey
+      in: cookie
+      name: __Host-integra_onb
+      description: Sessão do responsável pelo cadastro da empresa, obtida em `POST /api/v1/onboarding/company/sessions`. Mesmas propriedades e exigências da sessão do participante.
   parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token duplo de CSRF (ADR-0007). Valor devolvido em `csrf_token` na criação da sessão e espelhado no cookie `__Host-integra_csrf`. O servidor compara o cabeçalho com o valor vinculado à sessão. Divergente ou ausente → 403 `csrf_failed`.
+      schema:
+        $ref: '#/components/schemas/CsrfTokenValue'
+      example: csrf-SINTETICO-0000000000000000000000000000
+    ConsentStep:
+      name: step
+      in: path
+      required: true
+      description: Etapa do Termo de Consentimento (1 a 8).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 8
+      example: 3
+    ModuleCode:
+      name: module_code
+      in: path
+      required: true
+      description: Código do módulo do formulário (T0 v9 tem M0 a M4).
+      schema:
+        type: string
+        pattern: ^M[0-9]$
+      example: M1
+    CompanyDraftStep:
+      name: step
+      in: path
+      required: true
+      description: Etapa do cadastro da empresa gravada como rascunho (1 a 4). A etapa 5 é o envio.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 4
+      example: 2
+    Cnpj:
+      name: cnpj
+      in: path
+      required: true
+      description: CNPJ só com dígitos (14). Dado da pessoa jurídica.
+      schema:
+        $ref: '#/components/schemas/CnpjDigits'
+      example: '11222333000181'
     ParticipantRef:
       name: participant_ref
       in: path
@@ -2359,14 +3392,6 @@ components:
       schema:
         $ref: '#/components/schemas/ExperimentRef'
       example: ex_4Kl5Mn6Op7Qr8St9Uv0Wx1
-    QuestionCode:
-      name: question_code
-      in: path
-      required: true
-      schema:
-        type: string
-        pattern: ^[A-Z0-9]+\.[0-9]+\.[A-Z0-9_]+$
-      example: SCAN.1.CAFFEINE_CUPS
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -2439,11 +3464,130 @@ components:
       schema:
         type: string
         maxLength: 80
+    Set-Cookie-Session:
+      description: 'Cookie de sessão `__Host-` (HttpOnly, Secure, SameSite=Strict, Path=/) e cookie `__Host-integra_csrf` do token duplo. O valor da sessão é opaco e nunca vai para log.'
+      schema:
+        type: string
+        maxLength: 400
     Idempotency-Replayed:
       description: '`true` quando a resposta é reprodução de requisição idempotente anterior.'
       schema:
         type: boolean
   responses:
+    SessionUnauthorized:
+      description: Sessão web ausente ou expirada, ou link inválido. O frontend volta à tela de entrada pelo link.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            unauthorized:
+              value:
+                type: urn:integra:problem:unauthorized
+                title: Sessão ausente ou expirada
+                status: 401
+                detail: Abra novamente o link recebido.
+                code: unauthorized
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            invalid_link:
+              value:
+                type: urn:integra:problem:invalid_link
+                title: Link inválido
+                status: 401
+                detail: Link inválido ou já utilizado.
+                code: invalid_link
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            cpf_confirmation_required:
+              value:
+                type: urn:integra:problem:cpf_confirmation_required
+                title: Confirmação necessária
+                status: 401
+                detail: Confirme o CPF para retomar o preenchimento.
+                code: cpf_confirmation_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    WebForbidden:
+      description: Consentimento ausente ou CSRF inválido nas superfícies web.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            consent_required:
+              value:
+                type: urn:integra:problem:consent_required
+                title: Consentimento necessário
+                status: 403
+                detail: Aceite o Termo de Consentimento antes de continuar.
+                code: consent_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            csrf_failed:
+              value:
+                type: urn:integra:problem:csrf_failed
+                title: Verificação de segurança falhou
+                status: 403
+                detail: Token CSRF ausente ou divergente.
+                code: csrf_failed
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            commitment_required:
+              value:
+                type: urn:integra:problem:commitment_required
+                title: Termo de Compromisso necessário
+                status: 403
+                detail: Reservado para /api/v1/company (F7). Sem compromisso vigente.
+                code: commitment_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    Gone:
+      description: Link ou rascunho fora do prazo.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            link_expired:
+              value:
+                type: urn:integra:problem:link_expired
+                title: Link expirado
+                status: 410
+                detail: O prazo deste link terminou.
+                code: link_expired
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            draft_expired:
+              value:
+                type: urn:integra:problem:draft_expired
+                title: Rascunho expirado
+                status: 410
+                detail: O prazo para retomar o preenchimento terminou.
+                code: draft_expired
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+    ServiceUnavailable:
+      description: Dependência externa indisponível. Retentável com backoff.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/X-Correlation-ID'
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            service_unavailable:
+              value:
+                type: urn:integra:problem:service_unavailable
+                title: Serviço indisponível
+                status: 503
+                detail: Consulta temporariamente indisponível.
+                code: service_unavailable
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
     BadRequest:
       description: Requisição malformada ou cabeçalho obrigatório ausente.
       headers:
@@ -2587,8 +3731,32 @@ components:
                 detail: Operação não permitida no estado atual.
                 code: invalid_state
                 correlation_id: c0ffee00-1111-4222-8333-444455556666
+            form_not_available:
+              value:
+                type: urn:integra:problem:form_not_available
+                title: Formulário indisponível
+                status: 409
+                detail: Não há formulário disponível para este link.
+                code: form_not_available
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            already_consented:
+              value:
+                type: urn:integra:problem:already_consented
+                title: Consentimento já registrado
+                status: 409
+                detail: O aceite deste Termo já foi registrado.
+                code: already_consented
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            catalog_version_mismatch:
+              value:
+                type: urn:integra:problem:catalog_version_mismatch
+                title: Catálogo desatualizado
+                status: 409
+                detail: Versão do catálogo difere da sessão de preenchimento.
+                code: catalog_version_mismatch
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
     PreconditionFailed:
-      description: Pré-condição de versão falhou (ETag, aviso ou catálogo desatualizado). Recarregar e repetir.
+      description: Pré-condição de versão falhou (ETag, Termo ou Termo de Compromisso desatualizado). Recarregar e repetir.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/X-Correlation-ID'
@@ -2613,16 +3781,8 @@ components:
                 detail: Versão do aviso não é a vigente.
                 code: notice_version_outdated
                 correlation_id: c0ffee00-1111-4222-8333-444455556666
-            catalog_version_mismatch:
-              value:
-                type: urn:integra:problem:catalog_version_mismatch
-                title: Catálogo desatualizado
-                status: 412
-                detail: Versão do catálogo difere da avaliação ativa.
-                code: catalog_version_mismatch
-                correlation_id: c0ffee00-1111-4222-8333-444455556666
     Unprocessable:
-      description: Validação semântica falhou (catálogo, faixa, estado da resposta, data_referencia).
+      description: Validação semântica falhou (catálogo, faixa, estado da resposta, data_referencia, CPF, CNPJ, aceites, logo).
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/X-Correlation-ID'
@@ -2642,6 +3802,66 @@ components:
                 errors:
                 - field: /numeric_value
                   code: out_of_range
+            invalid_cpf:
+              value:
+                type: urn:integra:problem:invalid_cpf
+                title: CPF inválido
+                status: 422
+                detail: Dígitos verificadores não conferem.
+                code: invalid_cpf
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+                errors:
+                - field: /cpf
+                  code: invalid_check_digits
+            acceptance_required:
+              value:
+                type: urn:integra:problem:acceptance_required
+                title: Aceite obrigatório
+                status: 422
+                detail: Todos os aceites obrigatórios devem ser marcados.
+                code: acceptance_required
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+                errors:
+                - field: /acceptances/whatsapp_contact
+                  code: required_true
+            incomplete_assessment:
+              value:
+                type: urn:integra:problem:incomplete_assessment
+                title: Avaliação incompleta
+                status: 422
+                detail: Há módulos pendentes.
+                code: incomplete_assessment
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+                errors:
+                - field: /modules/M3
+                  code: not_completed
+            invalid_cnpj:
+              value:
+                type: urn:integra:problem:invalid_cnpj
+                title: CNPJ inválido
+                status: 422
+                detail: Dígitos verificadores não conferem.
+                code: invalid_cnpj
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+            invalid_logo:
+              value:
+                type: urn:integra:problem:invalid_logo
+                title: Logo inválida
+                status: 422
+                detail: A imagem não atende aos requisitos.
+                code: invalid_logo
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
+                errors:
+                - field: /file
+                  code: resolution_too_low
+            aggregate_scope_blocked:
+              value:
+                type: urn:integra:problem:aggregate_scope_blocked
+                title: Recorte bloqueado
+                status: 422
+                detail: Reservado para /api/v1/company (F7). Recorte com menos de 10 participantes.
+                code: aggregate_scope_blocked
+                correlation_id: c0ffee00-1111-4222-8333-444455556666
     TooManyRequests:
       description: Limite de taxa excedido. Aguardar `Retry-After`.
       headers:
@@ -2736,6 +3956,7 @@ components:
       - REVOKED
     NextStep:
       type: string
+      description: '`CONSENT` e `SCAN` indicam formulário web pendente (o bot não coleta, e para o T0 pode pedir `form-links` com `T0_RESUME`). `REASSESSMENT` indica T1 disponível (`form-links` com `T1`).'
       enum:
       - CONSENT
       - PREFERENCES
@@ -2765,6 +3986,20 @@ components:
       - rate_limited
       - internal_error
       - service_unavailable
+      - invalid_link
+      - link_expired
+      - cpf_confirmation_required
+      - csrf_failed
+      - already_consented
+      - invalid_cpf
+      - acceptance_required
+      - draft_expired
+      - incomplete_assessment
+      - form_not_available
+      - invalid_cnpj
+      - invalid_logo
+      - commitment_required
+      - aggregate_scope_blocked
       description: Código estável e legível por máquina. O bot decide o fluxo por `code`, nunca por `title`/`detail`.
     FieldError:
       type: object
@@ -2946,7 +4181,7 @@ components:
           enum:
           - RESOLVED
           - NOT_RESOLVED
-          description: '`NOT_RESOLVED` cobre inexistente, não elegível, convite expirado ou retirado — indistinguíveis (RS-12).'
+          description: '`NOT_RESOLVED` cobre inexistente, não elegível, convite expirado, telefone ainda não informado ou retirado, de forma indistinguível (RS-12).'
         participant_ref:
           type:
           - string
@@ -3131,44 +4366,13 @@ components:
         reminders:
           $ref: '#/components/schemas/Reminders'
       additionalProperties: false
-    Notice:
-      type: object
-      description: Aviso de privacidade vigente (texto aprovado, versionado).
-      required:
-      - notice_version_id
-      - version
-      - text
-      - text_sha256
-      - purposes
-      properties:
-        notice_version_id:
-          type: string
-          maxLength: 40
-        version:
-          type: string
-          maxLength: 20
-        text:
-          type: string
-          maxLength: 8000
-        text_sha256:
-          type: string
-          pattern: ^[a-f0-9]{64}$
-        purposes:
-          type: array
-          maxItems: 10
-          items:
-            type: string
-            enum:
-            - PROGRAM_PARTICIPATION
-            - HEALTH_DATA_PROCESSING
-            - AGGREGATED_INDICATORS
-      additionalProperties: false
     ConsentStatus:
       type: object
       required:
       - participant_ref
       - status
       - granted_notice_version_id
+      - granted_purposes
       - requires_reconsent
       - current_notice
       properties:
@@ -3181,83 +4385,17 @@ components:
           - string
           - 'null'
           maxLength: 40
+        granted_purposes:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/ConsentPurpose'
+          description: Finalidades vigentes. Sem `whatsapp_contact`, o bot não envia mensagens ativas.
         requires_reconsent:
           type: boolean
         current_notice:
-          $ref: '#/components/schemas/Notice'
-      additionalProperties: false
-    ConsentRequest:
-      type: object
-      required:
-      - notice_version_id
-      - decision
-      - purposes
-      - channel
-      - evidence
-      properties:
-        notice_version_id:
-          type: string
-          maxLength: 40
-        decision:
-          type: string
-          enum:
-          - GRANTED
-          - DENIED
-          - REVOKED
-        purposes:
-          type: array
-          minItems: 1
-          maxItems: 10
-          uniqueItems: true
-          items:
-            type: string
-            enum:
-            - PROGRAM_PARTICIPATION
-            - HEALTH_DATA_PROCESSING
-            - AGGREGATED_INDICATORS
-        channel:
-          type: string
-          enum:
-          - WHATSAPP
-        evidence:
-          type: object
-          required:
-          - provider_message_id
-          - received_at
-          properties:
-            provider_message_id:
-              type: string
-              maxLength: 128
-              description: Id da mensagem no provedor WhatsApp (sem conteúdo).
-            received_at:
-              type: string
-              format: date-time
-              description: Timestamp UTC (ISO-8601, sufixo Z).
-          additionalProperties: false
-      additionalProperties: false
-    ConsentEvent:
-      type: object
-      required:
-      - consent_event_ref
-      - participant_ref
-      - status
-      - notice_version_id
-      - recorded_at
-      properties:
-        consent_event_ref:
-          type: string
-          pattern: ^ce_[A-Za-z0-9]{22}$
-        participant_ref:
-          $ref: '#/components/schemas/ParticipantRef'
-        status:
-          $ref: '#/components/schemas/ConsentDecision'
-        notice_version_id:
-          type: string
-          maxLength: 40
-        recorded_at:
-          type: string
-          format: date-time
-          description: Timestamp UTC (ISO-8601, sufixo Z).
+          $ref: '#/components/schemas/NoticeRef'
       additionalProperties: false
     PauseRequest:
       type: object
@@ -3341,6 +4479,12 @@ components:
         label:
           type: string
           maxLength: 200
+        exclusive:
+          type: boolean
+          description: Opção exclusiva ("Nenhuma das opções", "Indiferente"). Validada no backend.
+        opens_text:
+          type: boolean
+          description: Opção que exige `other_text` ("Outros (informar)").
       additionalProperties: false
     Question:
       type: object
@@ -3357,8 +4501,8 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z0-9]+\.[0-9]+\.[A-Z0-9_]+$
-          description: Código estável `<instrumento>.<versão>.<item>` (CONF-14).
+          pattern: ^([A-Z0-9]+\.[0-9]+\.[A-Z0-9_]+|Q[0-9]{2}|ESS-[0-9]{2})$
+          description: Código estável. Check-ins usam `<instrumento>.<versão>.<item>` (CONF-14). O T0 v9 usa Q01 a Q25 e ESS-01 a ESS-08 (PROT-V2-06).
         text:
           type: string
           maxLength: 1000
@@ -3369,6 +4513,10 @@ components:
           - MULTI_CHOICE
           - NUMBER
           - TIME
+          - TIME_PAIR
+          - PHONE
+          - DISPLAY_ONLY
+          description: '`TIME_PAIR`: dormir e acordar (Q07, Q08). `PHONE`: Q04, vai para o cofre. `DISPLAY_ONLY`: item exibido sem resposta (Q03 mostra o CPF mascarado, CONF-23).'
         required:
           type: boolean
         options:
@@ -3424,184 +4572,6 @@ components:
           - NOT_STARTED
           - IN_PROGRESS
           - COMPLETED
-      additionalProperties: false
-    AssessmentStartRequest:
-      type: object
-      required:
-      - type
-      properties:
-        type:
-          type: string
-          enum:
-          - SCAN_T0
-          - REASSESSMENT_T1
-      additionalProperties: false
-    Assessment:
-      type: object
-      required:
-      - assessment_ref
-      - type
-      - status
-      - catalog_version
-      - current_module
-      - next_question_code
-      - questions
-      - answered_codes
-      - started_at
-      properties:
-        assessment_ref:
-          $ref: '#/components/schemas/AssessmentRef'
-        type:
-          type: string
-          enum:
-          - SCAN_T0
-          - REASSESSMENT_T1
-        status:
-          type: string
-          enum:
-          - IN_PROGRESS
-          - COMPLETED
-          - EXPIRED
-        catalog_version:
-          type: string
-          maxLength: 20
-        current_module:
-          oneOf:
-          - $ref: '#/components/schemas/ModuleProgress'
-          - type: 'null'
-        next_question_code:
-          type:
-          - string
-          - 'null'
-          maxLength: 60
-        questions:
-          type: array
-          maxItems: 40
-          description: Perguntas aprovadas do módulo corrente.
-          items:
-            $ref: '#/components/schemas/Question'
-        answered_codes:
-          type: array
-          maxItems: 200
-          items:
-            type: string
-            maxLength: 60
-        started_at:
-          type: string
-          format: date-time
-          description: Timestamp UTC (ISO-8601, sufixo Z).
-      additionalProperties: false
-    AnswerRequest:
-      type: object
-      description: Exatamente um campo de valor quando `ANSWERED`, conforme `Question.type`; nenhum nos demais estados (senão 422). Dado de saúde.
-      required:
-      - catalog_version
-      - answer_state
-      properties:
-        catalog_version:
-          type: string
-          maxLength: 20
-        answer_state:
-          $ref: '#/components/schemas/AnswerState'
-        option_code:
-          type: string
-          maxLength: 40
-        option_codes:
-          type: array
-          maxItems: 20
-          uniqueItems: true
-          items:
-            type: string
-            maxLength: 40
-        numeric_value:
-          type: number
-        time_value:
-          type: string
-          pattern: ^([01]\d|2[0-3]):[0-5]\d$
-          description: Horário local HH:MM no fuso `timezone`.
-      additionalProperties: false
-    AnswerResult:
-      type: object
-      required:
-      - assessment_ref
-      - question_code
-      - answer_state
-      - recorded_at
-      - next_question_code
-      - current_module
-      - messages
-      properties:
-        assessment_ref:
-          $ref: '#/components/schemas/AssessmentRef'
-        question_code:
-          type: string
-          maxLength: 60
-        answer_state:
-          $ref: '#/components/schemas/AnswerState'
-        recorded_at:
-          type: string
-          format: date-time
-          description: Timestamp UTC (ISO-8601, sufixo Z).
-        next_question_code:
-          type:
-          - string
-          - 'null'
-          maxLength: 60
-        current_module:
-          oneOf:
-          - $ref: '#/components/schemas/ModuleProgress'
-          - type: 'null'
-        messages:
-          type: array
-          maxItems: 3
-          description: 'Mensagens aprovadas a exibir (ex.: segurança), decididas por regra do backend.'
-          items:
-            $ref: '#/components/schemas/ApprovedMessage'
-      additionalProperties: false
-    CompleteRequest:
-      type: object
-      required:
-      - scope
-      properties:
-        scope:
-          type: string
-          enum:
-          - MODULE
-          - ASSESSMENT
-        module_code:
-          type: string
-          maxLength: 40
-      additionalProperties: false
-    CompleteResult:
-      type: object
-      required:
-      - assessment_ref
-      - status
-      - completed_module_code
-      - next_module
-      - messages
-      properties:
-        assessment_ref:
-          $ref: '#/components/schemas/AssessmentRef'
-        status:
-          type: string
-          enum:
-          - IN_PROGRESS
-          - COMPLETED
-        completed_module_code:
-          type:
-          - string
-          - 'null'
-          maxLength: 40
-        next_module:
-          oneOf:
-          - $ref: '#/components/schemas/ModuleProgress'
-          - type: 'null'
-        messages:
-          type: array
-          maxItems: 3
-          items:
-            $ref: '#/components/schemas/ApprovedMessage'
       additionalProperties: false
     CheckinNext:
       type: object
@@ -4099,12 +5069,14 @@ components:
           - OBSERVED_BREATHING_PAUSES
           - NOCTURNAL_CHOKING
           - PERSISTENT_COMPLAINT
-          description: Sinais candidatos (OQ-SCI-04).
+          - SELF_HARM_MENTION
+          description: Sinais candidatos (OQ-SCI-04 e OQ-SCI-09). `SELF_HARM_MENTION` aciona o protocolo de acolhimento com CVV 188 e SAMU 192.
         source:
           type: string
           enum:
           - CONVERSATION_MENU
           - CONVERSATION_COMMAND
+          - CONVERSATION_DETECTION
         occurred_at:
           type: string
           format: date-time
@@ -4152,6 +5124,8 @@ components:
           - WHY_EXPLANATION_SHOWN
           - DELIVERY_FAILURE
           - SERVICE_UNAVAILABLE
+          - KEYWORD_COMMAND
+          - FORM_LINK_SENT
         context_code:
           type: string
           enum:
@@ -4164,7 +5138,16 @@ components:
           - EXPERIMENT
           - INSIGHTS
           - SAFETY
+          - PRIVACY_RIGHTS
+          - FORM_LINK
           - OTHER
+        keyword_code:
+          type: string
+          enum:
+          - MEUS_DADOS
+          - PAUSAR
+          - SAIR
+          description: Obrigatório quando `interaction_type=KEYWORD_COMMAND` (validado no backend → 422). MEUS DADOS → `data-requests` (ACCESS), PAUSAR → `pause`, SAIR → `withdraw`.
         rule_id:
           type: string
           maxLength: 40
@@ -4357,6 +5340,1115 @@ components:
         message:
           $ref: '#/components/schemas/ApprovedMessage'
       additionalProperties: false
+    FormLinkRequest:
+      type: object
+      required:
+      - form
+      properties:
+        form:
+          type: string
+          enum:
+          - T1
+          - T0_RESUME
+          description: '`T1`: reavaliação. `T0_RESUME`: retomada do diagnóstico inicial dentro do prazo do rascunho.'
+      additionalProperties: false
+    FormLink:
+      type: object
+      required:
+      - form_link_ref
+      - form
+      - url
+      - expires_at
+      - single_use
+      - message
+      properties:
+        form_link_ref:
+          type: string
+          pattern: ^fl_[A-Za-z0-9]{22}$
+        form:
+          type: string
+          enum:
+          - T1
+          - T0_RESUME
+        url:
+          type: string
+          format: uri
+          maxLength: 300
+          description: 'Credencial de acesso: o token vai no fragmento. Nunca logar.'
+        expires_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z). Validade de 24 horas.
+        single_use:
+          type: boolean
+          const: true
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    ConsentPurpose:
+      type: string
+      enum:
+      - terms
+      - voluntariness
+      - whatsapp_contact
+      description: Finalidades registradas como eventos de consentimento no aceite do Termo (ADR-0010). Um quarto aceite depende de CONF-22.
+    NoticeRef:
+      type: object
+      description: Referência à versão do Termo, sem o texto (o texto só é exibido no formulário web).
+      required:
+      - notice_version_id
+      - version
+      - text_sha256
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+        version:
+          type: string
+          maxLength: 20
+        text_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      additionalProperties: false
+    CampaignRef:
+      type: string
+      pattern: ^cp_[A-Za-z0-9]{22}$
+      description: Referência opaca de campanha.
+    LinkToken:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43,128}$
+      description: Token aleatório de 256 bits em base64url, lido do fragmento do link. Credencial. Nunca logar nem guardar no navegador.
+    CsrfTokenValue:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43}$
+    CpfDigits:
+      type: string
+      pattern: ^\d{11}$
+      description: CPF só com dígitos. Dígitos verificadores validados no servidor. Dado pessoal guardado só no cofre de identidade, cifrado (ADR-0006).
+    CpfMasked:
+      type: string
+      pattern: ^\*{3}\.\d{3}\.\d{3}-\*{2}$
+      description: CPF mascarado no formato do PRD 2.3 (***.999.999-**).
+    CnpjDigits:
+      type: string
+      pattern: ^\d{14}$
+    LinkTokenRequest:
+      type: object
+      required:
+      - token
+      properties:
+        token:
+          $ref: '#/components/schemas/LinkToken'
+      additionalProperties: false
+    ParticipantSessionRequest:
+      type: object
+      required:
+      - token
+      properties:
+        token:
+          $ref: '#/components/schemas/LinkToken'
+        cpf:
+          $ref: '#/components/schemas/CpfDigits'
+      additionalProperties: false
+    ParticipantSession:
+      type: object
+      required:
+      - csrf_token
+      - expires_at
+      - form
+      - company
+      - campaign
+      - consent
+      - assessments
+      properties:
+        csrf_token:
+          $ref: '#/components/schemas/CsrfTokenValue'
+        expires_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z). Máximo de 2 horas, renovado por atividade.
+        form:
+          type: string
+          enum:
+          - CONSENT_AND_T0
+          - T1
+          - T0_RESUME
+          description: Finalidade do link que abriu a sessão.
+        company:
+          type: object
+          required:
+          - display_name
+          - logo_url
+          properties:
+            display_name:
+              type: string
+              maxLength: 120
+              description: Vem do servidor pelo convite, nunca de parâmetro da URL (PROT-V2-05).
+            logo_url:
+              type:
+              - string
+              - 'null'
+              format: uri
+              maxLength: 300
+          additionalProperties: false
+        campaign:
+          type: object
+          required:
+          - campaign_ref
+          - start_date
+          - end_date
+          properties:
+            campaign_ref:
+              $ref: '#/components/schemas/CampaignRef'
+            start_date:
+              type:
+              - string
+              - 'null'
+              format: date
+            end_date:
+              type:
+              - string
+              - 'null'
+              format: date
+          additionalProperties: false
+        consent:
+          type: object
+          required:
+          - status
+          - cpf_masked
+          - notice_version_id
+          properties:
+            status:
+              $ref: '#/components/schemas/ConsentDecision'
+            cpf_masked:
+              oneOf:
+              - $ref: '#/components/schemas/CpfMasked'
+              - type: 'null'
+            notice_version_id:
+              type:
+              - string
+              - 'null'
+              maxLength: 40
+          additionalProperties: false
+        assessments:
+          type: object
+          required:
+          - t0
+          - t1
+          properties:
+            t0:
+              type: string
+              enum:
+              - NOT_STARTED
+              - IN_PROGRESS
+              - COMPLETED
+              - EXPIRED
+            t1:
+              type: string
+              enum:
+              - NOT_AVAILABLE
+              - AVAILABLE
+              - IN_PROGRESS
+              - COMPLETED
+              - EXPIRED
+          additionalProperties: false
+      additionalProperties: false
+    ConsentNoticeStep:
+      type: object
+      required:
+      - step
+      - code
+      - title
+      - text
+      properties:
+        step:
+          type: integer
+          minimum: 1
+          maximum: 8
+        code:
+          type: string
+          enum:
+          - VOLUNTARINESS
+          - PROCESSING_AGENTS
+          - DATA_COLLECTED
+          - PURPOSES_AND_LEGAL_BASES
+          - ACCESS_PROFILES
+          - CHANNEL_AI_SECURITY
+          - NATURE_AND_LIMITS
+          - RIGHTS_RETENTION_ACCEPTANCE
+        title:
+          type: string
+          maxLength: 120
+        text:
+          type: string
+          maxLength: 8000
+      additionalProperties: false
+    ConsentAcceptanceText:
+      type: object
+      required:
+      - purpose
+      - text
+      - required
+      properties:
+        purpose:
+          $ref: '#/components/schemas/ConsentPurpose'
+        text:
+          type: string
+          maxLength: 1000
+        required:
+          type: boolean
+      additionalProperties: false
+    ConsentNotice:
+      type: object
+      description: Termo de Consentimento vigente, versionado e imutável (ADR-0010).
+      required:
+      - notice_version_id
+      - version
+      - text_sha256
+      - published_at
+      - steps
+      - acceptances
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+        version:
+          type: string
+          maxLength: 20
+        text_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        published_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        steps:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/ConsentNoticeStep'
+        acceptances:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/ConsentAcceptanceText'
+      additionalProperties: false
+    StepViewedRequest:
+      type: object
+      required:
+      - notice_version_id
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+      additionalProperties: false
+    ConsentAcceptances:
+      type: object
+      description: Os três aceites são obrigatórios. Valor falso → 422 `acceptance_required`.
+      required:
+      - terms
+      - voluntariness
+      - whatsapp_contact
+      properties:
+        terms:
+          type: boolean
+        voluntariness:
+          type: boolean
+        whatsapp_contact:
+          type: boolean
+      additionalProperties: false
+    ConsentGrantRequest:
+      type: object
+      required:
+      - notice_version_id
+      - cpf
+      - acceptances
+      properties:
+        notice_version_id:
+          type: string
+          maxLength: 40
+        cpf:
+          $ref: '#/components/schemas/CpfDigits'
+        acceptances:
+          $ref: '#/components/schemas/ConsentAcceptances'
+      additionalProperties: false
+    ConsentReceipt:
+      type: object
+      description: Comprovante emitido e arquivado no servidor. Nunca contém o CPF completo nem o nome.
+      required:
+      - receipt_ref
+      - notice_version_id
+      - version
+      - cpf_masked
+      - accepted_at
+      - purposes
+      - receipt_sha256
+      properties:
+        receipt_ref:
+          type: string
+          pattern: ^rc_[A-Za-z0-9]{22}$
+        notice_version_id:
+          type: string
+          maxLength: 40
+        version:
+          type: string
+          maxLength: 20
+        cpf_masked:
+          $ref: '#/components/schemas/CpfMasked'
+        accepted_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        purposes:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/ConsentPurpose'
+        receipt_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      additionalProperties: false
+    ConfirmationRequest:
+      type: object
+      required:
+      - confirmed
+      properties:
+        confirmed:
+          type: boolean
+          const: true
+          description: A interface só envia depois da confirmação explícita do usuário.
+      additionalProperties: false
+    ParticipantWithdrawResult:
+      type: object
+      required:
+      - state
+      - effective_at
+      - data_handling
+      - message
+      properties:
+        state:
+          type: string
+          enum:
+          - WITHDRAWN
+        effective_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        data_handling:
+          type: string
+          enum:
+          - PENDING_POLICY
+          description: Tratamento dos dados já coletados depende de OQ-LGPD-07.
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    TimePair:
+      type: object
+      description: Par de horários locais (dormir e acordar), que pode atravessar a meia-noite (Q07, Q08).
+      required:
+      - start
+      - end
+      properties:
+        start:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        end:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+      additionalProperties: false
+    FormAnswer:
+      type: object
+      description: Resposta a um item do formulário web. Exatamente um campo de valor quando `ANSWERED`, conforme `Question.type`. Nenhum nos demais estados (senão 422). Dado de saúde.
+      required:
+      - item_code
+      - answer_state
+      properties:
+        item_code:
+          type: string
+          maxLength: 60
+        answer_state:
+          $ref: '#/components/schemas/AnswerState'
+        option_code:
+          type: string
+          maxLength: 40
+        option_codes:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 40
+        numeric_value:
+          type: number
+        time_value:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        time_pair:
+          $ref: '#/components/schemas/TimePair'
+        phone_e164:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          description: Só para Q04. Vai para o cofre de identidade, nunca para a tabela de respostas. Dado pessoal.
+        other_text:
+          type: string
+          maxLength: 200
+          description: Só quando a opção marcada abre texto ("Outros"). Não vai a LLM nem a agregados (CONF-31).
+      additionalProperties: false
+    AssessmentSession:
+      type: object
+      required:
+      - assessment_ref
+      - kind
+      - status
+      - catalog_version
+      - started_at
+      - expires_at
+      - current_module
+      - modules
+      - items
+      - saved_answers
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        kind:
+          type: string
+          enum:
+          - T0
+          - T1
+        status:
+          type: string
+          enum:
+          - IN_PROGRESS
+          - COMPLETED
+          - EXPIRED
+        catalog_version:
+          type: string
+          maxLength: 20
+        started_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        expires_at:
+          type: string
+          format: date-time
+          description: Prazo do rascunho no servidor (T0 com 3 dias).
+        current_module:
+          oneOf:
+          - $ref: '#/components/schemas/ModuleProgress'
+          - type: 'null'
+        modules:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/ModuleProgress'
+        items:
+          type: array
+          maxItems: 40
+          description: Itens aprovados do módulo atual, na ordem do catálogo.
+          items:
+            $ref: '#/components/schemas/Question'
+        saved_answers:
+          type: array
+          maxItems: 40
+          description: Respostas já salvas pelo próprio participante no módulo atual.
+          items:
+            $ref: '#/components/schemas/FormAnswer'
+      additionalProperties: false
+    ModuleSubmission:
+      type: object
+      required:
+      - catalog_version
+      - answers
+      properties:
+        catalog_version:
+          type: string
+          maxLength: 20
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 40
+          items:
+            $ref: '#/components/schemas/FormAnswer'
+      additionalProperties: false
+    ModuleSaveResult:
+      type: object
+      required:
+      - assessment_ref
+      - module_code
+      - module_status
+      - next_module
+      - expires_at
+      - messages
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        module_code:
+          type: string
+          pattern: ^M[0-9]$
+        module_status:
+          type: string
+          enum:
+          - COMPLETED
+        next_module:
+          oneOf:
+          - $ref: '#/components/schemas/ModuleProgress'
+          - type: 'null'
+        expires_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        messages:
+          type: array
+          maxItems: 3
+          description: 'Mensagens aprovadas decididas por regra do backend (ex.: segurança, OQ-SCI-09).'
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    AssessmentSummary:
+      type: object
+      required:
+      - assessment_ref
+      - kind
+      - completed_at
+      - modules_completed
+      - epworth
+      - messages
+      properties:
+        assessment_ref:
+          $ref: '#/components/schemas/AssessmentRef'
+        kind:
+          type: string
+          enum:
+          - T0
+          - T1
+        completed_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        modules_completed:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^M[0-9]$
+        epworth:
+          oneOf:
+          - type: object
+            required:
+            - score
+            - max
+            - display
+            properties:
+              score:
+                type: integer
+                minimum: 0
+                maximum: 24
+                description: Calculada pelo sistema a partir de ESS-01 a ESS-08. Exibida só ao participante, na web.
+              max:
+                type: integer
+                const: 24
+              display:
+                type: string
+                maxLength: 20
+            additionalProperties: false
+          - type: 'null'
+        messages:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
+    AccessHistoryItem:
+      type: object
+      description: Um acesso aos dados do participante. Sem conteúdo de respostas e sem identificar pessoas.
+      required:
+      - occurred_at
+      - accessor_profile
+      - purpose
+      - result
+      properties:
+        occurred_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        accessor_profile:
+          type: string
+          enum:
+          - PARTICIPANT
+          - COMPANY
+          - SCIENTIFIC_ADMIN
+          - DPO_TECH_ADMIN
+          - SYSTEM
+          description: Perfil do acessante entre os quatro do Termo, mais processos automáticos.
+        purpose:
+          type: string
+          maxLength: 60
+          description: Finalidade registrada em `audit.access_event` (código estável, sem texto livre).
+        result:
+          type: string
+          enum:
+          - ALLOWED
+          - BLOCKED
+      additionalProperties: false
+    AccessHistoryPage:
+      type: object
+      required:
+      - items
+      - next_cursor
+      - has_more
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/AccessHistoryItem'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        has_more:
+          type: boolean
+      additionalProperties: false
+    CompanySession:
+      type: object
+      required:
+      - csrf_token
+      - expires_at
+      - draft_expires_at
+      properties:
+        csrf_token:
+          $ref: '#/components/schemas/CsrfTokenValue'
+        expires_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        draft_expires_at:
+          type: string
+          format: date-time
+          description: Prazo do rascunho do cadastro (OQ-PROD-07).
+      additionalProperties: false
+    CompanyAddress:
+      type: object
+      properties:
+        street:
+          type: string
+          maxLength: 200
+        number:
+          type: string
+          maxLength: 20
+        district:
+          type: string
+          maxLength: 120
+        city:
+          type: string
+          maxLength: 120
+        state:
+          type: string
+          pattern: ^[A-Z]{2}$
+      additionalProperties: false
+    CompanyIdentification:
+      type: object
+      description: Etapa 1 (identificação).
+      required:
+      - cnpj
+      - legal_name
+      - sector
+      - size
+      - logo_ref
+      properties:
+        cnpj:
+          $ref: '#/components/schemas/CnpjDigits'
+        legal_name:
+          type: string
+          maxLength: 200
+        trade_name:
+          type: string
+          maxLength: 200
+        sector:
+          type: string
+          enum:
+          - INFORMATION_TECHNOLOGY
+          - HEALTH
+          - EDUCATION
+          - INDUSTRY
+          - COMMERCE
+          - FINANCIAL_SERVICES
+          - SERVICES
+          - AGRIBUSINESS
+          - PUBLIC_SECTOR
+          - OTHER
+        size:
+          type: string
+          enum:
+          - MEI
+          - ME
+          - EPP
+          - MEDIUM
+          - LARGE
+        website:
+          type: string
+          format: uri
+          pattern: ^https://
+          maxLength: 300
+        phone:
+          type: string
+          pattern: ^\d{10,11}$
+        address:
+          $ref: '#/components/schemas/CompanyAddress'
+        logo_ref:
+          type: string
+          pattern: ^lg_[A-Za-z0-9]{22}$
+      additionalProperties: false
+    CompanyStructure:
+      type: object
+      description: Etapa 2 (estrutura). A soma das quantidades deve ser igual ao total.
+      required:
+      - total_employees
+      - sectors
+      properties:
+        total_employees:
+          type: integer
+          minimum: 1
+        sectors:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required:
+            - name
+            - headcount
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 80
+              headcount:
+                type: integer
+                minimum: 1
+            additionalProperties: false
+      additionalProperties: false
+    CompanyPerson:
+      type: object
+      required:
+      - name
+      - email
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        role:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          pattern: ^\d{10,11}$
+      additionalProperties: false
+    CompanyContacts:
+      type: object
+      description: Etapa 3 (contato e governança). Para o responsável pelo piloto, cargo e telefone também são obrigatórios (validação no servidor).
+      required:
+      - pilot_lead
+      - dpo
+      properties:
+        pilot_lead:
+          $ref: '#/components/schemas/CompanyPerson'
+        dpo:
+          $ref: '#/components/schemas/CompanyPerson'
+      additionalProperties: false
+    CompanyContext:
+      type: object
+      description: Etapa 4 (contexto).
+      required:
+      - wellbeing_program
+      - whatsapp_restriction
+      - internal_channels
+      - expected_start_date
+      - pilot_duration_days
+      properties:
+        wellbeing_program:
+          type: object
+          required:
+          - exists
+          properties:
+            exists:
+              type: boolean
+            name:
+              type: string
+              maxLength: 200
+              description: Obrigatório quando `exists=true`.
+          additionalProperties: false
+        whatsapp_restriction:
+          type: object
+          required:
+          - exists
+          properties:
+            exists:
+              type: boolean
+            description:
+              type: string
+              maxLength: 500
+              description: Obrigatória quando `exists=true`.
+          additionalProperties: false
+        internal_channels:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - EMAIL
+            - PHYSICAL_BOARD
+            - INTRANET
+            - WHATSAPP_GROUPS
+            - OTHER
+        expected_start_date:
+          type: string
+          format: date
+        pilot_duration_days:
+          type: integer
+          minimum: 1
+          maximum: 366
+          description: Opções do PRD (30, 60, 90 ou outro). O limite máximo depende de CONF-25.
+      additionalProperties: false
+    CompanyDraftStepRequest:
+      oneOf:
+      - $ref: '#/components/schemas/CompanyIdentification'
+      - $ref: '#/components/schemas/CompanyStructure'
+      - $ref: '#/components/schemas/CompanyContacts'
+      - $ref: '#/components/schemas/CompanyContext'
+      description: O schema aplicável é o da etapa indicada no caminho.
+    CompanyDraft:
+      type: object
+      required:
+      - draft_ref
+      - current_step
+      - completed_steps
+      - expires_at
+      - identification
+      - structure
+      - contacts
+      - context
+      properties:
+        draft_ref:
+          type: string
+          pattern: ^rd_[A-Za-z0-9]{22}$
+        current_step:
+          type: integer
+          minimum: 1
+          maximum: 5
+        completed_steps:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 4
+        expires_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        identification:
+          oneOf:
+          - $ref: '#/components/schemas/CompanyIdentification'
+          - type: 'null'
+        structure:
+          oneOf:
+          - $ref: '#/components/schemas/CompanyStructure'
+          - type: 'null'
+        contacts:
+          oneOf:
+          - $ref: '#/components/schemas/CompanyContacts'
+          - type: 'null'
+        context:
+          oneOf:
+          - $ref: '#/components/schemas/CompanyContext'
+          - type: 'null'
+      additionalProperties: false
+    CnpjLookupResult:
+      type: object
+      required:
+      - cnpj
+      - legal_name
+      - trade_name
+      - address
+      - source
+      properties:
+        cnpj:
+          $ref: '#/components/schemas/CnpjDigits'
+        legal_name:
+          type: string
+          maxLength: 200
+        trade_name:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        address:
+          oneOf:
+          - $ref: '#/components/schemas/CompanyAddress'
+          - type: 'null'
+        source:
+          type: string
+          enum:
+          - PROVIDER
+          - SANDBOX_FIXTURE
+      additionalProperties: false
+    LogoUpload:
+      type: object
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          contentMediaType: image/png
+          description: PNG 1:1, mínimo 512×512 px, máximo proposto de 2 MiB.
+      additionalProperties: false
+    LogoResult:
+      type: object
+      required:
+      - logo_ref
+      - width_px
+      - height_px
+      - sha256
+      properties:
+        logo_ref:
+          type: string
+          pattern: ^lg_[A-Za-z0-9]{22}$
+        width_px:
+          type: integer
+          minimum: 512
+        height_px:
+          type: integer
+          minimum: 512
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      additionalProperties: false
+    CommitmentTerm:
+      type: object
+      description: Termo de Compromisso de Vedação de Acesso Individual (ADR-0012), versionado e imutável.
+      required:
+      - term_version_id
+      - version
+      - text_sha256
+      - published_at
+      - clauses
+      properties:
+        term_version_id:
+          type: string
+          maxLength: 40
+        version:
+          type: string
+          maxLength: 20
+        text_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        published_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        clauses:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required:
+            - number
+            - title
+            - text
+            properties:
+              number:
+                type: integer
+                minimum: 1
+              title:
+                type: string
+                maxLength: 120
+              text:
+                type: string
+                maxLength: 4000
+            additionalProperties: false
+      additionalProperties: false
+    CompanySubmitRequest:
+      type: object
+      required:
+      - acceptances
+      - commitment
+      properties:
+        acceptances:
+          type: object
+          description: Três aceites obrigatórios da etapa 5. Valor falso → 422 `acceptance_required`.
+          required:
+          - data_processing
+          - brand_use
+          - employee_communication
+          properties:
+            data_processing:
+              type: boolean
+            brand_use:
+              type: boolean
+            employee_communication:
+              type: boolean
+          additionalProperties: false
+        commitment:
+          type: object
+          required:
+          - term_version_id
+          - decision
+          properties:
+            term_version_id:
+              type: string
+              maxLength: 40
+            decision:
+              type: string
+              enum:
+              - SIGNED
+              - DECLINED
+          additionalProperties: false
+      additionalProperties: false
+    CompanySubmitResult:
+      type: object
+      required:
+      - submission_ref
+      - campaign_ref
+      - campaign_status
+      - commitment_status
+      - submitted_at
+      - message
+      properties:
+        submission_ref:
+          type: string
+          pattern: ^cs_[A-Za-z0-9]{22}$
+        campaign_ref:
+          $ref: '#/components/schemas/CampaignRef'
+        campaign_status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - COMMITMENT_DECLINED
+        commitment_status:
+          type: string
+          enum:
+          - SIGNED
+          - DECLINED
+        submitted_at:
+          type: string
+          format: date-time
+          description: Timestamp UTC (ISO-8601, sufixo Z).
+        message:
+          $ref: '#/components/schemas/ApprovedMessage'
+      additionalProperties: false
     EventData:
       type: object
       description: Dados mínimos; nunca respostas ou identificadores diretos.
@@ -4375,6 +6467,18 @@ components:
           - MORNING
           - DAYTIME
           - EVENING
+        form:
+          type: string
+          enum:
+          - T0
+          - T1
+          description: Formulário relacionado (`whatsapp_optin_ready`, `t0_completed`, `reassessment_due`).
+        revocation_channel:
+          type: string
+          enum:
+          - WEB
+          - WHATSAPP
+          description: Canal da revogação (`participant.consent_revoked`).
       additionalProperties: false
     Event:
       type: object
@@ -4391,9 +6495,10 @@ components:
         event_type:
           type: string
           enum:
-          - participant.activated
-          - consent.updated
-          - assessment.available
+          - participant.whatsapp_optin_ready
+          - participant.t0_completed
+          - participant.reassessment_due
+          - participant.consent_revoked
           - checkin.due
           - participant.paused
           - participant.resumed

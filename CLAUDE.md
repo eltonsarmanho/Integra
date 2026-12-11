@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Estado do projeto
-INTEGRA Sono (MVP): plataforma web (FastAPI + React/TS + PostgreSQL) para uma jornada de sono de 30 dias conduzida por um bot WhatsApp **externo** (outro desenvolvedor). Fase atual: **documentação/design** — ainda não há código de aplicação, testes nem CI. Artefatos originais do produto (somente leitura) em `Doc/Rascunho/`; especificação completa da missão em `Prompt.txt`.
+INTEGRA Sono (MVP): plataforma web (FastAPI + React/TS + PostgreSQL) para uma jornada de sono de 30 dias conduzida por um bot WhatsApp **externo** (outro desenvolvedor). Fase atual: **primeira entrega implementada e implantada** (Termo, cadastro da empresa, admin, T0, API do bot). Plano em `docs/DEVELOPMENT_PLAN.md`. Ainda sem CI. Artefatos originais do produto (somente leitura) em `Doc/Rascunho/`; especificação completa da missão em `Prompt.txt`.
 
 ## Regra central: documentação antes de código
 1. Nenhuma feature sem requisito + TDD (`docs/technical-design-docs/`) com status `APPROVED` por humano. Status válidos: DRAFT, IN_REVIEW, APPROVED, IMPLEMENTING, VERIFIED, RELEASED, SUPERSEDED.
@@ -34,7 +34,9 @@ Requisitos: `docs/requirements/` · Decisões: ADRs + TDDs · Contrato externo: 
 - Relatório LaTeX (LuaLaTeX + latexmk + biber): `make -C docs/report` · validação (falha com referência/citação indefinida ou estouro de margem acima de 10 pt): `make -C docs/report check` · PDF em `docs/report/output/main.pdf` (ignorado no Git).
 - Lint do OpenAPI: `npx --yes @redocly/cli@2 lint docs/api/openapi.yaml`
 - Mock da Integration API (sandbox do dev WhatsApp): `npx @stoplight/prism-cli mock docs/api/openapi.yaml`
-- Backend/frontend/testes: a definir na fase F2 (fundação) — atualizar esta seção então.
+- Backend (`backend/`, Python 3.12 + uv): `uv run pytest` (exige PostgreSQL 18 em `localhost:55432`, senha `test`: `docker run -d --name integra-testdb -p 55432:5432 -e POSTGRES_PASSWORD=test --tmpfs /var/lib/postgresql postgres:18`) · um teste: `uv run pytest tests/test_t0_assessment.py -k nome` · lint: `uv run ruff check src`. CLI: `python -m integra.cli {gen-keys,seed,create-admin,create-bot-client}`. Migrações: `alembic upgrade head` com `INTEGRA_MIGRATION_DATABASE_URL` (papel dono).
+- Frontend (`frontend/`, Vite + React + TS): `npm test` · `npm run build` · `npm run dev`.
+- Deploy: `deploy/integra-stack.yml` (Swarm, Traefik existente). Imagens construídas localmente e enviadas com `docker save | ssh integra-vm docker load`. Segredos só em Docker secrets e em `~/integra-secrets` na VM.
 
 ## Segurança e privacidade (específico deste projeto)
 - Dados de saúde sensíveis (LGPD art. 11): nunca CPF, telefone, respostas ou texto livre de participante em logs, erros, docs, fixtures ou prompts de LLM; dados de teste sempre sintéticos.
